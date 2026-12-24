@@ -47,12 +47,44 @@ object PlaybackParser {
             "none", "unavailable", "missing" -> PlaybackMode.UNAVAILABLE
             else -> PlaybackMode.UNAVAILABLE
         }
+        if (mode == PlaybackMode.UNAVAILABLE) {
+            return unavailable(mp3Path)
+        }
         val mediaPath = dto.path?.takeIf { it.isNotBlank() }
             ?: if (mode == PlaybackMode.MP3 || mode == PlaybackMode.STREAM) mp3Path else null
-        if (mediaPath.isNullOrBlank() || mode == PlaybackMode.UNAVAILABLE) {
-            return PlaybackResolution(PlaybackMode.UNAVAILABLE, mp3Path, null)
+        val resolution = PlaybackResolution(
+            mode = mode,
+            mp3Path = mp3Path,
+            mediaPath = mediaPath,
+            mediaBackend = dto.mediaBackend,
+            b2BaseUrl = MediaUrlNormalizer.normalize(dto.b2BaseUrl),
+            audioSource = dto.audioSource,
+            audioVersions = dto.audioVersions,
+            v2Audio = dto.v2Audio,
+            renderedAudio = dto.renderedAudio,
+            audioUrl = MediaUrlNormalizer.normalize(dto.audioUrl),
+            v1AudioUrl = MediaUrlNormalizer.normalize(dto.v1AudioUrl),
+            v2AudioUrl = MediaUrlNormalizer.normalize(dto.v2AudioUrl),
+            renderedAudioUrl = MediaUrlNormalizer.normalize(dto.renderedAudioUrl),
+            localAudioUrl = MediaUrlNormalizer.normalize(dto.localAudioUrl),
+            portalAudioUrl = MediaUrlNormalizer.normalize(dto.portalAudioUrl),
+            hlsUrl = MediaUrlNormalizer.normalize(dto.hlsUrl),
+            srtPath = dto.srtPath,
+            transcriptSource = dto.transcriptSource,
+            v2Transcript = dto.v2Transcript,
+            srtUrl = MediaUrlNormalizer.normalize(dto.srtUrl),
+            v2SrtUrl = MediaUrlNormalizer.normalize(dto.v2SrtUrl),
+            v1SrtUrl = MediaUrlNormalizer.normalize(dto.v1SrtUrl),
+            localSrtUrl = MediaUrlNormalizer.normalize(dto.localSrtUrl),
+            portalSrtUrl = MediaUrlNormalizer.normalize(dto.portalSrtUrl),
+            audioFallback = PlaybackFallback.distinctNormalized(dto.audioFallback),
+            renderedAudioFallback = PlaybackFallback.distinctNormalized(dto.renderedAudioFallback),
+            transcriptFallback = PlaybackFallback.distinctNormalized(dto.transcriptFallback),
+        )
+        if (!resolution.hasAudio) {
+            return unavailable(mp3Path)
         }
-        return PlaybackResolution(mode = mode, mp3Path = mp3Path, mediaPath = mediaPath)
+        return resolution
     }
 
     fun unavailable(mp3Path: String) =

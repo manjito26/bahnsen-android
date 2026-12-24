@@ -230,6 +230,7 @@ class PhoneParityUiTest {
         compose.onNodeWithTag(LibraryTags.PLAYER_SKIP_FORWARD).assertIsDisplayed().performClick()
         compose.onNodeWithTag(LibraryTags.PLAYER_PLAY).assertIsDisplayed().performClick()
         compose.onNodeWithTag(LibraryTags.PLAYER_ENHANCE).assertIsDisplayed().performClick()
+        compose.onNodeWithTag(LibraryTags.PLAYER_RENDERED).assertDoesNotExist()
         compose.onNodeWithTag(LibraryTags.PLAYER_VIEW).assertIsDisplayed().performClick()
         assertNoDownloadOnPhone()
         compose.onNodeWithTag(LibraryTags.PLAYER_FONT_MINUS).assertIsDisplayed()
@@ -253,6 +254,32 @@ class PhoneParityUiTest {
         assertTrue(skip == 2)
         assertTrue(read == 1)
         assertTrue(back == 1)
+    }
+
+    @Test
+    fun renderedToggleIsSubtleAndDoesNotBreakPlayerChrome() {
+        var rendered = 0
+        compose.setContent {
+            PhoneFrame {
+                LibraryContent(
+                    ui = playerUi(),
+                    series = sampleSeries(),
+                    history = sampleHistory().take(1),
+                    nowPlaying = samplePlaying(isPlaying = true).copy(
+                        v2AudioAvailable = true,
+                        renderedAudioEnabled = true,
+                    ),
+                    openedLessons = sampleLessons(),
+                    actions = LibraryActions(onToggleRenderedAudio = { rendered++ }),
+                )
+            }
+        }
+        compose.onNodeWithTag(LibraryTags.PLAYER_RENDERED).assertIsDisplayed().performClick()
+        compose.onNodeWithTag(LibraryTags.PLAYER_ENHANCE).assertIsDisplayed()
+        assertPlayerControlsClearOfSeekbar()
+        assertNoVerticalOverlap(LibraryTags.PLAYER_CONTROLS, LibraryTags.PLAYER_SEEK)
+        assertNoVerticalOverlap(LibraryTags.PLAYER_SEEK, LibraryTags.PLAYER_SUBTITLE)
+        assertTrue(rendered == 1)
     }
 
     @Test

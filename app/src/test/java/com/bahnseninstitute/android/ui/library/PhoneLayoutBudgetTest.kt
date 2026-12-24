@@ -54,4 +54,22 @@ class PhoneLayoutBudgetTest {
         assertThat(chrome).isLessThan(320)
         assertThat(844 - chrome).isGreaterThan(400)
     }
+
+    @Test
+    fun renderedToggleLivesOnSubtitleRowSoControlRowStillFits360dp() {
+        val pad = 24
+        val skip = 42
+        val enhance = 72
+        val speed = 68
+        val gaps = 8 * 3
+        val controls = pad + skip + skip + enhance + speed + gaps
+        assertThat(controls).isLessThan(360)
+
+        val rendered = 78
+        val font = 30 * 2
+        val view = 44
+        val subtitleGaps = 8 * 4
+        val subtitleRow = pad + rendered + font + view + subtitleGaps
+        assertThat(subtitleRow).isLessThan(360)
+    }
 }

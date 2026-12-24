@@ -274,6 +274,22 @@ private fun PlayerChrome(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            if (nowPlaying.v2AudioAvailable) {
+                val renderedOn = nowPlaying.renderedAudioEnabled
+                PortalButton(
+                    if (renderedOn) "Rendered" else "Original",
+                    actions.onToggleRenderedAudio,
+                    background = if (renderedOn) Portal.Amber else Color.Transparent,
+                    contentColor = if (renderedOn) Portal.Ink else Portal.StageText,
+                    border = if (renderedOn) null else Portal.StageGhostBorder,
+                    height = 30.dp,
+                    radius = 8.dp,
+                    fontSize = 11.sp,
+                    enabled = nowPlaying.hasMedia && !nowPlaying.enhanceEnabled,
+                    testTag = LibraryTags.PLAYER_RENDERED,
+                    contentDescription = if (renderedOn) "Rendered audio" else "Original audio",
+                )
+            }
             Text(
                 playerSubtitle(nowPlaying),
                 color = Portal.CaptionGold,

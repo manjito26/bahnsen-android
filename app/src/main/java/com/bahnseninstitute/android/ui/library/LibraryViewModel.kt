@@ -101,7 +101,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 if (np.mp3Path.isNotBlank() && np.mp3Path != lastMetaPath) {
                     lastMetaPath = np.mp3Path
                     lastFollowedCue = -1
-                    loadTranscript(np.mp3Path)
+                    loadTranscript(np.mp3Path, np.transcriptFallback)
                     loadMeta(np.mp3Path, np.bibleText)
                 }
                 followCaption(np.captionPositionMs)
@@ -348,9 +348,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         )
     }
 
-    private fun loadTranscript(path: String) {
+    private fun loadTranscript(path: String, fallbackUrls: List<String> = emptyList()) {
         viewModelScope.launch {
-            container.transcriptRepository.cuesFor(path).onSuccess {
+            container.transcriptRepository.cuesFor(path, fallbackUrls).onSuccess {
                 _ui.value = _ui.value.copy(cues = it)
             }
         }

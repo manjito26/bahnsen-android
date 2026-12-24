@@ -1,0 +1,144 @@
+package com.bahnseninstitute.android.data.remote
+
+import com.google.common.truth.Truth.assertThat
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import java.util.concurrent.TimeUnit
+
+class BahnsenApiFallbackTest {
+    private lateinit var server: MockWebServer
+    private lateinit var api: BahnsenApi
+
+    @Before
+    fun setUp() {
+        server = MockWebServer()
+        server.start()
+        api = BahnsenApi(
+            client = OkHttpClient.Builder()
+                .connectTimeout(2, TimeUnit.SECONDS)
+                .readTimeout(2, TimeUnit.SECONDS)
+                .build(),
+            baseUrl = server.url("/bahnsen/"),
+        )
+    }
+
+    @After
+    fun tearDown() {
+        server.shutdown()
+    }
+
+    @Test
+    fun fetchFirstSuccessfulSkips404AndEmptyBodies() {
+        server.enqueue(MockResponse().setResponseCode(404).setBody("missing"))
+        server.enqueue(MockResponse().setResponseCode(200).setBody(""))
+        server.enqueue(MockResponse().setResponseCode(500).setBody("err"))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("1\n00:00:00,000 --> 00:00:01,000\nHello\n"))
+        val body = api.fetchFirstSuccessful(
+            listOf(
+                server.url("/v2/transcripts/a.srt").toString(),
+                server.url("/v2/empty.srt").toString(),
+                server.url("/v1/a.srt").toString(),
+                server.url("/audio/a.srt").toString(),
+            ),
+        )
+        assertThat(body).contains("Hello")
+        assertThat(server.requestCount).isEqualTo(4)
+    }
+
+    @Test
+    fun fetchTranscriptWalksV2ThenV1ThenPortalOn404() {
+        server.enqueue(MockResponse().setResponseCode(404).setBody("no v2"))
+        server.enqueue(MockResponse().setResponseCode(404).setBody("no v1"))
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody("1\n00:00:00,000 --> 00:00:02,000\nPortal srt\n"),
+        )
+        val origin = server.url("/").toString().trimEnd('/')
+        val srt = api.fetchTranscript(
+            "1 Peter/1_Peter_11_1_of_42.mp3",
+            listOf(
+                "$origin/file/bahnsen-institute-media/v2/transcripts/1 Peter/1_Peter_11_1_of_42.srt",
+                "$origin/file/bahnsen-institute-media/v1/1 Peter/1_Peter_11_1_of_42.srt",
+                "$origin/bahnsen/audio/1 Peter/1_Peter_11_1_of_42.srt",
+            ),
+        )
+        assertThat(srt).contains("Portal srt")
+        val paths = (0 until server.requestCount).map { server.takeRequest().path }
+        assertThat(paths[0]).contains("/v2/transcripts/")
+        assertThat(paths[1]).contains("/v1/")
+        assertThat(paths[2]).contains("/bahnsen/audio/")
+        assertThat(paths[0]).contains("1%20Peter")
+        assertThat(paths[1]).contains("1%20Peter")
+    }
+
+    @Test
+    fun fetchTranscriptFallsBackToPortalAudioUrlWithoutPlaybackList() {
+        server.enqueue(MockResponse().setResponseCode(200).setBody("1\n00:00:00,000 --> 00:00:01,000\nLegacy\n"))
+        val srt = api.fetchTranscript("Law/1.mp3")
+        assertThat(srt).contains("Legacy")
+        val recorded = server.takeRequest()
+        assertThat(recorded.path).isEqualTo("/bahnsen/audio/Law/1.srt")
+    }
+
+    @Test
+    fun resolvePlaybackThenFetchTranscriptUsesCachedFallbackList() {
+        server.enqueue(MockResponse().setBody(LIVE_PLAYBACK_V1.trimIndent()))
+        val resolution = api.resolvePlayback("1 Peter/1_Peter_11_1_of_42.mp3")
+        assertThat(resolution.transcriptFallback).isNotEmpty()
+
+        server.enqueue(MockResponse().setResponseCode(404))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("1\n00:00:00,000 --> 00:00:01,000\nV1 srt\n"))
+        val rewritten = resolution.transcriptFallback.map { url ->
+            url.replace("https://f005.backblazeb2.com", server.url("/").toString().trimEnd('/'))
+                .replace("https://portal.ascensionkirk.com", server.url("/").toString().trimEnd('/'))
+        }
+        val srt = api.fetchTranscript(resolution.mp3Path, rewritten)
+        assertThat(srt).contains("V1 srt")
+        assertThat(server.requestCount).isEqualTo(3)
+    }
+
+    @Test
+    fun fetchLectureTextWalksDownloadThenDerivedTxtThenPortal() {
+        server.enqueue(MockResponse().setResponseCode(404))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("Lecture text from B2"))
+        server.enqueue(MockResponse().setBody(LIVE_PLAYBACK_V1.trimIndent()))
+        val playback = PlaybackParser.parse(LIVE_PLAYBACK_V1, "1 Peter/1_Peter_11_1_of_42.mp3")
+        val rewrittenAudio = playback.copy(
+            v1AudioUrl = server.url("/file/bahnsen-institute-media/v1/1%20Peter/1_Peter_11_1_of_42.mp3").toString(),
+            audioUrl = server.url("/file/bahnsen-institute-media/v1/1%20Peter/1_Peter_11_1_of_42.mp3").toString(),
+            portalAudioUrl = server.url("/bahnsen/audio/1%20Peter/1_Peter_11_1_of_42.mp3").toString(),
+            localAudioUrl = server.url("/bahnsen/audio/1%20Peter/1_Peter_11_1_of_42.mp3").toString() + "?source=local",
+            v2AudioUrl = null,
+            renderedAudioUrl = null,
+        )
+        val chain = PlaybackFallback.txtChain(
+            rewrittenAudio,
+            downloadTxtUrl = server.url("/bahnsen/download_txt/1%20Peter/1_Peter_11_1_of_42.txt").toString(),
+            portalTxtUrl = server.url("/bahnsen/audio/1%20Peter/1_Peter_11_1_of_42.txt").toString(),
+        )
+        val body = api.fetchFirstSuccessful(chain)
+        assertThat(body).isEqualTo("Lecture text from B2")
+        assertThat(server.takeRequest().path).contains("/download_txt/")
+        assertThat(server.takeRequest().path).contains(".txt")
+    }
+
+    @Test
+    fun audioFallbackWalkerMatches404Advance() {
+        val resolution = PlaybackParser.parse(LIVE_PLAYBACK_V2, "1 Peter/1_Peter_11_1_of_42.mp3")
+        val chain = PlaybackFallback.audioChain(resolution, preferRendered = true)
+        val walker = SourceFallbackWalker()
+        walker.reset(chain)
+        assertThat(walker.current()).contains("/v2/")
+        val after404 = walker.advanceOnFailure()
+        assertThat(after404).contains("/v1/")
+        val afterSecond404 = walker.advanceOnFailure()
+        assertThat(afterSecond404).contains("/bahnsen/audio/")
+        assertThat(afterSecond404).endsWith(".mp3")
+        val hls = walker.advanceOnFailure()
+        assertThat(hls).endsWith(".m3u8")
+        assertThat(walker.advanceOnFailure()).isNull()
+    }
+}
