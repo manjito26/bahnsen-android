@@ -1,0 +1,72 @@
+{
+  "lesson_count": 4,
+  "series": [
+    {
+      "count": 2,
+      "name": "Brief Synopsis of Theonomy"
+    },
+    {
+      "children": [
+        {
+          "count": 2,
+          "index": 1,
+          "name": "Ancient & Medieval Philosophy",
+          "of_total": 3
+        }
+      ],
+      "count": 2,
+      "name": "History of Philosophy"
+    }
+  ],
+  "series_by_name": {
+    "Brief Synopsis of Theonomy": {
+      "count": 2,
+      "lessons": [
+        {
+          "bible_text": "Matthew 5:17-20",
+          "index": 1,
+          "mp3_path": "Brief Synopsis of Theonomy/1_-_Brief_Synopsis_of_Theonomy_Part_1_1_of_2.mp3",
+          "sa_title": "1 - Brief Synopsis of Theonomy Part 1 (1 of 2)",
+          "sermon_page": "https://www.sermonaudio.com/sermons/12222047537740",
+          "title": "1 - Brief Synopsis of Theonomy Part 1 1 of 2"
+        },
+        {
+          "bible_text": "Matthew 5:17",
+          "index": 2,
+          "mp3_path": "Brief Synopsis of Theonomy/2_-_Brief_Synopsis_of_Theonomy_Part_2_2_of_2.mp3",
+          "sa_title": "2 - Brief Synopsis of Theonomy Part 2 (2 of 2)",
+          "sermon_page": "https://www.sermonaudio.com/sermons/12222047537741",
+          "title": "2 - Brief Synopsis of Theonomy Part 2 2 of 2"
+        }
+      ],
+      "name": "Brief Synopsis of Theonomy"
+    },
+    "Ancient & Medieval Philosophy": {
+      "count": 2,
+      "lessons": [
+        {
+          "bible_text": "Colossians 2:8",
+          "index": 1,
+          "mp3_path": "Ancient & Medieval Philosophy/01.mp3",
+          "sa_title": "Lecture 1",
+          "sermon_page": "https://www.sermonaudio.com/sermons/1",
+          "title": "Lecture 1"
+        }
+      ],
+      "name": "Ancient & Medieval Philosophy"
+    },
+    "History of Philosophy": {
+      "children": [
+        {
+          "count": 2,
+          "index": 1,
+          "name": "Ancient & Medieval Philosophy",
+          "of_total": 3
+        }
+      ],
+      "count": 2,
+      "lessons": [],
+      "name": "History of Philosophy"
+    }
+  }
+}

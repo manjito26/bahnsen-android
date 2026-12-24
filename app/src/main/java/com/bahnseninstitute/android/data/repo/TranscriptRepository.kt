@@ -1,0 +1,36 @@
+package com.bahnseninstitute.android.data.repo
+
+import com.bahnseninstitute.android.data.local.AppDatabase
+import com.bahnseninstitute.android.data.local.TranscriptCacheEntity
+import com.bahnseninstitute.android.data.remote.BahnsenApi
+import com.bahnseninstitute.android.data.remote.HttpException
+import com.bahnseninstitute.android.data.srt.SrtCue
+import com.bahnseninstitute.android.data.srt.SrtParser
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+class TranscriptRepository(
+    private val db: AppDatabase,
+    private val api: BahnsenApi,
+) {
+    suspend fun cuesFor(mp3Path: String, force: Boolean = false): Result<List<SrtCue>> =
+        withContext(Dispatchers.IO) {
+            try {
+                val cached = db.transcriptDao().get(mp3Path)
+                val srt = if (!force && cached != null && cached.srtText.isNotBlank()) {
+                    cached.srtText
+                } else {
+                    val fetched = api.fetchTranscript(mp3Path)
+                    db.transcriptDao().upsert(
+                        TranscriptCacheEntity(mp3Path, fetched, System.currentTimeMillis()),
+                    )
+                    fetched
+                }
+                Result.success(SrtParser.parse(srt))
+            } catch (e: HttpException) {
+                if (e.code == 404) Result.success(emptyList()) else Result.failure(e)
+            } catch (t: Throwable) {
+                Result.failure(t)
+            }
+        }
+}
