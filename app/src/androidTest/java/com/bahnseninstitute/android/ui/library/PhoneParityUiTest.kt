@@ -16,6 +16,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -292,6 +294,8 @@ class PhoneParityUiTest {
         compose.onNodeWithTag(LibraryTags.PLAYER_SKIP_FORWARD).assertIsDisplayed().performClick()
         compose.onNodeWithTag(LibraryTags.PLAYER_PLAY).assertIsDisplayed().performClick()
         compose.onNodeWithTag(LibraryTags.PLAYER_ENHANCE).assertIsDisplayed().performClick()
+        compose.onNodeWithTag(LibraryTags.PLAYER_AUDIO_PILL).assertDoesNotExist()
+        compose.onNodeWithTag(LibraryTags.PLAYER_ORIGINAL).assertDoesNotExist()
         compose.onNodeWithTag(LibraryTags.PLAYER_RENDERED).assertDoesNotExist()
         compose.onNodeWithTag(LibraryTags.PLAYER_VIEW).assertIsDisplayed().performClick()
         assertNoDownloadOnPhone()
@@ -321,9 +325,9 @@ class PhoneParityUiTest {
     }
 
     @Test
-    fun renderedToggleIsSubtleAndDoesNotBreakPlayerChrome() {
-        var rendered = 0
+    fun renderedModeHidesEnhanceAndGoldPillDoesNotOverlapSeekbar() {
         compose.setContent {
+            var renderedOn by remember { mutableStateOf(true) }
             PhoneFrame {
                 LibraryContent(
                     ui = playerUi(),
@@ -331,19 +335,41 @@ class PhoneParityUiTest {
                     history = sampleHistory().take(1),
                     nowPlaying = samplePlaying(isPlaying = true).copy(
                         v2AudioAvailable = true,
-                        renderedAudioEnabled = true,
+                        renderedAudioEnabled = renderedOn,
                     ),
                     openedLessons = sampleLessons(),
-                    actions = LibraryActions(onToggleRenderedAudio = { rendered++ }),
+                    actions = LibraryActions(onToggleRenderedAudio = { renderedOn = !renderedOn }),
                 )
             }
         }
-        compose.onNodeWithTag(LibraryTags.PLAYER_RENDERED).assertIsDisplayed().performClick()
+        compose.onNodeWithTag(LibraryTags.PLAYER_ENHANCE).assertDoesNotExist()
+        compose.onNodeWithTag(LibraryTags.PLAYER_AUDIO_PILL).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.PLAYER_RENDERED).assertIsDisplayed().assertIsSelected()
+        compose.onNodeWithTag(LibraryTags.PLAYER_ORIGINAL).assertIsDisplayed().assertIsNotSelected()
+        compose.onNode(hasText("Rendered")).assertIsDisplayed()
+        compose.onNode(hasText("Original")).assertIsDisplayed()
+        assertPlayerControlsClearOfSeekbar(includeEnhance = false)
+        assertNoVerticalOverlap(LibraryTags.PLAYER_CONTROLS, LibraryTags.PLAYER_SEEK)
+        assertNoVerticalOverlap(LibraryTags.PLAYER_SEEK, LibraryTags.PLAYER_AUDIO_PILL)
+        assertNoVerticalOverlap(LibraryTags.PLAYER_SEEK, LibraryTags.PLAYER_RENDERED)
+        assertNoVerticalOverlap(LibraryTags.PLAYER_SEEK, LibraryTags.PLAYER_SUBTITLE)
+
+        compose.onNodeWithTag(LibraryTags.PLAYER_ORIGINAL).performClick()
+        compose.waitForIdle()
         compose.onNodeWithTag(LibraryTags.PLAYER_ENHANCE).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.PLAYER_ORIGINAL).assertIsSelected()
+        compose.onNodeWithTag(LibraryTags.PLAYER_RENDERED).assertIsNotSelected()
         assertPlayerControlsClearOfSeekbar()
         assertNoVerticalOverlap(LibraryTags.PLAYER_CONTROLS, LibraryTags.PLAYER_SEEK)
-        assertNoVerticalOverlap(LibraryTags.PLAYER_SEEK, LibraryTags.PLAYER_SUBTITLE)
-        assertTrue(rendered == 1)
+        assertNoVerticalOverlap(LibraryTags.PLAYER_SEEK, LibraryTags.PLAYER_AUDIO_PILL)
+
+        compose.onNodeWithTag(LibraryTags.PLAYER_RENDERED).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(LibraryTags.PLAYER_ENHANCE).assertDoesNotExist()
+        compose.onNodeWithTag(LibraryTags.PLAYER_RENDERED).assertIsSelected()
+        compose.onNodeWithTag(LibraryTags.PLAYER_ORIGINAL).assertIsNotSelected()
+        assertPlayerControlsClearOfSeekbar(includeEnhance = false)
+        assertNoVerticalOverlap(LibraryTags.PLAYER_SEEK, LibraryTags.PLAYER_AUDIO_PILL)
     }
 
     @Test
@@ -383,7 +409,10 @@ class PhoneParityUiTest {
                         ui = playerUi().copy(phoneTab = PhoneTab.Search, viewMode = LibraryViewMode.Split),
                         series = sampleSeries(),
                         history = sampleHistory().take(1),
-                        nowPlaying = samplePlaying(isPlaying = true),
+                        nowPlaying = samplePlaying(isPlaying = true).copy(
+                            v2AudioAvailable = true,
+                            renderedAudioEnabled = true,
+                        ),
                         openedLessons = sampleLessons(),
                         actions = LibraryActions(),
                     )
@@ -393,6 +422,9 @@ class PhoneParityUiTest {
         compose.onNodeWithTag(LibraryTags.HEADER_SPLIT).assertExists()
         compose.onNodeWithTag(LibraryTags.PLAYER_DOWNLOAD).assertExists()
         compose.onNodeWithTag(LibraryTags.PLAYER_CONTROLS).assertExists()
+        compose.onNodeWithTag(LibraryTags.PLAYER_ENHANCE).assertDoesNotExist()
+        compose.onNode(hasText("Rendered Audio")).assertExists()
+        compose.onNode(hasText("Original Audio")).assertExists()
         assertNoSermonAudioUi()
     }
 
@@ -710,14 +742,14 @@ class PhoneParityUiTest {
         compose.onNode(hasText("Bahnsen Books")).assertDoesNotExist()
     }
 
-    private fun assertPlayerControlsClearOfSeekbar() {
+    private fun assertPlayerControlsClearOfSeekbar(includeEnhance: Boolean = true) {
         val seek = compose.onNodeWithTag(LibraryTags.PLAYER_SEEK).getUnclippedBoundsInRoot()
-        val controlTags = listOf(
-            LibraryTags.PLAYER_CONTROLS,
-            LibraryTags.PLAYER_SKIP_BACK,
-            LibraryTags.PLAYER_SKIP_FORWARD,
-            LibraryTags.PLAYER_ENHANCE,
-        )
+        val controlTags = buildList {
+            add(LibraryTags.PLAYER_CONTROLS)
+            add(LibraryTags.PLAYER_SKIP_BACK)
+            add(LibraryTags.PLAYER_SKIP_FORWARD)
+            if (includeEnhance) add(LibraryTags.PLAYER_ENHANCE)
+        }
         controlTags.forEach { tag ->
             val bounds = compose.onNodeWithTag(tag).getUnclippedBoundsInRoot()
             val clear = bounds.bottom <= seek.top || seek.bottom <= bounds.top

@@ -1,5 +1,6 @@
 package com.bahnseninstitute.android.ui.library
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,6 +20,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
@@ -38,6 +41,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -244,20 +249,23 @@ private fun PlayerChrome(
                 )
             }
             GhostControl("+5s", actions.onSeekForward, nowPlaying.hasMedia, LibraryTags.PLAYER_SKIP_FORWARD, "Forward 5 seconds")
-            val enhanceBg = if (nowPlaying.enhanceEnabled) Portal.Amber else Color.Transparent
-            val enhanceFg = if (nowPlaying.enhanceEnabled) Portal.Ink else Portal.StageText
-            PortalButton(
-                if (nowPlaying.enhancePending) "…" else "Enhance",
-                actions.onToggleEnhance,
-                background = enhanceBg,
-                contentColor = enhanceFg,
-                border = if (nowPlaying.enhanceEnabled) null else Portal.StageGhostBorder,
-                height = 34.dp,
-                radius = 8.dp,
-                fontSize = 12.sp,
-                enabled = nowPlaying.hasMedia,
-                testTag = LibraryTags.PLAYER_ENHANCE,
-            )
+            val renderedMode = nowPlaying.v2AudioAvailable && nowPlaying.renderedAudioEnabled
+            if (!renderedMode) {
+                val enhanceBg = if (nowPlaying.enhanceEnabled) Portal.Amber else Color.Transparent
+                val enhanceFg = if (nowPlaying.enhanceEnabled) Portal.Ink else Portal.StageText
+                PortalButton(
+                    if (nowPlaying.enhancePending) "…" else "Enhance",
+                    actions.onToggleEnhance,
+                    background = enhanceBg,
+                    contentColor = enhanceFg,
+                    border = if (nowPlaying.enhanceEnabled) null else Portal.StageGhostBorder,
+                    height = 34.dp,
+                    radius = 8.dp,
+                    fontSize = 12.sp,
+                    enabled = nowPlaying.hasMedia,
+                    testTag = LibraryTags.PLAYER_ENHANCE,
+                )
+            }
             Box {
                 PortalButton(
                     "${PlayerController.speedLabel(nowPlaying.speed)} ▾",
@@ -289,19 +297,15 @@ private fun PlayerChrome(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (nowPlaying.v2AudioAvailable) {
-                val renderedOn = nowPlaying.renderedAudioEnabled
-                PortalButton(
-                    if (renderedOn) "Rendered" else "Original",
-                    actions.onToggleRenderedAudio,
-                    background = if (renderedOn) Portal.Amber else Color.Transparent,
-                    contentColor = if (renderedOn) Portal.Ink else Portal.StageText,
-                    border = if (renderedOn) null else Portal.StageGhostBorder,
-                    height = 30.dp,
-                    radius = 8.dp,
-                    fontSize = 11.sp,
-                    enabled = nowPlaying.hasMedia && !nowPlaying.enhanceEnabled,
-                    testTag = LibraryTags.PLAYER_RENDERED,
-                    contentDescription = if (renderedOn) "Rendered audio" else "Original audio",
+                AudioVersionPill(
+                    renderedOn = nowPlaying.renderedAudioEnabled,
+                    enabled = nowPlaying.hasMedia,
+                    isWide = isWide,
+                    onSelectRendered = { wantRendered ->
+                        if (wantRendered != nowPlaying.renderedAudioEnabled) {
+                            actions.onToggleRenderedAudio()
+                        }
+                    },
                 )
             }
             Text(
@@ -396,6 +400,92 @@ private fun PlayerSeekRow(nowPlaying: NowPlaying, actions: LibraryActions) {
             fontSize = 11.sp,
             modifier = Modifier.width(48.dp),
             textAlign = TextAlign.End,
+        )
+    }
+}
+
+@Composable
+private fun AudioVersionPill(
+    renderedOn: Boolean,
+    enabled: Boolean,
+    isWide: Boolean,
+    onSelectRendered: (Boolean) -> Unit,
+) {
+    val trackShape = RoundedCornerShape(999.dp)
+    Row(
+        Modifier
+            .height(28.dp)
+            .clip(trackShape)
+            .background(Portal.StageTop)
+            .border(BorderStroke(1.dp, Portal.StageGhostBorder), trackShape)
+            .padding(2.dp)
+            .selectableGroup()
+            .testTag(LibraryTags.PLAYER_AUDIO_PILL),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AudioVersionSegment(
+            label = if (isWide) "Original Audio" else "Original",
+            selected = !renderedOn,
+            enabled = enabled,
+            compact = !isWide,
+            testTag = LibraryTags.PLAYER_ORIGINAL,
+            description = "Original audio",
+            onClick = { onSelectRendered(false) },
+        )
+        AudioVersionSegment(
+            label = if (isWide) "Rendered Audio" else "Rendered",
+            selected = renderedOn,
+            enabled = enabled,
+            compact = !isWide,
+            testTag = LibraryTags.PLAYER_RENDERED,
+            description = "Rendered audio",
+            onClick = { onSelectRendered(true) },
+        )
+    }
+}
+
+@Composable
+private fun AudioVersionSegment(
+    label: String,
+    selected: Boolean,
+    enabled: Boolean,
+    compact: Boolean,
+    testTag: String,
+    description: String,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(999.dp)
+    Box(
+        Modifier
+            .testTag(testTag)
+            .height(24.dp)
+            .clip(shape)
+            .background(if (selected) Color(0xFF1A1C20) else Color.Transparent)
+            .then(
+                if (selected) {
+                    Modifier.border(BorderStroke(1.5.dp, Portal.Amber), shape)
+                } else {
+                    Modifier
+                },
+            )
+            .selectable(
+                selected = selected,
+                enabled = enabled,
+                role = Role.RadioButton,
+                onClick = onClick,
+            )
+            .semantics { contentDescription = description }
+            .padding(horizontal = if (compact) 8.dp else 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            color = if (selected) Portal.StageText else Portal.CaptionPast2,
+            fontFamily = DmSansFamily,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            fontSize = if (compact) 10.sp else 11.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Clip,
         )
     }
 }

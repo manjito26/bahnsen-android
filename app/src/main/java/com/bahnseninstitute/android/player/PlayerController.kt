@@ -176,6 +176,7 @@ class PlayerController(
     }
 
     fun toggleEnhance() {
+        if (_nowPlaying.value.renderedAudioEnabled) return
         val next = !_nowPlaying.value.enhanceEnabled
         val req = lastMeta
         if (req == null) {
@@ -195,10 +196,13 @@ class PlayerController(
         if (!_nowPlaying.value.v2AudioAvailable) return
         val next = !_nowPlaying.value.renderedAudioEnabled
         playbackPrefs().edit().putBoolean(PREF_RENDERED, next).apply()
-        _nowPlaying.value = _nowPlaying.value.copy(renderedAudioEnabled = next)
-        if (_nowPlaying.value.enhanceEnabled) return
         val req = lastMeta
         if (req == null) {
+            _nowPlaying.value = _nowPlaying.value.copy(
+                renderedAudioEnabled = next,
+                enhanceEnabled = if (next) false else _nowPlaying.value.enhanceEnabled,
+                enhancePending = if (next) false else _nowPlaying.value.enhancePending,
+            )
             _userMessage.value = "Play a lecture first to switch audio."
             return
         }
@@ -206,6 +210,7 @@ class PlayerController(
             req.copy(
                 startAtMs = _nowPlaying.value.positionMs,
                 preferRendered = next,
+                enhance = if (next) false else _nowPlaying.value.enhanceEnabled,
                 preserveEnhance = true,
             ),
         )
@@ -279,17 +284,17 @@ class PlayerController(
     private fun playInternal(request: LessonPlayRequest) {
         scope.launch {
             _busy.value = true
-            val enhanceOn = request.enhance ?: _nowPlaying.value.enhanceEnabled
-            if (request.preserveEnhance || enhanceOn) {
+            val preferRendered = request.preferRendered
+                ?: playbackPrefs().getBoolean(PREF_RENDERED, true)
+            val knownHasRendered = lastResolution?.takeIf { it.mp3Path == request.mp3Path }?.hasRenderedAudio == true
+                || (_nowPlaying.value.mp3Path == request.mp3Path && _nowPlaying.value.v2AudioAvailable)
+            val requestedEnhance = request.enhance ?: _nowPlaying.value.enhanceEnabled
+            var enhanceOn = requestedEnhance && !(preferRendered && knownHasRendered)
+            if (request.preserveEnhance || requestedEnhance || enhanceOn) {
                 _nowPlaying.value = _nowPlaying.value.copy(enhancePending = enhanceOn, enhanceEnabled = enhanceOn)
             }
             try {
                 var latency = _enhance.value?.e3LatencySec ?: 0.06
-                if (enhanceOn) {
-                    runCatching {
-                        withContext(Dispatchers.IO) { api.enhanceLatency("e3", recalibrate = true) }
-                    }.onSuccess { latency = it }
-                }
                 val startAt = request.startAtMs ?: withContext(Dispatchers.IO) {
                     val resume = progressRepository.get(request.mp3Path)
                     when {
@@ -300,8 +305,6 @@ class PlayerController(
                 }
                 val storedSpeed = playbackPrefs().getFloat("speed", 1f)
                 val speed = nearestSpeed(storedSpeed)
-                val preferRendered = request.preferRendered
-                    ?: playbackPrefs().getBoolean(PREF_RENDERED, true)
 
                 if (!enhanceOn) {
                     val local = withContext(Dispatchers.IO) {
@@ -357,6 +360,12 @@ class PlayerController(
                     ?: withContext(Dispatchers.IO) { api.resolvePlayback(request.mp3Path) }
                 lastResolution = resolution
                 val useRendered = preferRendered && resolution.hasRenderedAudio
+                enhanceOn = requestedEnhance && !useRendered
+                if (enhanceOn) {
+                    runCatching {
+                        withContext(Dispatchers.IO) { api.enhanceLatency("e3", recalibrate = true) }
+                    }.onSuccess { latency = it }
+                }
                 val transcriptFallback = transcriptUrls(resolution, request.mp3Path, useRendered)
 
                 val (uri, mime, usingStream) = if (enhanceOn) {
