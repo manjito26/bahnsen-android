@@ -1,8 +1,7 @@
 package com.bahnseninstitute.android.ui.library
 
-import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
@@ -10,10 +9,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -39,7 +36,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
+import java.io.FileInputStream
 
 @RunWith(AndroidJUnit4::class)
 class PhoneParityUiTest {
@@ -91,7 +88,7 @@ class PhoneParityUiTest {
             LibraryTags.HEADER_LIST,
             LibraryTags.HEADER_SETTINGS,
         )
-        capture("01-home")
+        capture("01-search-home")
         compose.onNodeWithTag(LibraryTags.HEADER_PLAYER_TAB).performClick()
         compose.waitForIdle()
         assertTrue("header/search buttons must fire", clicks >= 4)
@@ -129,7 +126,6 @@ class PhoneParityUiTest {
         }
         compose.onNodeWithTag(LibraryTags.INDEX_CARD).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.SEARCH_CLEAR).performClick()
-        capture("02-search")
         assertTrue(cleared)
     }
 
@@ -161,9 +157,9 @@ class PhoneParityUiTest {
             LibraryTags.HEADER_LIST,
             LibraryTags.HEADER_SETTINGS,
         )
+        capture("02-search-miniplayer")
         compose.onNodeWithTag(LibraryTags.MINI_EXPAND).performClick()
         assertTrue("tapping mini-player opens PLAYER tab", openedPlayer)
-        capture("06-docked-player")
     }
 
     @Test
@@ -174,7 +170,7 @@ class PhoneParityUiTest {
         var read = 0
         var back = 0
         compose.setContent {
-            PhoneFrame(height = 844) {
+            PhoneFrame {
                 LibraryContent(
                     ui = playerUi(),
                     series = sampleSeries(),
@@ -215,9 +211,7 @@ class PhoneParityUiTest {
             LibraryTags.HEADER_LIST,
             LibraryTags.HEADER_SETTINGS,
         )
-        capture("07-expanded-player")
-        capture("03-player")
-        capture("04-bible")
+        capture("03-player-stage")
         assertTrue(play == 1)
         assertTrue(enhance == 1)
         assertTrue(skip == 2)
@@ -233,7 +227,7 @@ class PhoneParityUiTest {
         var read = 0
         var bible = 0
         compose.setContent {
-            PhoneFrame(height = 844) {
+            PhoneFrame {
                 LibraryContent(
                     ui = playerUi(),
                     series = sampleSeries(),
@@ -259,7 +253,6 @@ class PhoneParityUiTest {
         compose.onNodeWithTag(LibraryTags.PLAYER_VIEW).assertIsDisplayed().performClick()
         compose.onNodeWithTag(LibraryTags.BIBLE_MODE).assertIsDisplayed().performClick()
         assertPlayerControlsClearOfSeekbar()
-        capture("03-player-controls")
         compose.onNodeWithTag(LibraryTags.PLAYER_SPEED).assertIsDisplayed().performClick()
         compose.onNodeWithTag(LibraryTags.BIBLE_TRANSLATION).assertIsDisplayed().performClick()
         assertTrue(play == 1)
@@ -294,7 +287,7 @@ class PhoneParityUiTest {
         }
         compose.onNodeWithTag(LibraryTags.HEADER_SETTINGS).performClick()
         compose.onNodeWithTag(LibraryTags.SETTINGS_CHECK).assertIsDisplayed()
-        capture("05-settings")
+        capture("04-settings")
     }
 
     @Test
@@ -374,27 +367,31 @@ class PhoneParityUiTest {
     }
 
     private fun capture(name: String) {
-        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val dirs = listOf(
-            File(context.getExternalFilesDir(null), "screenshots"),
-            File("/data/local/tmp/bahnsen-screens"),
-        )
-        dirs.forEach { dir ->
-            runCatching {
-                dir.mkdirs()
-                File(dir, "$name.png").outputStream().use { out ->
-                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
-                }
-            }
+        compose.waitForIdle()
+        val dest = "$SCREENSHOT_DIR/$name.png"
+        shell("mkdir -p $SCREENSHOT_DIR")
+        Thread.sleep(400)
+        shell("screencap -p $dest")
+        val listing = shell("ls -l $dest")
+        assertTrue("screenshot was not written to $dest\n$listing", listing.contains("$name.png"))
+    }
+
+    private fun shell(command: String): String {
+        val pfd = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
+        try {
+            return FileInputStream(pfd.fileDescriptor).use { it.readBytes().toString(Charsets.UTF_8) }
+        } finally {
+            pfd.close()
         }
     }
 }
 
+private const val SCREENSHOT_DIR = "/sdcard/Download/bahnsen-screenshots"
+
 @androidx.compose.runtime.Composable
-private fun PhoneFrame(width: Int = 360, height: Int = 800, content: @androidx.compose.runtime.Composable () -> Unit) {
+private fun PhoneFrame(content: @androidx.compose.runtime.Composable () -> Unit) {
     BahnsenTheme {
-        Box(Modifier.requiredSize(width.dp, height.dp)) { content() }
+        Box(Modifier.fillMaxSize()) { content() }
     }
 }
 

@@ -62,11 +62,16 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: bash scripts/emulator-test.sh
+          script: |
+            set -euo pipefail
+            ./gradlew --no-daemon connectedDirectDebugAndroidTest
+            mkdir -p artifacts
+            adb pull /sdcard/Download/bahnsen-screenshots/. artifacts/
+            ls -la artifacts/*.png
       - name: Upload emulator screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: emulator-screenshots
           path: artifacts/
-          if-no-files-found: warn
+          if-no-files-found: error
