@@ -61,6 +61,7 @@ fun StagePanel(
     actions: LibraryActions,
     modifier: Modifier = Modifier,
     flush: Boolean = false,
+    isWide: Boolean = false,
 ) {
     Column(
         modifier
@@ -76,7 +77,7 @@ fun StagePanel(
             .background(Brush.verticalGradient(listOf(Portal.StageTop, Portal.Stage)))
             .testTag(LibraryTags.STAGE),
     ) {
-        PhonePlayerChrome(nowPlaying, ui, actions)
+        PlayerChrome(nowPlaying, ui, actions, isWide = isWide)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (ui.readMode && ui.cues.isNotEmpty() && nowPlaying.hasMedia) {
                 ReadTranscript(ui, nowPlaying, actions)
@@ -137,55 +138,97 @@ fun MiniPlayerDock(nowPlaying: NowPlaying, actions: LibraryActions) {
 }
 
 @Composable
-private fun PhonePlayerChrome(nowPlaying: NowPlaying, ui: LibraryUiState, actions: LibraryActions) {
+private fun PlayerChrome(
+    nowPlaying: NowPlaying,
+    ui: LibraryUiState,
+    actions: LibraryActions,
+    isWide: Boolean,
+) {
     var speedOpen by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            PortalButton(
-                "← Search",
-                { actions.onSelectPhoneTab(PhoneTab.Search) },
-                background = Color.Transparent,
-                contentColor = Portal.StageText,
-                border = Portal.StageGhostBorder,
-                height = 32.dp,
-                radius = 999.dp,
-                fontSize = 12.sp,
-                testTag = LibraryTags.PLAYER_BACK_SEARCH,
-            )
-            Text(
-                nowPlaying.title.ifBlank { nowPlaying.seriesName }.ifBlank { "Nothing loaded" },
-                color = Color(0xFFF3EDE3),
-                fontFamily = DmSansFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 14.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            PortalButton(
-                if (nowPlaying.isPlaying) "Pause" else "Play",
-                actions.onPlayPause,
-                background = Portal.Crimson,
-                height = 34.dp,
-                radius = 8.dp,
-                fontSize = 13.sp,
-                enabled = nowPlaying.hasMedia,
-                testTag = LibraryTags.PLAYER_PLAY,
-            )
+        if (isWide) {
+            Column(Modifier.fillMaxWidth()) {
+                Text(
+                    "NOW PLAYING",
+                    color = Portal.Muted,
+                    fontFamily = DmSansFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 10.sp,
+                    letterSpacing = 0.8.sp,
+                )
+                Text(
+                    nowPlaying.title.ifBlank { nowPlaying.seriesName }.ifBlank { "Nothing loaded" },
+                    color = Color(0xFFF3EDE3),
+                    fontFamily = DmSansFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        } else {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                PortalButton(
+                    "← Search",
+                    { actions.onSelectPhoneTab(PhoneTab.Search) },
+                    background = Color.Transparent,
+                    contentColor = Portal.StageText,
+                    border = Portal.StageGhostBorder,
+                    height = 32.dp,
+                    radius = 999.dp,
+                    fontSize = 12.sp,
+                    testTag = LibraryTags.PLAYER_BACK_SEARCH,
+                )
+                Text(
+                    nowPlaying.title.ifBlank { nowPlaying.seriesName }.ifBlank { "Nothing loaded" },
+                    color = Color(0xFFF3EDE3),
+                    fontFamily = DmSansFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                PortalButton(
+                    if (nowPlaying.isPlaying) "Pause" else "Play",
+                    actions.onPlayPause,
+                    background = Portal.Crimson,
+                    height = 34.dp,
+                    radius = 8.dp,
+                    fontSize = 13.sp,
+                    enabled = nowPlaying.hasMedia,
+                    testTag = LibraryTags.PLAYER_PLAY,
+                )
+            }
         }
         Row(
             Modifier.fillMaxWidth().testTag(LibraryTags.PLAYER_CONTROLS),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            if (isWide) {
+                DownloadTextButton(onClick = actions.onDownloadText, enabled = nowPlaying.hasMedia)
+            }
             GhostControl("-5s", actions.onSeekBack, nowPlaying.hasMedia, LibraryTags.PLAYER_SKIP_BACK, "Back 5 seconds")
+            if (isWide) {
+                PortalButton(
+                    if (nowPlaying.isPlaying) "Pause" else "Play",
+                    actions.onPlayPause,
+                    background = Portal.Crimson,
+                    height = 36.dp,
+                    radius = 8.dp,
+                    fontSize = 12.sp,
+                    enabled = nowPlaying.hasMedia,
+                    testTag = LibraryTags.PLAYER_PLAY,
+                )
+            }
             GhostControl("+5s", actions.onSeekForward, nowPlaying.hasMedia, LibraryTags.PLAYER_SKIP_FORWARD, "Forward 5 seconds")
             val enhanceBg = if (nowPlaying.enhanceEnabled) Portal.Amber else Color.Transparent
             val enhanceFg = if (nowPlaying.enhanceEnabled) Portal.Ink else Portal.StageText
@@ -364,10 +407,6 @@ private fun GhostControl(label: String, onClick: () -> Unit, enabled: Boolean, t
 
 @Composable
 private fun CaptionStage(cues: List<SrtCue>, nowPlaying: NowPlaying, actions: LibraryActions) {
-    Box(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.End) {
-            DownloadTextButton(onClick = actions.onDownloadText, enabled = nowPlaying.hasMedia)
-        }
     if (!nowPlaying.hasMedia || cues.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -383,7 +422,7 @@ private fun CaptionStage(cues: List<SrtCue>, nowPlaying: NowPlaying, actions: Li
                 )
             }
         }
-        return@Box
+        return
     }
     val current = SrtParser.currentIndex(cues, nowPlaying.captionPositionMs)
     val start = (current - 3).coerceAtLeast(0)
@@ -410,7 +449,6 @@ private fun CaptionStage(cues: List<SrtCue>, nowPlaying: NowPlaying, actions: Li
                     .padding(vertical = 6.dp),
             )
         }
-    }
     }
 }
 

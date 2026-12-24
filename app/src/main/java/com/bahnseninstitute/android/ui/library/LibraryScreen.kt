@@ -189,6 +189,7 @@ fun LibraryContent(
                     actions = actions,
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     flush = true,
+                    isWide = false,
                 )
             } else {
                 Column(
@@ -210,6 +211,7 @@ fun LibraryContent(
                                 ui = ui,
                                 actions = actions,
                                 modifier = Modifier.weight(0.58f).fillMaxHeight(),
+                                isWide = true,
                             )
                         }
                     } else {

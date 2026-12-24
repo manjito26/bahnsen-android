@@ -49,19 +49,19 @@ Requirements: JDK 17+, Android SDK 35.
 ./gradlew testDirectDebugUnitTest assembleDirectDebug assemblePlayDebug
 ```
 
-Version is `0.4.0` / `versionCode 4` by default, overridable at build time:
+Version is `0.4.1` / `versionCode 5` by default, overridable at build time:
 
 ```bash
-./gradlew :app:assembleDirectRelease -PversionName=0.4.0 -PversionCode=4
+./gradlew :app:assembleDirectRelease -PversionName=0.4.1 -PversionCode=5
 ```
 
-The [release workflow](.github/workflows/release.yml) passes `-PversionName="${TAG#v}"` so a git tag `v0.4.0` stamps the APK `versionName` to match `latest.json`.
+The [release workflow](.github/workflows/release.yml) passes `-PversionName="${TAG#v}"` so a git tag `v0.4.1` stamps the APK `versionName` to match `latest.json`.
 
 CI runs JVM unit tests on every PR. A separate `emulator-test` job enables `/dev/kvm` on `ubuntu-latest`, then `reactivecircus/android-emulator-runner@v2` runs `connectedDirectDebugAndroidTest` on API 34 and uploads phone-layout screenshots.
 
 ## GitHub Releases & secrets
 
-Tag `v0.4.0`. The release workflow builds a signed `direct` APK and uploads:
+Tag `v0.4.1`. The release workflow builds a signed `direct` APK and uploads:
 
 - `bahnsen-android-direct-v<version>.apk`
 - `latest.json` (`versionCode`, `versionName`, `apkUrl`, `sha256`, `sizeBytes`, `minSdk`, `releaseNotes`)
@@ -70,11 +70,11 @@ Repository secrets: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PA
 
 The in-app updater (`direct` flavor) reads GitHub Releases `latest.json`, verifies SHA-256, and installs via `PackageInstaller` / FileProvider.
 
-## App features (v0.4.0)
+## App features (v0.4.1)
 
-- Phone chrome matches the live portal: `B` logo, **SEARCH | PLAYER** pill toggle, List, Settings (no SermonAudio)
+- Phone chrome matches the live portal: `B` logo, **SEARCH | PLAYER** pill toggle, List, Settings (no SermonAudio brand, button, or link)
 - SEARCH tab: full-width search field, 50/50 Search / CLEAR, Continue Listening, scrolling Index, slim NOW PLAYING mini-bar (Play/Pause only)
-- PLAYER tab: full-screen dark stage with −5s / +5s / Enhance / `100% ▾` speed, slim crimson seekbar, gold-highlighted Literata transcript, docked Bible bar
+- PLAYER tab: full-screen dark stage with −5s / +5s / Enhance / `100% ▾` speed, slim crimson seekbar, gold-highlighted Literata transcript, docked Bible bar. Download Text is hidden on phones and lives in the wide Split View transport row.
 - Search · Listen · Read, CLEAR, suggestions, grouped SERIES / LESSONS / keyword hits with highlighted matches
 - Index of 148 series / 1784 lessons, nested series, `← Series` back pill, tinted `n/N` lesson pills, Play on the right
 - Continue Listening (last 40 lectures, `Series · #` subtitles, resume clocks, per-row remove, Clear)
