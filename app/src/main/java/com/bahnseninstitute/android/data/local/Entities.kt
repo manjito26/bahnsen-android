@@ -92,6 +92,7 @@ data class ContinueItem(
     val durationMs: Long,
     val completed: Boolean,
     val lastPlayedAt: Long,
+    val indexInSeries: Int = 0,
 ) {
     val displayTitle: String get() = saTitle?.takeIf { it.isNotBlank() } ?: title
 }

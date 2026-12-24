@@ -5,31 +5,41 @@ import org.junit.Test
 
 class PhoneLayoutBudgetTest {
     @Test
-    fun headerControlsFit360dpSamsungWidth() {
-        val list = 40
-        val split = 44
-        val sa = 34
-        val settings = 34
-        val gaps = 6 * 3
-        val horizontalPadding = 24
-        val controls = list + split + sa + settings + gaps + horizontalPadding
+    fun headerSearchPlayerToggleFits360dpWithoutSermonAudio() {
         val logo = 32
-        val version = 28
-        val brandGaps = 14
-        assertThat(controls).isLessThan(220)
-        assertThat(360 - controls).isGreaterThan(logo + version + brandGaps)
+        val tabPill = 150
+        val list = 44
+        val settings = 34
+        val gaps = 8 * 4
+        val pad = 20
+        val used = logo + tabPill + list + settings + gaps + pad
+        assertThat(used).isLessThan(360)
+        assertThat(360 - used).isGreaterThan(0)
     }
 
     @Test
-    fun continueCardCapLeavesRoomForIndex() {
+    fun searchTabLeavesRoomForIndexAboveSlimMiniPlayer() {
         val header = 56
-        val searchStacked = 16 + 28 + 10 + 44 + 8 + 44 + 8 + 44 + 16
+        val search = 16 + 28 + 10 + 44 + 10 + 44 + 16
         val continueHead = 40
         val continueMax = 220
-        val stageMini = 0
-        val nav = 48
-        val used = header + searchStacked + continueHead + continueMax + stageMini + nav
+        val miniPlayer = 54
+        val used = header + search + continueHead + continueMax + miniPlayer
         assertThat(used).isLessThan(800)
-        assertThat(800 - used).isGreaterThan(160)
+        assertThat(800 - used).isGreaterThan(80)
+    }
+
+    @Test
+    fun playerTabChromeLeavesTranscriptAndBibleBar() {
+        val header = 56
+        val row1 = 34
+        val row2 = 34
+        val seek = 28
+        val row4 = 30
+        val gaps = 8 * 3 + 20
+        val bible = 44
+        val chrome = header + row1 + row2 + seek + row4 + gaps + bible
+        assertThat(chrome).isLessThan(320)
+        assertThat(844 - chrome).isGreaterThan(400)
     }
 }

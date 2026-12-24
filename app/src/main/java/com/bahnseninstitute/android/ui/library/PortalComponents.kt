@@ -1,13 +1,18 @@
 package com.bahnseninstitute.android.ui.library
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -20,12 +25,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -97,10 +109,12 @@ fun CompactCircleButton(
     testTag: String? = null,
     contentDescription: String,
     size: Dp = 34.dp,
+    containerColor: Color? = null,
+    borderColor: Color? = null,
     content: @Composable () -> Unit,
 ) {
-    val bg = if (pressed) Portal.CrimsonSoft else Color.White
-    val border = if (pressed) Color(0x388B0000) else Portal.ToggleBorder
+    val bg = containerColor ?: if (pressed) Portal.CrimsonSoft else Color.White
+    val border = borderColor ?: if (pressed) Color(0x388B0000) else Portal.ToggleBorder
     Box(
         modifier
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
@@ -119,6 +133,144 @@ fun CompactCircleButton(
             },
         contentAlignment = Alignment.Center,
     ) { content() }
+}
+
+@Composable
+fun SearchPlayerToggle(
+    selected: PhoneTab,
+    onSelect: (PhoneTab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier
+            .testTag(LibraryTags.HEADER_TAB_PILL)
+            .clip(RoundedCornerShape(999.dp))
+            .background(Color.White)
+            .border(1.dp, Portal.ToggleBorder, RoundedCornerShape(999.dp))
+            .padding(3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PhoneTabChip("SEARCH", selected == PhoneTab.Search, LibraryTags.HEADER_SEARCH_TAB) {
+            onSelect(PhoneTab.Search)
+        }
+        PhoneTabChip("PLAYER", selected == PhoneTab.Player, LibraryTags.HEADER_PLAYER_TAB) {
+            onSelect(PhoneTab.Player)
+        }
+    }
+}
+
+@Composable
+private fun PhoneTabChip(label: String, selected: Boolean, testTag: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .testTag(testTag)
+            .clip(RoundedCornerShape(999.dp))
+            .background(if (selected) Portal.ChevronInk else Color.Transparent)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            color = if (selected) Color.White else Portal.Muted,
+            fontFamily = DmSansFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 11.sp,
+            letterSpacing = 0.5.sp,
+            maxLines = 1,
+        )
+    }
+}
+
+/**
+ * Portal-faithful slim seekbar. Material 3 [androidx.compose.material3.Slider] uses a 48dp
+ * minimum interactive height and will paint over adjacent rows when forced into a tight
+ * player chrome — this custom bar keeps a 5dp track / 14dp thumb inside a dedicated 28dp row.
+ */
+@Composable
+fun SlimSeekBar(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    onValueChangeFinished: () -> Unit,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    trackHeight: Dp = 4.dp,
+    thumbDiameter: Dp = 14.dp,
+    touchHeight: Dp = 28.dp,
+    activeColor: Color = Portal.SeekThumb,
+    thumbColor: Color = Portal.SeekThumb,
+    inactiveColor: Color = Color(0x33FFFFFF),
+) {
+    val fraction = value.coerceIn(0f, 1f)
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(touchHeight)
+            .testTag(LibraryTags.PLAYER_SEEK)
+            .semantics(mergeDescendants = true) {
+                progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
+                contentDescription = "Seek"
+                if (!enabled) disabled()
+                setProgress { target ->
+                    if (!enabled) return@setProgress false
+                    onValueChange(target.coerceIn(0f, 1f))
+                    onValueChangeFinished()
+                    true
+                }
+            }
+            .pointerInput(enabled) {
+                if (!enabled) return@pointerInput
+                val thumbPx = thumbDiameter.toPx() / 2f
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    val width = size.width.toFloat()
+                    fun at(x: Float): Float {
+                        val start = thumbPx
+                        val end = width - thumbPx
+                        if (end <= start) return 0f
+                        return ((x - start) / (end - start)).coerceIn(0f, 1f)
+                    }
+                    onValueChange(at(down.position.x))
+                    drag(down.id) { change ->
+                        change.consume()
+                        onValueChange(at(change.position.x))
+                    }
+                    onValueChangeFinished()
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val thumbR = thumbDiameter.toPx() / 2f
+            val y = size.height / 2f
+            val startX = thumbR
+            val endX = size.width - thumbR
+            val span = (endX - startX).coerceAtLeast(0f)
+            val x = startX + span * fraction
+            val stroke = trackHeight.toPx()
+            drawLine(
+                color = inactiveColor,
+                start = Offset(startX, y),
+                end = Offset(endX, y),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
+            if (span > 0f) {
+                drawLine(
+                    color = activeColor,
+                    start = Offset(startX, y),
+                    end = Offset(x, y),
+                    strokeWidth = stroke,
+                    cap = StrokeCap.Round,
+                )
+            }
+            drawCircle(
+                color = thumbColor,
+                radius = thumbR,
+                center = Offset(x, y),
+            )
+        }
+    }
 }
 
 @Composable

@@ -6,6 +6,8 @@ import com.bahnseninstitute.android.data.remote.StudyPanel
 
 enum class LibraryViewMode { Split, Docked }
 
+enum class PhoneTab { Search, Player }
+
 object LibraryTags {
     const val ROOT = "library.root"
     const val HEADER = "library.header"
@@ -13,7 +15,9 @@ object LibraryTags {
     const val HEADER_VERSION = "library.header.version"
     const val HEADER_LIST = "library.header.list"
     const val HEADER_SPLIT = "library.header.split"
-    const val HEADER_SA = "library.header.sa"
+    const val HEADER_TAB_PILL = "library.header.tabPill"
+    const val HEADER_SEARCH_TAB = "library.header.searchTab"
+    const val HEADER_PLAYER_TAB = "library.header.playerTab"
     const val HEADER_SETTINGS = "library.header.settings"
     const val SEARCH_CARD = "library.search"
     const val SEARCH_INPUT = "library.search.input"
@@ -31,6 +35,7 @@ object LibraryTags {
     const val STAGE = "library.stage"
     const val MINI_DOCK = "library.miniDock"
     const val MINI_EXPAND = "library.miniDock.expand"
+    const val PLAYER_CONTROLS = "library.player.controls"
     const val PLAYER_DOWNLOAD = "library.player.download"
     const val PLAYER_SKIP_BACK = "library.player.skipBack"
     const val PLAYER_PLAY = "library.player.play"
@@ -38,8 +43,16 @@ object LibraryTags {
     const val PLAYER_ENHANCE = "library.player.enhance"
     const val PLAYER_SPEED = "library.player.speed"
     const val PLAYER_SEEK = "library.player.seek"
-    const val PLAYER_READ = "library.player.read"
+    const val PLAYER_READ = "library.player.view"
     const val PLAYER_COLLAPSE = "library.player.collapse"
+    const val PLAYER_BACK_SEARCH = "library.player.backSearch"
+    const val PLAYER_FONT_MINUS = "library.player.fontMinus"
+    const val PLAYER_FONT_PLUS = "library.player.fontPlus"
+    const val PLAYER_VIEW = "library.player.view"
+    const val PLAYER_SUBTITLE = "library.player.subtitle"
+    const val INDEX_LESSON_INDEX = "library.index.lessonIndex"
+    const val BIBLE_DOCK = "library.bible.dock"
+    const val BIBLE_SHEET = "library.bible.sheet"
     const val BIBLE_TRANSLATION = "library.bible.translation"
     const val BIBLE_BOOK = "library.bible.book"
     const val BIBLE_CHAPTER = "library.bible.chapter"
@@ -64,8 +77,9 @@ data class LibraryActions(
     val onClearSearch: () -> Unit = {},
     val onShowIndex: () -> Unit = {},
     val onToggleViewMode: () -> Unit = {},
-    val onToggleSaLinks: () -> Unit = {},
+    val onSelectPhoneTab: (PhoneTab) -> Unit = {},
     val onOpenSettings: () -> Unit = {},
+    val onSetBibleExpanded: (Boolean) -> Unit = {},
     val onCloseSettings: () -> Unit = {},
     val onOpenBooks: () -> Unit = {},
     val onCloseBooks: () -> Unit = {},
@@ -122,10 +136,14 @@ fun libraryActionsFrom(vm: LibraryViewModel): LibraryActions {
         onQueryChange = vm::setQuery,
         onSearch = { vm.search() },
         onClearSearch = vm::clearSearch,
-        onShowIndex = vm::showBrowseIndex,
+        onShowIndex = {
+            vm.showBrowseIndex()
+            vm.setPhoneTab(PhoneTab.Search)
+        },
         onToggleViewMode = vm::toggleViewMode,
-        onToggleSaLinks = vm::toggleSaLinks,
+        onSelectPhoneTab = vm::setPhoneTab,
         onOpenSettings = { vm.setSettingsOpen(true) },
+        onSetBibleExpanded = vm::setBibleExpanded,
         onCloseSettings = { vm.setSettingsOpen(false) },
         onOpenBooks = { vm.setBooksOpen(true) },
         onCloseBooks = { vm.setBooksOpen(false) },
@@ -136,7 +154,7 @@ fun libraryActionsFrom(vm: LibraryViewModel): LibraryActions {
         },
         onRemoveContinue = vm::removeContinue,
         onClearContinue = vm::clearContinue,
-        onExpandStage = vm::setStageExpanded,
+        onExpandStage = { open -> vm.setPhoneTab(if (open) PhoneTab.Player else PhoneTab.Search) },
         onToggleReadMode = vm::toggleReadMode,
         onBumpReadFont = vm::bumpReadFont,
         onSetStudyPanel = vm::setStudyPanel,

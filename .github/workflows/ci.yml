@@ -46,6 +46,12 @@ jobs:
           echo "24333f8a63b6825ea9c5514f83c2829b004d1fee" > "${ANDROID_HOME}/licenses/android-sdk-license"
           echo "84831b9409646161ce1d23195b8daee9" > "${ANDROID_HOME}/licenses/android-sdk-preview-license"
       - uses: gradle/actions/setup-gradle@v4
+      - name: Enable KVM group perms
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -la /dev/kvm
       - name: Instrumented tests on emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -56,11 +62,16 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: bash scripts/emulator-test.sh
+          script: |
+            set -euo pipefail
+            ./gradlew --no-daemon connectedDirectDebugAndroidTest
+            mkdir -p artifacts
+            adb pull /sdcard/Download/bahnsen-screenshots/. artifacts/
+            ls -la artifacts/*.png
       - name: Upload emulator screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: emulator-screenshots
           path: artifacts/
-          if-no-files-found: warn
+          if-no-files-found: error
