@@ -75,6 +75,30 @@ data class PlaybackDto(
     val mode: String? = null,
     @SerialName("mp3_path") val mp3Path: String? = null,
     val path: String? = null,
+    @SerialName("media_backend") val mediaBackend: String? = null,
+    @SerialName("b2_base_url") val b2BaseUrl: String? = null,
+    @SerialName("audio_source") val audioSource: String? = null,
+    @SerialName("audio_versions") val audioVersions: List<String> = emptyList(),
+    @SerialName("v2_audio") val v2Audio: Boolean = false,
+    @SerialName("rendered_audio") val renderedAudio: Boolean = false,
+    @SerialName("audio_url") val audioUrl: String? = null,
+    @SerialName("v1_audio_url") val v1AudioUrl: String? = null,
+    @SerialName("v2_audio_url") val v2AudioUrl: String? = null,
+    @SerialName("rendered_audio_url") val renderedAudioUrl: String? = null,
+    @SerialName("local_audio_url") val localAudioUrl: String? = null,
+    @SerialName("portal_audio_url") val portalAudioUrl: String? = null,
+    @SerialName("hls_url") val hlsUrl: String? = null,
+    @SerialName("srt_path") val srtPath: String? = null,
+    @SerialName("transcript_source") val transcriptSource: String? = null,
+    @SerialName("v2_transcript") val v2Transcript: Boolean = false,
+    @SerialName("srt_url") val srtUrl: String? = null,
+    @SerialName("v2_srt_url") val v2SrtUrl: String? = null,
+    @SerialName("v1_srt_url") val v1SrtUrl: String? = null,
+    @SerialName("local_srt_url") val localSrtUrl: String? = null,
+    @SerialName("portal_srt_url") val portalSrtUrl: String? = null,
+    @SerialName("audio_fallback") val audioFallback: List<String> = emptyList(),
+    @SerialName("rendered_audio_fallback") val renderedAudioFallback: List<String> = emptyList(),
+    @SerialName("transcript_fallback") val transcriptFallback: List<String> = emptyList(),
 )
 
 @Serializable
@@ -277,8 +301,43 @@ data class PlaybackResolution(
     val mode: PlaybackMode,
     val mp3Path: String,
     val mediaPath: String?,
+    val mediaBackend: String? = null,
+    val b2BaseUrl: String? = null,
+    val audioSource: String? = null,
+    val audioVersions: List<String> = emptyList(),
+    val v2Audio: Boolean = false,
+    val renderedAudio: Boolean = false,
+    val audioUrl: String? = null,
+    val v1AudioUrl: String? = null,
+    val v2AudioUrl: String? = null,
+    val renderedAudioUrl: String? = null,
+    val localAudioUrl: String? = null,
+    val portalAudioUrl: String? = null,
+    val hlsUrl: String? = null,
+    val srtPath: String? = null,
+    val transcriptSource: String? = null,
+    val v2Transcript: Boolean = false,
+    val srtUrl: String? = null,
+    val v2SrtUrl: String? = null,
+    val v1SrtUrl: String? = null,
+    val localSrtUrl: String? = null,
+    val portalSrtUrl: String? = null,
+    val audioFallback: List<String> = emptyList(),
+    val renderedAudioFallback: List<String> = emptyList(),
+    val transcriptFallback: List<String> = emptyList(),
 ) {
-    val hasAudio: Boolean get() = mode != PlaybackMode.UNAVAILABLE && !mediaPath.isNullOrBlank()
+    val hasRenderedAudio: Boolean get() = v2Audio || renderedAudio
+
+    val hasAudio: Boolean
+        get() = mode != PlaybackMode.UNAVAILABLE && (
+            !mediaPath.isNullOrBlank() ||
+                audioFallback.isNotEmpty() ||
+                renderedAudioFallback.isNotEmpty() ||
+                !audioUrl.isNullOrBlank() ||
+                !v1AudioUrl.isNullOrBlank() ||
+                !v2AudioUrl.isNullOrBlank() ||
+                !hlsUrl.isNullOrBlank()
+            )
 }
 
 data class CatalogSnapshot(

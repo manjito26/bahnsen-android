@@ -16,6 +16,9 @@ class BahnsenApi(
     private val client: OkHttpClient = defaultClient(),
     private val baseUrl: HttpUrl = BuildConfig.API_BASE_URL.toHttpUrl(),
 ) {
+    @Volatile
+    private var lastPlayback: PlaybackResolution? = null
+
     fun fetchCatalog(): CatalogSnapshot {
         val body = execute(request("catalog"))
         return CatalogParser.parse(body)
@@ -48,24 +51,40 @@ class BahnsenApi(
             .build()
         return try {
             val body = execute(Request.Builder().url(url).get().build())
-            PlaybackParser.parse(body, mp3Path)
+            PlaybackParser.parse(body, mp3Path).also { lastPlayback = it }
         } catch (notFound: HttpException) {
-            if (notFound.code == 404) PlaybackParser.unavailable(mp3Path) else throw notFound
+            if (notFound.code == 404) {
+                PlaybackParser.unavailable(mp3Path).also { lastPlayback = it }
+            } else {
+                throw notFound
+            }
         }
     }
 
-    fun fetchTranscript(mp3Path: String): String {
-        val srtPath = mp3Path.replace(Regex("\\.mp3$", RegexOption.IGNORE_CASE), ".srt")
-        return execute(Request.Builder().url(audioUrl(srtPath)).get().build())
+    fun fetchTranscript(mp3Path: String, fallbackUrls: List<String> = emptyList()): String {
+        val srtPath = srtPathFor(mp3Path)
+        val urls = fallbackUrls.filter { it.isNotBlank() }.ifEmpty {
+            lastPlayback?.takeIf { it.mp3Path == mp3Path }?.let {
+                PlaybackFallback.transcriptChain(it, audioUrl(srtPath).toString())
+            }.orEmpty()
+        }.ifEmpty {
+            listOf(audioUrl(srtPath).toString())
+        }
+        return fetchFirstSuccessful(urls)
     }
 
     fun fetchLectureText(mp3Path: String): String {
         val txtPath = mp3Path.replace(Regex("\\.mp3$", RegexOption.IGNORE_CASE), ".txt")
-        return try {
-            execute(Request.Builder().url(pathUrl("download_txt", txtPath)).get().build())
-        } catch (_: Throwable) {
-            execute(Request.Builder().url(audioUrl(txtPath)).get().build())
+        val downloadTxt = pathUrl("download_txt", txtPath).toString()
+        val portalTxt = audioUrl(txtPath).toString()
+        val playback = lastPlayback?.takeIf { it.mp3Path == mp3Path }
+            ?: runCatching { resolvePlayback(mp3Path) }.getOrNull()
+        val urls = if (playback != null) {
+            PlaybackFallback.txtChain(playback, downloadTxt, portalTxt)
+        } else {
+            listOf(downloadTxt, portalTxt)
         }
+        return fetchFirstSuccessful(urls)
     }
 
     fun downloadTxtWebUrl(mp3Path: String): String {
@@ -228,6 +247,23 @@ class BahnsenApi(
         val body = json.toRequestBody(JSON)
         return execute(Request.Builder().url(url).post(body).build())
     }
+
+    internal fun fetchFirstSuccessful(urls: List<String>, requireNonBlank: Boolean = true): String {
+        var lastError: Throwable? = null
+        for (raw in PlaybackFallback.distinctNormalized(urls)) {
+            val httpUrl = MediaUrlNormalizer.toHttpUrl(raw) ?: continue
+            try {
+                val body = execute(Request.Builder().url(httpUrl).get().build())
+                if (!requireNonBlank || body.isNotBlank()) return body
+            } catch (t: Throwable) {
+                lastError = t
+            }
+        }
+        throw lastError ?: IOException("No source returned content")
+    }
+
+    private fun srtPathFor(mp3Path: String): String =
+        mp3Path.replace(Regex("\\.mp3$", RegexOption.IGNORE_CASE), ".srt")
 
     private fun execute(request: Request): String {
         client.newCall(request).execute().use { response ->

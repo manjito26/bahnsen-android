@@ -21,7 +21,7 @@ app/
 | Network | OkHttp + Kotlinx Serialization |
 | Distribution | `direct` and `play` product flavors |
 
-Playback is always resolved through the backend. `GET /playback?file=<mp3_path>` returns `{ mode: "mp3" \| "hls", path }`. Enhance uses `GET /stream/<path>?t=&enhance=e3` and preserves position when toggling.
+Playback is always resolved through the backend. `GET /playback?file=<mp3_path>` returns media URLs plus ordered B2 fallback lists (`audio_fallback`, `rendered_audio_fallback`, `transcript_fallback`). Native playback streams bucket-first (V2 → V1 → portal, then HLS) and walks the next URL on HTTP/source errors without losing position. Enhance uses `GET /stream/<path>?t=&enhance=e3` and preserves position when toggling.
 
 ### Backend (public, no auth)
 
@@ -48,19 +48,19 @@ Requirements: JDK 17+, Android SDK 35.
 ./gradlew testDirectDebugUnitTest assembleDirectDebug assemblePlayDebug
 ```
 
-Version is `0.4.2` / `versionCode 6` by default, overridable at build time:
+Version is `0.4.3` / `versionCode 7` by default, overridable at build time:
 
 ```bash
-./gradlew :app:assembleDirectRelease -PversionName=0.4.2 -PversionCode=6
+./gradlew :app:assembleDirectRelease -PversionName=0.4.3 -PversionCode=7
 ```
 
-The [release workflow](.github/workflows/release.yml) passes `-PversionName="${TAG#v}"` so a git tag `v0.4.2` stamps the APK `versionName` to match `latest.json`.
+The [release workflow](.github/workflows/release.yml) passes `-PversionName="${TAG#v}"` so a git tag `v0.4.3` stamps the APK `versionName` to match `latest.json`.
 
 CI runs JVM unit tests on every PR. A separate `emulator-test` job enables `/dev/kvm` on `ubuntu-latest`, then `reactivecircus/android-emulator-runner@v2` runs `connectedDirectDebugAndroidTest` on API 34 and uploads phone-layout screenshots.
 
 ## GitHub Releases & secrets
 
-Tag `v0.4.2`. The release workflow builds a signed `direct` APK and uploads:
+Tag `v0.4.3`. The release workflow builds a signed `direct` APK and uploads:
 
 - `bahnsen-android-direct-v<version>.apk`
 - `latest.json` (`versionCode`, `versionName`, `apkUrl`, `sha256`, `sizeBytes`, `minSdk`, `releaseNotes`)
@@ -69,7 +69,7 @@ Repository secrets: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PA
 
 The in-app updater (`direct` flavor) reads GitHub Releases `latest.json`, verifies SHA-256, and installs via `PackageInstaller` / FileProvider.
 
-## App features (v0.4.2)
+## App features (v0.4.3)
 
 - Phone chrome matches the live portal: `B` logo, **SEARCH | PLAYER** pill toggle, List, Settings (no SermonAudio brand, button, or link)
 - SEARCH tab: full-width search field, 50/50 Search / CLEAR, Continue Listening, scrolling Index, slim NOW PLAYING mini-bar (Play/Pause only)
@@ -78,6 +78,7 @@ The in-app updater (`direct` flavor) reads GitHub Releases `latest.json`, verifi
 - Index of 148 series / 1784 lessons, nested series, `← Series` back pill, tinted `n/N` lesson pills, Play on the right
 - Continue Listening (last 40 lectures, `Series · #` subtitles, resume clocks, per-row remove, Clear)
 - Dark player stage: −5s / +5s, red Play/Pause, Enhance, 75–150% speed, crimson seek thumb
+- Bucket-first Backblaze B2 playback and transcripts (V2 → V1 → portal, then HLS). On a source 404/5xx the player advances to the next URL at the current timestamp. A compact Rendered / Original toggle appears only when `v2_audio` is available
 - Caption stage (Literata cascade, gold current line, tap-to-seek) and full scrolling Read transcript
 - Built-in Bible dock: NKJV/KJV/ASV/WCF/Institutes, book/chapter/verse, `A` opens the passage sheet
 - WCF and Calvin’s Institutes panels from `/sermon_meta` + parse endpoints

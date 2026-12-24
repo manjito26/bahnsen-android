@@ -41,6 +41,7 @@ object LibraryTags {
     const val PLAYER_PLAY = "library.player.play"
     const val PLAYER_SKIP_FORWARD = "library.player.skipForward"
     const val PLAYER_ENHANCE = "library.player.enhance"
+    const val PLAYER_RENDERED = "library.player.rendered"
     const val PLAYER_SPEED = "library.player.speed"
     const val PLAYER_SEEK = "library.player.seek"
     const val PLAYER_READ = "library.player.view"
@@ -121,6 +122,7 @@ data class LibraryActions(
     val onSeekTo: (Long) -> Unit = {},
     val onSetSpeed: (Float) -> Unit = {},
     val onToggleEnhance: () -> Unit = {},
+    val onToggleRenderedAudio: () -> Unit = {},
     val onDownloadText: () -> Unit = {},
 ) {
     fun play(
@@ -177,6 +179,7 @@ fun libraryActionsFrom(vm: LibraryViewModel): LibraryActions {
         onSeekTo = { player.seekTo(it) },
         onSetSpeed = { player.setSpeed(it) },
         onToggleEnhance = { player.toggleEnhance() },
+        onToggleRenderedAudio = { player.toggleRenderedAudio() },
         onDownloadText = { player.shareLectureText() },
     )
 }

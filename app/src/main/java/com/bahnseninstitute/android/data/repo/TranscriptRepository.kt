@@ -13,14 +13,18 @@ class TranscriptRepository(
     private val db: AppDatabase,
     private val api: BahnsenApi,
 ) {
-    suspend fun cuesFor(mp3Path: String, force: Boolean = false): Result<List<SrtCue>> =
+    suspend fun cuesFor(
+        mp3Path: String,
+        fallbackUrls: List<String> = emptyList(),
+        force: Boolean = false,
+    ): Result<List<SrtCue>> =
         withContext(Dispatchers.IO) {
             try {
                 val cached = db.transcriptDao().get(mp3Path)
                 val srt = if (!force && cached != null && cached.srtText.isNotBlank()) {
                     cached.srtText
                 } else {
-                    val fetched = api.fetchTranscript(mp3Path)
+                    val fetched = api.fetchTranscript(mp3Path, fallbackUrls)
                     db.transcriptDao().upsert(
                         TranscriptCacheEntity(mp3Path, fetched, System.currentTimeMillis()),
                     )

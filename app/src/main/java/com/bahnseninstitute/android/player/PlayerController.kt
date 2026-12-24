@@ -8,6 +8,7 @@ import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
@@ -16,7 +17,10 @@ import androidx.media3.session.SessionToken
 import com.bahnseninstitute.android.data.local.LessonEntity
 import com.bahnseninstitute.android.data.remote.BahnsenApi
 import com.bahnseninstitute.android.data.remote.EnhanceStatus
+import com.bahnseninstitute.android.data.remote.PlaybackFallback
 import com.bahnseninstitute.android.data.remote.PlaybackMode
+import com.bahnseninstitute.android.data.remote.PlaybackResolution
+import com.bahnseninstitute.android.data.remote.SourceFallbackWalker
 import com.bahnseninstitute.android.data.repo.ProgressRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -50,6 +54,9 @@ data class NowPlaying(
     val enhanceLatencySec: Double = 0.06,
     val highlightAtMs: Long? = null,
     val usingStream: Boolean = false,
+    val v2AudioAvailable: Boolean = false,
+    val renderedAudioEnabled: Boolean = false,
+    val transcriptFallback: List<String> = emptyList(),
 ) {
     val captionPositionMs: Long
         get() = if (enhanceEnabled && usingStream) {
@@ -78,6 +85,9 @@ class PlayerController(
     val enhance: StateFlow<EnhanceStatus?> = _enhance
 
     private var lastMeta: LessonPlayRequest? = null
+    private var lastResolution: PlaybackResolution? = null
+    private val sourceWalker = SourceFallbackWalker()
+    private var handlingFallback = false
 
     init {
         val token = SessionToken(appContext, ComponentName(appContext, PlaybackService::class.java))
@@ -174,6 +184,26 @@ class PlayerController(
         )
     }
 
+    fun toggleRenderedAudio() {
+        if (!_nowPlaying.value.v2AudioAvailable) return
+        val next = !_nowPlaying.value.renderedAudioEnabled
+        playbackPrefs().edit().putBoolean(PREF_RENDERED, next).apply()
+        _nowPlaying.value = _nowPlaying.value.copy(renderedAudioEnabled = next)
+        if (_nowPlaying.value.enhanceEnabled) return
+        val req = lastMeta
+        if (req == null) {
+            _userMessage.value = "Play a lecture first to switch audio."
+            return
+        }
+        playInternal(
+            req.copy(
+                startAtMs = _nowPlaying.value.positionMs,
+                preferRendered = next,
+                preserveEnhance = true,
+            ),
+        )
+    }
+
     fun shareLectureText() {
         val path = _nowPlaying.value.mp3Path
         if (path.isBlank()) {
@@ -260,54 +290,61 @@ class PlayerController(
                         else -> resume.positionMs
                     }
                 }
-                val storedSpeed = appContext.getSharedPreferences("playback", Context.MODE_PRIVATE)
-                    .getFloat("speed", 1f)
+                val storedSpeed = playbackPrefs().getFloat("speed", 1f)
                 val speed = nearestSpeed(storedSpeed)
+                val preferRendered = request.preferRendered
+                    ?: playbackPrefs().getBoolean(PREF_RENDERED, true)
+
+                val resolution = lastResolution?.takeIf { it.mp3Path == request.mp3Path }
+                    ?: withContext(Dispatchers.IO) { api.resolvePlayback(request.mp3Path) }
+                lastResolution = resolution
+                val srtPath = resolution.srtPath
+                    ?: request.mp3Path.replace(Regex("\\.mp3$", RegexOption.IGNORE_CASE), ".srt")
+                val transcriptFallback = PlaybackFallback.transcriptChain(
+                    resolution,
+                    api.audioUrl(srtPath).toString(),
+                )
+                val useRendered = preferRendered && resolution.hasRenderedAudio
 
                 val (uri, mime, usingStream) = if (enhanceOn) {
+                    sourceWalker.reset(emptyList())
                     Triple(
                         api.streamUrl(request.mp3Path, startAt / 1000.0, "e3").toString(),
                         MimeTypes.AUDIO_MPEG,
                         true,
                     )
+                } else if (resolution.mode == PlaybackMode.STREAM &&
+                    PlaybackFallback.audioChain(resolution, useRendered).isEmpty()
+                ) {
+                    sourceWalker.reset(emptyList())
+                    Triple(
+                        api.streamUrl(request.mp3Path, startAt / 1000.0, null).toString(),
+                        MimeTypes.AUDIO_MPEG,
+                        true,
+                    )
                 } else {
-                    val resolution = withContext(Dispatchers.IO) { api.resolvePlayback(request.mp3Path) }
                     if (!resolution.hasAudio) {
                         _userMessage.value = "Audio is not available for this lecture."
                         return@launch
                     }
-                    val mimeType = when (resolution.mode) {
-                        PlaybackMode.HLS -> MimeTypes.APPLICATION_M3U8
-                        PlaybackMode.MP3, PlaybackMode.STREAM -> MimeTypes.AUDIO_MPEG
-                        PlaybackMode.UNAVAILABLE -> return@launch
+                    val portalMedia = resolution.mediaPath?.let { api.audioUrl(it).toString() }
+                    val urls = PlaybackFallback.audioChain(resolution, useRendered, portalMedia)
+                    if (urls.isEmpty()) {
+                        _userMessage.value = "Audio is not available for this lecture."
+                        return@launch
                     }
-                    val mediaUri = if (resolution.mode == PlaybackMode.STREAM) {
-                        api.streamUrl(request.mp3Path, startAt / 1000.0, null).toString()
-                    } else {
-                        api.audioUrl(resolution.mediaPath!!).toString()
-                    }
-                    Triple(mediaUri, mimeType, resolution.mode == PlaybackMode.STREAM)
+                    sourceWalker.reset(urls)
+                    val first = sourceWalker.current()!!
+                    Triple(first, mimeForUrl(first), false)
                 }
 
-                lastMeta = request.copy(enhance = enhanceOn, startAtMs = startAt)
-                val item = MediaItem.Builder()
-                    .setMediaId(request.mp3Path)
-                    .setUri(uri)
-                    .setMimeType(mime)
-                    .setMediaMetadata(
-                        MediaMetadata.Builder()
-                            .setTitle(request.title)
-                            .setArtist("Greg L. Bahnsen")
-                            .setAlbumTitle(request.seriesName)
-                            .setSubtitle(request.bibleText)
-                            .setDescription(request.bibleText)
-                            .setWriter(request.seriesName)
-                            .build(),
-                    )
-                    .build()
+                lastMeta = request.copy(
+                    enhance = enhanceOn,
+                    startAtMs = startAt,
+                    preferRendered = useRendered,
+                )
                 val c = awaitController()
-                val resumePosition = if (usingStream) 0L else startAt.coerceAtLeast(0)
-                c.setMediaItem(item, resumePosition)
+                applyMediaItem(request, uri, mime, startAt, usingStream, c)
                 c.playbackParameters = PlaybackParameters(speed, 1.0f)
                 c.prepare()
                 c.play()
@@ -328,6 +365,9 @@ class PlayerController(
                     highlightAtMs = request.highlightAtMs,
                     usingStream = usingStream,
                     positionMs = startAt,
+                    v2AudioAvailable = resolution.hasRenderedAudio,
+                    renderedAudioEnabled = useRendered,
+                    transcriptFallback = transcriptFallback,
                 )
             } catch (t: Throwable) {
                 _userMessage.value = t.message ?: "Unable to start playback."
@@ -376,7 +416,7 @@ class PlayerController(
             speed = c.playbackParameters.speed,
             bufferedMs = c.bufferedPosition.coerceAtLeast(0),
             hasMedia = item != null,
-            error = c.playerError?.message,
+            error = if (handlingFallback) null else c.playerError?.message,
             enhancePending = _nowPlaying.value.enhancePending && !playing && c.playbackState == Player.STATE_BUFFERING,
         )
         if (playing && _nowPlaying.value.enhancePending) {
@@ -389,7 +429,72 @@ class PlayerController(
             val c = controller ?: return
             publish(c)
         }
+
+        override fun onPlayerError(error: PlaybackException) {
+            val nextUrl = sourceWalker.advanceOnFailure()
+            if (nextUrl == null) {
+                _userMessage.value = error.message ?: "Unable to play this lecture."
+                return
+            }
+            val req = lastMeta ?: return
+            val position = fallbackPositionMs()
+            handlingFallback = true
+            try {
+                val c = controller ?: return
+                applyMediaItem(req, nextUrl, mimeForUrl(nextUrl), position, usingStream = false, c)
+                c.prepare()
+                c.play()
+                _nowPlaying.value = _nowPlaying.value.copy(
+                    error = null,
+                    usingStream = false,
+                    positionMs = position,
+                )
+            } finally {
+                handlingFallback = false
+            }
+        }
     }
+
+    private fun applyMediaItem(
+        request: LessonPlayRequest,
+        uri: String,
+        mime: String,
+        positionMs: Long,
+        usingStream: Boolean,
+        c: MediaController,
+    ) {
+        val item = MediaItem.Builder()
+            .setMediaId(request.mp3Path)
+            .setUri(uri)
+            .setMimeType(mime)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(request.title)
+                    .setArtist("Greg L. Bahnsen")
+                    .setAlbumTitle(request.seriesName)
+                    .setSubtitle(request.bibleText)
+                    .setDescription(request.bibleText)
+                    .setWriter(request.seriesName)
+                    .build(),
+            )
+            .build()
+        val resumePosition = if (usingStream) 0L else positionMs.coerceAtLeast(0)
+        c.setMediaItem(item, resumePosition)
+    }
+
+    private fun fallbackPositionMs(): Long {
+        val live = controller?.currentPosition?.takeIf { it > 0 }
+        if (live != null) return live
+        val published = _nowPlaying.value.positionMs.takeIf { it > 0 }
+        if (published != null) return published
+        return lastMeta?.startAtMs?.coerceAtLeast(0) ?: 0L
+    }
+
+    private fun mimeForUrl(url: String): String =
+        if (PlaybackFallback.isHls(url)) MimeTypes.APPLICATION_M3U8 else MimeTypes.AUDIO_MPEG
+
+    private fun playbackPrefs() =
+        appContext.getSharedPreferences("playback", Context.MODE_PRIVATE)
 
     private data class LessonPlayRequest(
         val mp3Path: String,
@@ -402,10 +507,12 @@ class PlayerController(
         val highlightAtMs: Long? = null,
         val enhance: Boolean? = null,
         val preserveEnhance: Boolean = false,
+        val preferRendered: Boolean? = null,
     )
 
     companion object {
         const val SKIP_MS = 5_000L
+        private const val PREF_RENDERED = "prefer_rendered"
         val SPEED_PRESETS = listOf(0.75f, 0.8f, 1.0f, 1.25f, 1.5f)
 
         fun nearestSpeed(value: Float): Float =
