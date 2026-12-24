@@ -129,9 +129,63 @@ class PhoneParityUiTest {
         compose.waitForIdle()
         assertTrue("header/search buttons must fire", clicks >= 4)
         assertTrue("PLAYER tab must be selectable", tab == PhoneTab.Player)
+        compose.onNodeWithTag(LibraryTags.STAGE_READ).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.STAGE_CAPTION).assertDoesNotExist()
+        compose.onNode(hasText("Caption stage")).assertDoesNotExist()
+        compose.onNodeWithTag(LibraryTags.PLAYER_VIEW).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.HEADER_SEARCH_TAB).performClick()
         compose.waitForIdle()
         assertTrue("SEARCH tab must be selectable", tab == PhoneTab.Search)
+    }
+
+    @Test
+    fun readModeIsDefaultOnLaunch() {
+        compose.setContent {
+            PhoneFrame {
+                LibraryContent(
+                    ui = LibraryUiState(phoneTab = PhoneTab.Player, stageExpanded = true),
+                    series = sampleSeries(),
+                    history = sampleHistory().take(1),
+                    nowPlaying = NowPlaying(),
+                    openedLessons = emptyList(),
+                    actions = LibraryActions(),
+                )
+            }
+        }
+        assertTrue("LibraryUiState defaults to Read mode", LibraryUiState().readMode)
+        compose.onNodeWithTag(LibraryTags.STAGE).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.STAGE_READ).assertIsDisplayed()
+        compose.onNode(hasText("Read transcript")).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.STAGE_CAPTION).assertDoesNotExist()
+        compose.onNode(hasText("Caption stage")).assertDoesNotExist()
+        compose.onNodeWithTag(LibraryTags.PLAYER_VIEW).assertIsDisplayed()
+    }
+
+    @Test
+    fun viewToggleSwitchesReadModeToCaptionAndBack() {
+        compose.setContent {
+            var readMode by remember { mutableStateOf(LibraryUiState().readMode) }
+            PhoneFrame {
+                LibraryContent(
+                    ui = playerUi().copy(readMode = readMode),
+                    series = sampleSeries(),
+                    history = sampleHistory().take(1),
+                    nowPlaying = samplePlaying(isPlaying = true),
+                    openedLessons = sampleLessons(),
+                    actions = LibraryActions(onToggleReadMode = { readMode = !readMode }),
+                )
+            }
+        }
+        compose.onNodeWithTag(LibraryTags.STAGE_READ).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.STAGE_CAPTION).assertDoesNotExist()
+        compose.onNodeWithTag(LibraryTags.PLAYER_VIEW).assertIsDisplayed().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(LibraryTags.STAGE_CAPTION).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.STAGE_READ).assertDoesNotExist()
+        compose.onNodeWithTag(LibraryTags.PLAYER_VIEW).assertIsDisplayed().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(LibraryTags.STAGE_READ).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.STAGE_CAPTION).assertDoesNotExist()
     }
 
     @Test
@@ -308,10 +362,14 @@ class PhoneParityUiTest {
             }
         }
         compose.onNodeWithTag(LibraryTags.STAGE).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.STAGE_READ).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.STAGE_CAPTION).assertDoesNotExist()
         assertNoDownloadOnPhone()
         assertNoSermonAudioUi()
         compose.onNodeWithTag(LibraryTags.PLAYER_VIEW).performClick()
         compose.waitForIdle()
+        compose.onNodeWithTag(LibraryTags.STAGE_CAPTION).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.STAGE_READ).assertDoesNotExist()
         assertNoDownloadOnPhone()
         assertNoSermonAudioUi()
     }

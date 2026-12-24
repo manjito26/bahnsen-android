@@ -8,6 +8,18 @@ enum class LibraryViewMode { Split, Docked }
 
 enum class PhoneTab { Search, Player }
 
+/** Portal `bahnsen_stage` cookie: Read is the default; View is Caption/Stream. */
+object TranscriptStagePref {
+    const val KEY = "stage"
+    const val READ = "read"
+    const val VIEW = "view"
+    const val DEFAULT = READ
+
+    fun isReadMode(stored: String?): Boolean = (stored ?: DEFAULT) != VIEW
+
+    fun persistValue(readMode: Boolean): String = if (readMode) READ else VIEW
+}
+
 object LibraryTags {
     const val ROOT = "library.root"
     const val HEADER = "library.header"
@@ -47,6 +59,8 @@ object LibraryTags {
     const val SETTINGS_OFFLINE_CLEAR_CACHE = "library.settings.offline.clearCache"
     const val SETTINGS_OFFLINE_CLEAR_ALL = "library.settings.offline.clearAll"
     const val STAGE = "library.stage"
+    const val STAGE_READ = "library.stage.read"
+    const val STAGE_CAPTION = "library.stage.caption"
     const val MINI_DOCK = "library.miniDock"
     const val MINI_EXPAND = "library.miniDock.expand"
     const val PLAYER_CONTROLS = "library.player.controls"

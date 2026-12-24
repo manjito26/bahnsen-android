@@ -112,7 +112,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         _ui.value = _ui.value.copy(
             viewMode = if (prefs.getBoolean("split", true)) LibraryViewMode.Split else LibraryViewMode.Docked,
             translation = prefs.getString("translation", "nkjv") ?: "nkjv",
-            readMode = prefs.getString("stage", "read") != "view",
+            readMode = TranscriptStagePref.isReadMode(prefs.getString(TranscriptStagePref.KEY, TranscriptStagePref.DEFAULT)),
             readFontScale = prefs.getFloat("read_font", 1f),
         )
         viewModelScope.launch {
@@ -312,7 +312,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     fun toggleReadMode() {
         val next = !_ui.value.readMode
         _ui.value = _ui.value.copy(readMode = next)
-        prefs().edit().putString("stage", if (next) "read" else "view").apply()
+        prefs().edit().putString(TranscriptStagePref.KEY, TranscriptStagePref.persistValue(next)).apply()
     }
 
     fun bumpReadFont(delta: Float) {

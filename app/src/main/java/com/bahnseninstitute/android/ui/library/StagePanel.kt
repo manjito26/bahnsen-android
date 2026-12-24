@@ -79,8 +79,12 @@ fun StagePanel(
     ) {
         PlayerChrome(nowPlaying, ui, actions, isWide = isWide)
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (ui.readMode && ui.cues.isNotEmpty() && nowPlaying.hasMedia) {
-                ReadTranscript(ui, nowPlaying, actions)
+            if (ui.readMode) {
+                if (ui.cues.isNotEmpty() && nowPlaying.hasMedia) {
+                    ReadTranscript(ui, nowPlaying, actions)
+                } else {
+                    ReadStagePlaceholder()
+                }
             } else {
                 CaptionStage(ui.cues, nowPlaying, actions)
             }
@@ -432,9 +436,39 @@ private fun GhostControl(label: String, onClick: () -> Unit, enabled: Boolean, t
 }
 
 @Composable
+private fun ReadStagePlaceholder() {
+    Box(
+        Modifier.fillMaxSize().testTag(LibraryTags.STAGE_READ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                "Read transcript",
+                color = Color.White,
+                fontFamily = LiterataFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 18.sp,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Play a lecture to read the full scrolling transcript.",
+                color = Portal.CaptionPast3,
+                fontFamily = DmSansFamily,
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 24.dp),
+            )
+        }
+    }
+}
+
+@Composable
 private fun CaptionStage(cues: List<SrtCue>, nowPlaying: NowPlaying, actions: LibraryActions) {
     if (!nowPlaying.hasMedia || cues.isEmpty()) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.fillMaxSize().testTag(LibraryTags.STAGE_CAPTION),
+            contentAlignment = Alignment.Center,
+        ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Caption stage", color = Color.White, fontFamily = LiterataFamily, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
                 Spacer(Modifier.height(8.dp))
@@ -454,7 +488,11 @@ private fun CaptionStage(cues: List<SrtCue>, nowPlaying: NowPlaying, actions: Li
     val start = (current - 3).coerceAtLeast(0)
     val end = (current + 3).coerceAtMost(cues.lastIndex)
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 16.dp),
+        Modifier
+            .fillMaxSize()
+            .testTag(LibraryTags.STAGE_CAPTION)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 28.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -494,7 +532,10 @@ private fun ReadTranscript(ui: LibraryUiState, nowPlaying: NowPlaying, actions: 
     }
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag(LibraryTags.STAGE_READ)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         itemsIndexed(ui.cues, key = { _, cue -> cue.index to cue.startMs }) { index, cue ->
             val active = index == current
