@@ -1,0 +1,51 @@
+{
+  "categories": [
+    {
+      "id": "series",
+      "label": "Series",
+      "items": [
+        { "kind": "series", "name": "Van Til Copernican Revolution", "count": 3 },
+        { "kind": "series", "name": "Van Til Seminar", "count": 10 },
+        { "kind": "series", "name": "Van Til Summer Conference", "count": 6 },
+        { "kind": "series", "name": "Van Til's Presupp. Apologetic", "count": 8 },
+        { "kind": "series", "name": "A Short Synopsis of Van Til", "count": 4 }
+      ]
+    },
+    {
+      "id": "lessons",
+      "label": "Lessons",
+      "items": [
+        {
+          "kind": "lesson",
+          "title": "1 - Introduction to the Apologetic Method of Cornelius Van Til, Part 1 (1 of 3)",
+          "series": "Intro Apologetic Method of CVT",
+          "mp3_path": "Intro Apologetic Method of CVT/1.mp3",
+          "bible_text": "Acts 17:22-31; Proverbs 26:4-5"
+        },
+        {
+          "kind": "lesson",
+          "title": "1 - Van Til's Distinctive Presuppositional Apologetic (1 of 6)",
+          "series": "Van Til Summer Conference",
+          "mp3_path": "Van Til Summer Conference/1.mp3",
+          "bible_text": "2 Corinthians 10:5; Proverbs 26:4-5"
+        }
+      ]
+    },
+    {
+      "id": "keywords",
+      "label": "Keywords",
+      "items": [
+        {
+          "kind": "keyword",
+          "mp3_path": "Law and Grace/1.mp3",
+          "series": "Law and Grace",
+          "text": "Another use of the word law is legalism.",
+          "highlight": "Another use of the word law is <mark>legalism</mark>.",
+          "timestamp": 1426.54
+        }
+      ]
+    }
+  ],
+  "original_phrase": "van til",
+  "phrase": "van til"
+}

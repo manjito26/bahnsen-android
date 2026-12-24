@@ -1,0 +1,22 @@
+{
+  "found": true,
+  "panel": "kjv",
+  "bible_text": "Matthew 5:17-20",
+  "passage": {
+    "book": "Matthew",
+    "chapter": 5,
+    "endVerse": 20,
+    "label": "Matthew chapter 5 verse 17-20",
+    "translation": "NKJV",
+    "verse": 17,
+    "verses": [
+      { "text": "Do not think that I came to destroy the Law.", "verse": 17 },
+      { "text": "For assuredly, I say to you.", "verse": 18 },
+      { "text": "Whoever therefore breaks one of the least.", "verse": 19 },
+      { "text": "For I say to you.", "verse": 20 }
+    ]
+  },
+  "refs": [
+    { "book": "Matthew", "chapter": 5, "endVerse": 20, "hasVerse": true, "raw": "Matthew 5:17-20", "verse": 17 }
+  ]
+}

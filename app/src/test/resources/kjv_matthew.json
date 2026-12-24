@@ -1,0 +1,17 @@
+{
+  "book": "Matthew",
+  "chapter": 5,
+  "endVerse": 20,
+  "label": "Matthew chapter 5 verse 17-20",
+  "translation": "NKJV",
+  "verse": 17,
+  "verses": [
+    {
+      "text": "Do not think that I came to destroy the Law or the Prophets. I did not come to destroy but to fulfill.",
+      "verse": 17
+    },
+    { "text": "For assuredly, I say to you.", "verse": 18 },
+    { "text": "Whoever therefore breaks one of the least.", "verse": 19 },
+    { "text": "For I say to you, that unless your righteousness exceeds.", "verse": 20 }
+  ]
+}

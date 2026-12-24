@@ -42,6 +42,9 @@ class SrtParserTest {
         assertThat(SrtParser.activeIndex(cues, 5_000)).isEqualTo(1)
         assertThat(SrtParser.formatTimestamp(65_000)).isEqualTo("1:05")
         assertThat(SrtParser.formatTimestamp(3_661_000)).isEqualTo("1:01:01")
+        assertThat(SrtParser.currentIndex(cues, 1_000)).isEqualTo(0)
+        assertThat(SrtParser.currentIndex(cues, 5_000)).isEqualTo(1)
+        assertThat(SrtParser.currentIndex(cues, 4_500)).isEqualTo(0)
     }
 
     @Test

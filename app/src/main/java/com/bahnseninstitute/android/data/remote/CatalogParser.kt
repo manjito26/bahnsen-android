@@ -1,6 +1,9 @@
 package com.bahnseninstitute.android.data.remote
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
 
 object CatalogParser {
     val json: Json = Json {
@@ -40,11 +43,13 @@ object PlaybackParser {
         val mode = when (dto.mode?.lowercase()) {
             "mp3" -> PlaybackMode.MP3
             "hls" -> PlaybackMode.HLS
+            "stream", "ffmpeg" -> PlaybackMode.STREAM
+            "none", "unavailable", "missing" -> PlaybackMode.UNAVAILABLE
             else -> PlaybackMode.UNAVAILABLE
         }
         val mediaPath = dto.path?.takeIf { it.isNotBlank() }
-            ?: if (mode == PlaybackMode.MP3) mp3Path else null
-        if (mediaPath.isNullOrBlank()) {
+            ?: if (mode == PlaybackMode.MP3 || mode == PlaybackMode.STREAM) mp3Path else null
+        if (mediaPath.isNullOrBlank() || mode == PlaybackMode.UNAVAILABLE) {
             return PlaybackResolution(PlaybackMode.UNAVAILABLE, mp3Path, null)
         }
         return PlaybackResolution(mode = mode, mp3Path = mp3Path, mediaPath = mediaPath)
@@ -56,26 +61,135 @@ object PlaybackParser {
 
 object SearchParser {
     fun parse(raw: String): SearchResults {
-        val dto = CatalogParser.json.decodeFromString(SearchResponseDto.serializer(), raw)
+        val root = CatalogParser.json.parseToJsonElement(raw)
+        if (root is JsonArray) {
+            return fromItems("suggestions", root.map { CatalogParser.json.decodeFromJsonElement(SearchItemDto.serializer(), it) })
+        }
+        val dto = CatalogParser.json.decodeFromJsonElement(SearchResponseDto.serializer(), root)
+        if (!dto.error.isNullOrBlank()) {
+            return SearchResults(emptyList(), emptyList(), error = dto.error)
+        }
         val series = mutableListOf<SearchHit>()
         val lessons = mutableListOf<SearchHit>()
-        for (category in dto.categories) {
-            val bucket = category.id?.lowercase().orEmpty()
-            for (item in category.items) {
-                val hit = SearchHit(
-                    kind = item.kind ?: if (item.mp3Path.isNullOrBlank()) "series" else "lesson",
-                    title = item.title ?: item.name ?: item.text ?: "",
-                    seriesName = item.series,
-                    mp3Path = item.mp3Path,
-                    bibleText = item.bibleText,
-                    lessonCount = item.count,
-                )
-                when {
-                    bucket == "series" || hit.kind == "series" -> series += hit
-                    else -> lessons += hit
-                }
+        val keywords = mutableListOf<SearchHit>()
+        val scripture = mutableListOf<SearchHit>()
+        val books = mutableListOf<SearchHit>()
+
+        fun bucketOf(categoryId: String?, item: SearchItemDto): String {
+            val kind = (item.kind ?: item.matchKind ?: item.category ?: item.source ?: categoryId).orEmpty().lowercase()
+            return when {
+                kind.contains("series") -> "series"
+                kind.contains("keyword") || kind == "word" -> "keywords"
+                kind.contains("scripture") || kind.contains("reference") -> "scripture"
+                kind.contains("book") -> "books"
+                kind.contains("lesson") -> "lessons"
+                !item.mp3Path.isNullOrBlank() && item.timestamp != null -> "keywords"
+                !item.mp3Path.isNullOrBlank() -> "lessons"
+                else -> categoryId?.lowercase() ?: "lessons"
             }
         }
-        return SearchResults(series = series, lessons = lessons)
+
+        fun add(categoryId: String?, item: SearchItemDto) {
+            val hit = toHit(item, categoryId)
+            if (hit.title.isBlank() && hit.mp3Path.isNullOrBlank()) return
+            when (bucketOf(categoryId, item)) {
+                "series" -> series += hit
+                "keywords" -> keywords += hit
+                "scripture" -> scripture += hit
+                "books" -> books += hit
+                else -> lessons += hit
+            }
+        }
+
+        if (dto.categories.isNotEmpty()) {
+            for (category in dto.categories) {
+                val id = category.id?.lowercase().orEmpty()
+                for (item in category.items) add(id, item)
+            }
+        } else {
+            dto.indexMatches.forEach { item ->
+                add(if (item.kind == "lesson" || !item.mp3Path.isNullOrBlank()) "lessons" else "series", item)
+            }
+            dto.bookNameMatches.forEach { add("books", it) }
+            dto.bookMatches.forEach { add("books", it) }
+            dto.referenceMatches.forEach { add("scripture", it) }
+            dto.matches.forEach { add("keywords", it) }
+            dto.suggestions.forEach { add(it.category ?: it.kind, it) }
+        }
+
+        return SearchResults(
+            series = series.distinctBy { it.seriesName ?: it.title },
+            lessons = lessons.distinctBy { it.mp3Path ?: it.title },
+            keywords = keywords.distinctBy { "${it.mp3Path}|${it.timestampSec}|${it.text}" },
+            scripture = scripture,
+            books = books.distinctBy { it.bookId ?: it.title },
+            phrase = dto.phrase ?: dto.originalPhrase.orEmpty(),
+            correctedPhrase = dto.correctedPhrase,
+            scriptureLabel = dto.searchReference?.label,
+            error = dto.error,
+        )
+    }
+
+    private fun fromItems(bucket: String, items: List<SearchItemDto>): SearchResults {
+        val fake = SearchResponseDto(categories = listOf(SearchCategoryDto(id = bucket, items = items)))
+        return parse(CatalogParser.json.encodeToString(SearchResponseDto.serializer(), fake))
+    }
+
+    private fun toHit(item: SearchItemDto, categoryId: String?): SearchHit {
+        val kind = item.kind ?: item.matchKind ?: categoryId ?: "lesson"
+        return SearchHit(
+            kind = kind,
+            title = item.title ?: item.name ?: item.bookTitle ?: item.text.orEmpty(),
+            seriesName = item.series,
+            mp3Path = item.mp3Path,
+            bibleText = item.bibleText ?: item.referenceLabel,
+            lessonCount = item.count ?: item.chapterCount,
+            timestampSec = item.timestamp,
+            highlightHtml = item.highlightHtml ?: item.highlight,
+            text = item.text,
+            sermonPage = item.sermonPage,
+            bookId = item.bookId,
+            source = item.source,
+        )
+    }
+}
+
+object EnhanceParser {
+    fun parseStatus(raw: String): EnhanceStatus {
+        val dto = CatalogParser.json.decodeFromString(EnhanceStatusDto.serializer(), raw)
+        val e3 = dto.e3
+        val method = e3?.latencyMethod.orEmpty()
+        val pending = method == "pending" || method == "stale"
+        return EnhanceStatus(
+            e3Available = e3?.available == true,
+            e3LatencySec = e3?.latencySec ?: 0.06,
+            e3Name = e3?.name ?: "Enhance",
+            pending = pending,
+        )
+    }
+
+    fun parseLatencySec(raw: String): Double {
+        val dto = CatalogParser.json.decodeFromString(EnhanceLatencyDto.serializer(), raw)
+        val fromMs = dto.latencyMs?.let { it / 1000.0 }
+        return fromMs ?: dto.latencySec ?: 0.06
+    }
+}
+
+object PassageParser {
+    fun parsePassage(raw: String): PassageDto =
+        CatalogParser.json.decodeFromString(PassageDto.serializer(), raw)
+
+    fun parseParseResponse(raw: String): ParsePassageDto =
+        CatalogParser.json.decodeFromString(ParsePassageDto.serializer(), raw)
+
+    fun parseSermonMeta(raw: String): SermonMetaDto =
+        CatalogParser.json.decodeFromString(SermonMetaDto.serializer(), raw)
+
+    fun translations(): List<String> = listOf("nkjv", "kjv", "asv")
+
+    fun nextTranslation(current: String): String {
+        val cycle = translations()
+        val idx = cycle.indexOf(current.lowercase())
+        return cycle[(idx + 1).coerceAtLeast(0) % cycle.size]
     }
 }
