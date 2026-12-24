@@ -162,7 +162,7 @@ class OfflineRepositoryTest {
         server.enqueue(MockResponse().setBody(playbackJson(server)))
         server.enqueue(MockResponse().setResponseCode(404))
         server.enqueue(MockResponse().setBody(String(audio, Charsets.ISO_8859_1)))
-        server.enqueue(MockResponse().setResponseCode(404))
+        repeat(4) { server.enqueue(MockResponse().setResponseCode(404)) }
     }
 
     private fun media(

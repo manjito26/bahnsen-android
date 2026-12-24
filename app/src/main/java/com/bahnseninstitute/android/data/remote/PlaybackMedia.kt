@@ -126,7 +126,18 @@ object PlaybackFallback {
     fun transcriptChain(
         resolution: PlaybackResolution,
         portalSrtUrl: String,
+        preferRendered: Boolean = false,
     ): List<String> {
+        val renderedAligned = if (preferRendered && resolution.hasRenderedAudio) {
+            listOfNotNull(
+                resolution.renderedSrtUrl,
+                resolution.v2AudioSrtUrl,
+                resolution.v2AudioUrl?.let { replaceMp3WithSrt(it) },
+                resolution.renderedAudioUrl?.let { replaceMp3WithSrt(it) },
+            )
+        } else {
+            emptyList()
+        }
         val listed = resolution.transcriptFallback.ifEmpty {
             listOfNotNull(
                 resolution.v2SrtUrl,
@@ -136,7 +147,7 @@ object PlaybackFallback {
             )
         }
         val withPortal = if (listed.isEmpty()) listOf(portalSrtUrl) else listed
-        return distinctNormalized(withPortal)
+        return distinctNormalized(renderedAligned + withPortal)
     }
 
     fun txtChain(
@@ -155,7 +166,11 @@ object PlaybackFallback {
         return distinctNormalized(listOf(downloadTxtUrl) + fromAudio + portalTxtUrl)
     }
 
-    fun replaceMp3WithTxt(url: String): String? {
+    fun replaceMp3WithTxt(url: String): String? = replaceMp3With(url, ".txt")
+
+    fun replaceMp3WithSrt(url: String): String? = replaceMp3With(url, ".srt")
+
+    fun replaceMp3With(url: String, extension: String): String? {
         val normalized = MediaUrlNormalizer.normalize(url) ?: return null
         val query = normalized.indexOf('?')
         val fragment = normalized.indexOf('#')
@@ -166,7 +181,8 @@ object PlaybackFallback {
         }
         val base = normalized.substring(0, cut)
         if (!base.endsWith(".mp3", ignoreCase = true)) return null
-        return base.dropLast(4) + ".txt" + normalized.substring(cut)
+        val ext = if (extension.startsWith(".")) extension else ".$extension"
+        return base.dropLast(4) + ext + normalized.substring(cut)
     }
 
     fun isHls(url: String): Boolean {

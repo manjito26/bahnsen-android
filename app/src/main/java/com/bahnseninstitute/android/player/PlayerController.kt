@@ -346,9 +346,7 @@ class PlayerController(
                             v2AudioAvailable = lastResolution?.hasRenderedAudio == true,
                             renderedAudioEnabled = preferRendered && lastResolution?.hasRenderedAudio == true,
                             transcriptFallback = lastResolution?.let {
-                                val srt = it.srtPath
-                                    ?: request.mp3Path.replace(Regex("\\.mp3$", RegexOption.IGNORE_CASE), ".srt")
-                                PlaybackFallback.transcriptChain(it, api.audioUrl(srt).toString())
+                                transcriptUrls(it, request.mp3Path, preferRendered)
                             }.orEmpty(),
                         )
                         return@launch
@@ -358,13 +356,8 @@ class PlayerController(
                 val resolution = lastResolution?.takeIf { it.mp3Path == request.mp3Path }
                     ?: withContext(Dispatchers.IO) { api.resolvePlayback(request.mp3Path) }
                 lastResolution = resolution
-                val srtPath = resolution.srtPath
-                    ?: request.mp3Path.replace(Regex("\\.mp3$", RegexOption.IGNORE_CASE), ".srt")
-                val transcriptFallback = PlaybackFallback.transcriptChain(
-                    resolution,
-                    api.audioUrl(srtPath).toString(),
-                )
                 val useRendered = preferRendered && resolution.hasRenderedAudio
+                val transcriptFallback = transcriptUrls(resolution, request.mp3Path, useRendered)
 
                 val (uri, mime, usingStream) = if (enhanceOn) {
                     sourceWalker.reset(emptyList())
@@ -565,6 +558,20 @@ class PlayerController(
 
     private fun playbackPrefs() =
         appContext.getSharedPreferences("playback", Context.MODE_PRIVATE)
+
+    private fun transcriptUrls(
+        resolution: PlaybackResolution,
+        mp3Path: String,
+        preferRendered: Boolean,
+    ): List<String> {
+        val srtPath = resolution.srtPath
+            ?: mp3Path.replace(Regex("\\.mp3$", RegexOption.IGNORE_CASE), ".srt")
+        return PlaybackFallback.transcriptChain(
+            resolution,
+            api.audioUrl(srtPath).toString(),
+            preferRendered = preferRendered && resolution.hasRenderedAudio,
+        )
+    }
 
     private data class LessonPlayRequest(
         val mp3Path: String,

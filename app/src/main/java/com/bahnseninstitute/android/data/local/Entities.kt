@@ -50,6 +50,7 @@ data class TranscriptCacheEntity(
     @PrimaryKey val mp3Path: String,
     val srtText: String,
     val fetchedAt: Long,
+    val sourceUrl: String = "",
 )
 
 @Entity(tableName = "meta")

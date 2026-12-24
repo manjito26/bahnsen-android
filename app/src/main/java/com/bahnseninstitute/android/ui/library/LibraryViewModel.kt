@@ -17,6 +17,7 @@ import com.bahnseninstitute.android.data.remote.SearchResults
 import com.bahnseninstitute.android.data.remote.StudyPanel
 import com.bahnseninstitute.android.data.remote.WcfCatalogDto
 import com.bahnseninstitute.android.data.srt.SrtCue
+import com.bahnseninstitute.android.player.NowPlaying
 import com.bahnseninstitute.android.util.onFailureExceptCancellation
 import com.bahnseninstitute.android.util.runCatchingNonCancellation
 import kotlinx.coroutines.Job
@@ -99,6 +100,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private var cueFollowJob: Job? = null
     private var lastFollowedCue = -1
     private var lastMetaPath: String? = null
+    private var lastTranscriptKey: String? = null
     private val connectivity = ConnectivityMonitor(
         getApplication(),
         viewModelScope,
@@ -125,9 +127,17 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             nowPlaying.collect { np ->
                 if (np.mp3Path.isNotBlank() && np.mp3Path != lastMetaPath) {
                     lastMetaPath = np.mp3Path
+                    lastTranscriptKey = transcriptKey(np)
                     lastFollowedCue = -1
                     loadTranscript(np.mp3Path, np.transcriptFallback)
                     loadMeta(np.mp3Path, np.bibleText)
+                } else if (np.mp3Path.isNotBlank()) {
+                    val key = transcriptKey(np)
+                    if (key != lastTranscriptKey) {
+                        lastTranscriptKey = key
+                        lastFollowedCue = -1
+                        loadTranscript(np.mp3Path, np.transcriptFallback)
+                    }
                 }
                 followCaption(np.captionPositionMs)
             }
@@ -549,6 +559,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             }
         }
     }
+
+    private fun transcriptKey(np: NowPlaying): String =
+        np.transcriptFallback.firstOrNull().orEmpty()
 
     private fun reloadPassage(verse: Int? = _ui.value.verse, end: Int? = null) {
         val state = _ui.value

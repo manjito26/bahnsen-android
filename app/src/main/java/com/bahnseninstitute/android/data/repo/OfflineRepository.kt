@@ -33,7 +33,7 @@ class OfflineRepository(
     private val settings: OfflinePreferences,
     private val mediaRoot: File,
     private val clock: EpochClock = EpochClock { System.currentTimeMillis() },
-    private val transcriptCache: (suspend (mp3Path: String, srt: String) -> Unit)? = null,
+    private val transcriptCache: (suspend (mp3Path: String, srt: String, sourceUrl: String) -> Unit)? = null,
     private val preferRendered: () -> Boolean = { true },
 ) {
     private val mutex = Mutex()
@@ -202,13 +202,18 @@ class OfflineRepository(
             var srtPath: String? = null
             val srtRel = resolution.srtPath
                 ?: mp3Path.replace(Regex("\\.mp3$", RegexOption.IGNORE_CASE), ".srt")
-            val srtUrls = PlaybackFallback.transcriptChain(resolution, api.audioUrl(srtRel).toString())
+            val useRendered = preferRendered() && resolution.hasRenderedAudio
+            val srtUrls = PlaybackFallback.transcriptChain(
+                resolution,
+                api.audioUrl(srtRel).toString(),
+                preferRendered = useRendered,
+            )
             runCatchingNonCancellation {
                 val text = api.fetchFirstSuccessful(srtUrls)
                 if (text.isNotBlank()) {
                     srtDest.writeText(text, Charsets.UTF_8)
                     srtPath = srtDest.absolutePath
-                    transcriptCache?.invoke(mp3Path, text)
+                    transcriptCache?.invoke(mp3Path, text, srtUrls.firstOrNull().orEmpty())
                 }
             }
             val doneAt = clock.now()
@@ -290,9 +295,9 @@ class OfflineRepository(
                 api = api,
                 settings = settings,
                 mediaRoot = root,
-                transcriptCache = { path, srt ->
+                transcriptCache = { path, srt, sourceUrl ->
                     db.transcriptDao().upsert(
-                        TranscriptCacheEntity(path, srt, System.currentTimeMillis()),
+                        TranscriptCacheEntity(path, srt, System.currentTimeMillis(), sourceUrl),
                     )
                 },
                 preferRendered = {

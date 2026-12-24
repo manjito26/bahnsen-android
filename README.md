@@ -78,7 +78,7 @@ The in-app updater (`direct` flavor) reads GitHub Releases `latest.json`, verifi
 - Index of 148 series / 1784 lessons, nested series, `← Series` back pill, tinted `n/N` lesson pills, Play on the right
 - Continue Listening (last 40 lectures, `Series · #` subtitles, resume clocks, per-row remove, Clear)
 - Dark player stage: −5s / +5s, red Play/Pause, Enhance, 75–150% speed, crimson seek thumb
-- Bucket-first Backblaze B2 playback and transcripts (V2 → V1 → portal, then HLS). On a source 404/5xx the player advances to the next URL at the current timestamp. A compact Rendered / Original toggle appears only when `v2_audio` is available
+- Bucket-first Backblaze B2 playback and transcripts (V2 → V1 → portal, then HLS). On a source 404/5xx the player advances to the next URL at the current timestamp. A compact Rendered / Original toggle appears only when `v2_audio` is available. Rendered playback prefers a `v2/audio`-aligned SRT (or `rendered_srt_url` / `v2_audio_srt_url`) before `transcript_fallback`; Room stores the preferred SRT URL so a newer v2 transcript replaces a stale v1 cache, and cues reload when the toggle changes that URL
 - Offline mode: auto-cache MP3 + `.srt` after 8 seconds of listening (7-day TTL), explicit Save / Download Series (pinned, never auto-evicted), local-first ExoPlayer and transcripts, Offline filter plus auto-switch when the device is offline
 - Settings → Offline storage: usage, auto-cache toggle, 500 MB / 1 GB / 2 GB / Unlimited cap, clear auto-cache or all downloads
 - Caption stage (Literata cascade, gold current line, tap-to-seek) and full scrolling Read transcript

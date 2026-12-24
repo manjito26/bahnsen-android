@@ -21,31 +21,37 @@ class TranscriptRepository(
         force: Boolean = false,
     ): Result<List<SrtCue>> =
         withContext(Dispatchers.IO) {
+            val preferred = TranscriptCachePolicy.preferredUrl(fallbackUrls)
+            val cached = db.transcriptDao().get(mp3Path)
+            if (TranscriptCachePolicy.isFresh(cached, preferred, force)) {
+                return@withContext Result.success(SrtParser.parse(cached!!.srtText))
+            }
             try {
-                val disk = if (!force) offlineRepository?.localSrtText(mp3Path) else null
-                val cached = db.transcriptDao().get(mp3Path)
-                val srt = when {
-                    !disk.isNullOrBlank() -> {
-                        db.transcriptDao().upsert(
-                            TranscriptCacheEntity(mp3Path, disk, System.currentTimeMillis()),
-                        )
-                        disk
-                    }
-                    !force && cached != null && cached.srtText.isNotBlank() -> cached.srtText
-                    else -> {
-                        val fetched = api.fetchTranscript(mp3Path, fallbackUrls)
-                        db.transcriptDao().upsert(
-                            TranscriptCacheEntity(mp3Path, fetched, System.currentTimeMillis()),
-                        )
-                        fetched
-                    }
-                }
-                Result.success(SrtParser.parse(srt))
+                val fetched = api.fetchTranscript(mp3Path, fallbackUrls)
+                db.transcriptDao().upsert(
+                    TranscriptCacheEntity(
+                        mp3Path = mp3Path,
+                        srtText = fetched,
+                        fetchedAt = System.currentTimeMillis(),
+                        sourceUrl = preferred.orEmpty(),
+                    ),
+                )
+                Result.success(SrtParser.parse(fetched))
             } catch (e: HttpException) {
-                if (e.code == 404) Result.success(emptyList()) else Result.failure(e)
+                staleCues(mp3Path, cached)
+                    ?: if (e.code == 404) Result.success(emptyList()) else Result.failure(e)
             } catch (t: Throwable) {
                 t.rethrowIfCancellation()
-                Result.failure(t)
+                staleCues(mp3Path, cached) ?: Result.failure(t)
             }
         }
+
+    private suspend fun staleCues(
+        mp3Path: String,
+        cached: TranscriptCacheEntity?,
+    ): Result<List<SrtCue>>? {
+        val disk = offlineRepository?.localSrtText(mp3Path)
+        val text = disk?.takeIf { it.isNotBlank() } ?: cached?.srtText?.takeIf { it.isNotBlank() }
+        return text?.let { Result.success(SrtParser.parse(it)) }
+    }
 }
