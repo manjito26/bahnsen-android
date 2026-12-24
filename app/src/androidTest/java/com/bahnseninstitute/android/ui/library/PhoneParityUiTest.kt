@@ -431,6 +431,7 @@ class PhoneParityUiTest {
                     history = emptyList(),
                     nowPlaying = NowPlaying(),
                     openedLessons = emptyList(),
+                    actions = LibraryActions(),
                     updaterSlot = { UpdateBanner(updater) },
                 )
             }
