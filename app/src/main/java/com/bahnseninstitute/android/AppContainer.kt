@@ -1,0 +1,24 @@
+package com.bahnseninstitute.android
+
+import android.content.Context
+import com.bahnseninstitute.android.data.local.AppDatabase
+import com.bahnseninstitute.android.data.remote.BahnsenApi
+import com.bahnseninstitute.android.data.repo.CatalogRepository
+import com.bahnseninstitute.android.data.repo.ProgressRepository
+import com.bahnseninstitute.android.data.repo.SearchRepository
+import com.bahnseninstitute.android.data.repo.TranscriptRepository
+import com.bahnseninstitute.android.data.update.AppUpdater
+import com.bahnseninstitute.android.data.update.createAppUpdater
+import com.bahnseninstitute.android.player.PlayerController
+
+class AppContainer(context: Context) {
+    private val appContext = context.applicationContext
+    val database: AppDatabase = AppDatabase.create(appContext)
+    val api: BahnsenApi = BahnsenApi()
+    val catalogRepository = CatalogRepository(database, api)
+    val progressRepository = ProgressRepository(database)
+    val transcriptRepository = TranscriptRepository(database, api)
+    val searchRepository = SearchRepository(api)
+    val playerController = PlayerController(appContext, api, progressRepository)
+    val appUpdater: AppUpdater = createAppUpdater(appContext)
+}

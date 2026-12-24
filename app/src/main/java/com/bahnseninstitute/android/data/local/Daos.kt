@@ -1,0 +1,123 @@
+package com.bahnseninstitute.android.data.local
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface SeriesDao {
+    @Query("SELECT * FROM series ORDER BY sortIndex ASC, name COLLATE NOCASE ASC")
+    fun observeAll(): Flow<List<SeriesEntity>>
+
+    @Query("SELECT * FROM series ORDER BY sortIndex ASC, name COLLATE NOCASE ASC")
+    suspend fun getAll(): List<SeriesEntity>
+
+    @Query("SELECT * FROM series WHERE name = :name LIMIT 1")
+    suspend fun get(name: String): SeriesEntity?
+
+    @Query("SELECT * FROM series WHERE parentName = :parent ORDER BY childIndex ASC, name ASC")
+    suspend fun childrenOf(parent: String): List<SeriesEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(items: List<SeriesEntity>)
+
+    @Query("DELETE FROM series")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface LessonDao {
+    @Query(
+        """
+        SELECT lessons.mp3Path, lessons.seriesName, lessons.indexInSeries, lessons.title,
+               lessons.saTitle, lessons.bibleText, lessons.sermonPage,
+               playback_progress.positionMs AS positionMs,
+               playback_progress.durationMs AS durationMs,
+               playback_progress.completed AS completed,
+               playback_progress.lastPlayedAt AS lastPlayedAt
+        FROM lessons
+        LEFT JOIN playback_progress ON playback_progress.mp3Path = lessons.mp3Path
+        WHERE lessons.seriesName = :seriesName
+        ORDER BY lessons.indexInSeries ASC
+        """,
+    )
+    fun observeForSeries(seriesName: String): Flow<List<LessonWithProgress>>
+
+    @Query("SELECT * FROM lessons WHERE mp3Path = :mp3Path LIMIT 1")
+    suspend fun get(mp3Path: String): LessonEntity?
+
+    @Query("SELECT COUNT(*) FROM lessons")
+    suspend fun count(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(items: List<LessonEntity>)
+
+    @Query("DELETE FROM lessons")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface ProgressDao {
+    @Query("SELECT * FROM playback_progress WHERE mp3Path = :mp3Path LIMIT 1")
+    suspend fun get(mp3Path: String): PlaybackProgressEntity?
+
+    @Query("SELECT * FROM playback_progress WHERE mp3Path = :mp3Path LIMIT 1")
+    fun observe(mp3Path: String): Flow<PlaybackProgressEntity?>
+
+    @Query(
+        """
+        SELECT lessons.mp3Path AS mp3Path, lessons.seriesName AS seriesName, lessons.title AS title,
+               lessons.saTitle AS saTitle, lessons.bibleText AS bibleText,
+               playback_progress.positionMs AS positionMs, playback_progress.durationMs AS durationMs,
+               playback_progress.completed AS completed, playback_progress.lastPlayedAt AS lastPlayedAt
+        FROM playback_progress
+        INNER JOIN lessons ON lessons.mp3Path = playback_progress.mp3Path
+        WHERE playback_progress.lastPlayedAt > 0
+        ORDER BY playback_progress.lastPlayedAt DESC
+        LIMIT :limit
+        """,
+    )
+    fun observeRecent(limit: Int = 20): Flow<List<ContinueItem>>
+
+    @Query(
+        """
+        SELECT lessons.mp3Path AS mp3Path, lessons.seriesName AS seriesName, lessons.title AS title,
+               lessons.saTitle AS saTitle, lessons.bibleText AS bibleText,
+               playback_progress.positionMs AS positionMs, playback_progress.durationMs AS durationMs,
+               playback_progress.completed AS completed, playback_progress.lastPlayedAt AS lastPlayedAt
+        FROM playback_progress
+        INNER JOIN lessons ON lessons.mp3Path = playback_progress.mp3Path
+        WHERE playback_progress.completed = 0 AND playback_progress.positionMs > 5000
+        ORDER BY playback_progress.lastPlayedAt DESC
+        LIMIT :limit
+        """,
+    )
+    fun observeContinue(limit: Int = 8): Flow<List<ContinueItem>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: PlaybackProgressEntity)
+
+    @Query("DELETE FROM playback_progress")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface TranscriptDao {
+    @Query("SELECT * FROM transcript_cache WHERE mp3Path = :mp3Path LIMIT 1")
+    suspend fun get(mp3Path: String): TranscriptCacheEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: TranscriptCacheEntity)
+}
+
+@Dao
+interface MetaDao {
+    @Query("SELECT value FROM meta WHERE `key` = :key LIMIT 1")
+    suspend fun get(key: String): String?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun put(item: MetaEntity)
+}
+

@@ -1,0 +1,95 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Accept Android SDK licenses
+        run: |
+          mkdir -p "${ANDROID_HOME}/licenses"
+          echo "24333f8a63b6825ea9c5514f83c2829b004d1fee" > "${ANDROID_HOME}/licenses/android-sdk-license"
+          echo "84831b9409646161ce1d23195b8daee9" > "${ANDROID_HOME}/licenses/android-sdk-preview-license"
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Decode keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "KEYSTORE_BASE64 secret is required to sign release APKs."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "${RUNNER_TEMP}/release.jks"
+
+      - name: Build signed direct release APK
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew --no-daemon :app:assembleDirectRelease
+
+      - name: Generate Obtainium artifacts
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          APK_SRC="$(find app/build/outputs/apk/direct/release -name '*.apk' | head -n 1)"
+          test -n "$APK_SRC"
+          APK_NAME="bahnsen-android-direct-v${VERSION}.apk"
+          mkdir -p dist
+          cp "$APK_SRC" "dist/${APK_NAME}"
+          SHA="$(sha256sum "dist/${APK_NAME}" | awk '{print $1}')"
+          SIZE="$(stat -c%s "dist/${APK_NAME}")"
+          VERSION_CODE="$(python3 - <<'PY'
+          from pathlib import Path
+          for line in Path("app/build.gradle.kts").read_text().splitlines():
+              if "versionCode" in line and "=" in line:
+                  print("".join(ch for ch in line.split("=", 1)[1] if ch.isdigit()))
+                  break
+          PY
+          )"
+          NOTES="$(git for-each-ref "refs/tags/${TAG}" --format='%(contents)' | head -c 4000)"
+          [ -n "$NOTES" ] || NOTES="Bahnsen Institute Android ${VERSION}"
+          python3 - "$VERSION" "$VERSION_CODE" "$SHA" "$SIZE" "$APK_NAME" "$TAG" "$NOTES" <<'PY'
+          import json, os, sys
+          version, version_code, sha, size, apk_name, tag, notes = sys.argv[1:8]
+          payload = {
+            "versionCode": int(version_code),
+            "versionName": version,
+            "apkUrl": f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/{tag}/{apk_name}",
+            "sha256": sha,
+            "sizeBytes": int(size),
+            "minSdk": 26,
+            "releaseNotes": notes.strip(),
+          }
+          open("dist/latest.json", "w").write(json.dumps(payload, indent=2) + "\n")
+          print(json.dumps(payload, indent=2))
+          PY
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.apk
+            dist/latest.json
+          generate_release_notes: true
+          fail_on_unmatched_files: true
