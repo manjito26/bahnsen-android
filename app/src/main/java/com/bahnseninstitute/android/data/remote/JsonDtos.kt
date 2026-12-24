@@ -1,7 +1,34 @@
 package com.bahnseninstitute.android.data.remote
 
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+
+object FlexStringSerializer : KSerializer<String?> {
+    override val descriptor: SerialDescriptor =
+        PrimitiveSerialDescriptor("FlexString", PrimitiveKind.STRING)
+
+    override fun deserialize(decoder: Decoder): String? {
+        val json = decoder as? JsonDecoder ?: return decoder.decodeString()
+        return when (val el = json.decodeJsonElement()) {
+            is JsonNull -> null
+            is JsonPrimitive -> el.content
+            else -> el.toString()
+        }
+    }
+
+    override fun serialize(encoder: Encoder, value: String?) {
+        if (value == null) encoder.encodeNull() else encoder.encodeString(value)
+    }
+}
 
 @Serializable
 data class CatalogDto(
@@ -53,6 +80,22 @@ data class PlaybackDto(
 @Serializable
 data class SearchResponseDto(
     val categories: List<SearchCategoryDto> = emptyList(),
+    val phrase: String? = null,
+    @SerialName("original_phrase") val originalPhrase: String? = null,
+    @SerialName("corrected_phrase") val correctedPhrase: String? = null,
+    @SerialName("index_matches") val indexMatches: List<SearchItemDto> = emptyList(),
+    @SerialName("book_name_matches") val bookNameMatches: List<SearchItemDto> = emptyList(),
+    @SerialName("book_matches") val bookMatches: List<SearchItemDto> = emptyList(),
+    @SerialName("reference_matches") val referenceMatches: List<SearchItemDto> = emptyList(),
+    val matches: List<SearchItemDto> = emptyList(),
+    @SerialName("search_reference") val searchReference: SearchReferenceDto? = null,
+    val suggestions: List<SearchItemDto> = emptyList(),
+    val error: String? = null,
+)
+
+@Serializable
+data class SearchReferenceDto(
+    val label: String? = null,
 )
 
 @Serializable
@@ -65,6 +108,7 @@ data class SearchCategoryDto(
 @Serializable
 data class SearchItemDto(
     val kind: String? = null,
+    @SerialName("match_kind") val matchKind: String? = null,
     val name: String? = null,
     val title: String? = null,
     val text: String? = null,
@@ -72,9 +116,198 @@ data class SearchItemDto(
     @SerialName("mp3_path") val mp3Path: String? = null,
     @SerialName("bible_text") val bibleText: String? = null,
     val count: Int? = null,
+    val timestamp: Double? = null,
+    val highlight: String? = null,
+    @SerialName("highlight_html") val highlightHtml: String? = null,
+    @SerialName("sermon_page") val sermonPage: String? = null,
+    @SerialName("file_path") val filePath: String? = null,
+    @SerialName("book_id") val bookId: String? = null,
+    @SerialName("book_title") val bookTitle: String? = null,
+    val chapter: Int? = null,
+    @SerialName("reference_label") val referenceLabel: String? = null,
+    val source: String? = null,
+    val category: String? = null,
+    val author: String? = null,
+    @SerialName("chapter_count") val chapterCount: Int? = null,
 )
 
-enum class PlaybackMode { MP3, HLS, UNAVAILABLE }
+@Serializable
+data class EnhanceModeDto(
+    val available: Boolean = false,
+    val id: String? = null,
+    val name: String? = null,
+    @SerialName("latency_sec") val latencySec: Double = 0.0,
+    @SerialName("latency_ms") val latencyMs: Double? = null,
+    @SerialName("latency_method") val latencyMethod: String? = null,
+)
+
+@Serializable
+data class EnhanceStatusDto(
+    val e1: EnhanceModeDto? = null,
+    val e2: EnhanceModeDto? = null,
+    val e3: EnhanceModeDto? = null,
+)
+
+@Serializable
+data class EnhanceLatencyDto(
+    @SerialName("latency_sec") val latencySec: Double? = null,
+    @SerialName("latency_ms") val latencyMs: Double? = null,
+    val available: Boolean? = null,
+)
+
+@Serializable
+data class PassageVerseDto(
+    val verse: Int = 0,
+    val section: Int? = null,
+    val text: String = "",
+    val chapter: Int? = null,
+    @SerialName("chapterTitle") val chapterTitle: String? = null,
+)
+
+@Serializable
+data class PassageDto(
+    @Serializable(with = FlexStringSerializer::class)
+    val book: String? = null,
+    val chapter: Int? = null,
+    val verse: Int? = null,
+    val endVerse: Int? = null,
+    val endChapter: Int? = null,
+    val section: Int? = null,
+    val endSection: Int? = null,
+    val label: String? = null,
+    val translation: String? = null,
+    val fallbackFrom: String? = null,
+    val kind: String? = null,
+    val version: String? = null,
+    val verses: List<PassageVerseDto> = emptyList(),
+)
+
+@Serializable
+data class ParsePassageDto(
+    val passage: PassageDto? = null,
+    val refs: List<PassageRefDto> = emptyList(),
+)
+
+@Serializable
+data class PassageRefDto(
+    @Serializable(with = FlexStringSerializer::class)
+    val book: String? = null,
+    val chapter: Int? = null,
+    val verse: Int? = null,
+    val endVerse: Int? = null,
+    val section: Int? = null,
+    val raw: String? = null,
+    val label: String? = null,
+    val hasVerse: Boolean? = null,
+)
+
+@Serializable
+data class SermonMetaDto(
+    val found: Boolean = false,
+    val panel: String? = null,
+    val title: String? = null,
+    val series: String? = null,
+    @SerialName("Series") val seriesAlt: String? = null,
+    @SerialName("bible_text") val bibleText: String? = null,
+    @SerialName("sermon_page") val sermonPage: String? = null,
+    @SerialName("sermon_id") val sermonId: String? = null,
+    val passage: PassageDto? = null,
+    val refs: List<PassageRefDto> = emptyList(),
+    @SerialName("institutes_refs") val institutesRefs: List<PassageRefDto> = emptyList(),
+    @SerialName("institutes_passage") val institutesPassage: PassageDto? = null,
+    @SerialName("wcf_refs") val wcfRefs: List<PassageRefDto> = emptyList(),
+    @SerialName("wcf_passage") val wcfPassage: PassageDto? = null,
+)
+
+@Serializable
+data class WcfCatalogDto(
+    val chapters: List<WcfChapterDto> = emptyList(),
+)
+
+@Serializable
+data class WcfChapterDto(
+    val chapter: Int,
+    val title: String = "",
+    val sections: List<Int> = emptyList(),
+)
+
+@Serializable
+data class InstitutesVersionsDto(
+    val default: String? = null,
+    val versions: List<InstitutesVersionDto> = emptyList(),
+)
+
+@Serializable
+data class InstitutesVersionDto(
+    val id: String,
+    val label: String = "",
+    val translator: String? = null,
+)
+
+@Serializable
+data class InstitutesCatalogDto(
+    val version: String? = null,
+    val books: List<InstitutesBookDto> = emptyList(),
+)
+
+@Serializable
+data class InstitutesBookDto(
+    val book: Int = 0,
+    val title: String = "",
+    val chapters: List<Int> = emptyList(),
+)
+
+@Serializable
+data class BooksListDto(
+    val books: List<BookSummaryDto> = emptyList(),
+)
+
+@Serializable
+data class BookSummaryDto(
+    val id: String,
+    val title: String = "",
+    val author: String? = null,
+    @SerialName("chapter_count") val chapterCount: Int = 0,
+)
+
+@Serializable
+data class BookDetailDto(
+    val id: String? = null,
+    val title: String = "",
+    val chapters: List<BookChapterSummaryDto> = emptyList(),
+)
+
+@Serializable
+data class BookChapterSummaryDto(
+    val n: Int = 0,
+    val title: String = "",
+    @SerialName("paragraph_count") val paragraphCount: Int = 0,
+)
+
+@Serializable
+data class BookChapterDto(
+    @SerialName("book_id") val bookId: String? = null,
+    val chapter: Int = 0,
+    val title: String = "",
+    val label: String? = null,
+    val paragraphs: List<String> = emptyList(),
+)
+
+@Serializable
+data class TtsStatusDto(
+    val enabled: Boolean = false,
+    @SerialName("piper_available") val piperAvailable: Boolean = false,
+    @SerialName("default_voice") val defaultVoice: String? = null,
+    val voices: List<TtsVoiceDto> = emptyList(),
+)
+
+@Serializable
+data class TtsVoiceDto(
+    val id: String? = null,
+    val available: Boolean = false,
+)
+
+enum class PlaybackMode { MP3, HLS, STREAM, UNAVAILABLE }
 
 data class PlaybackResolution(
     val mode: PlaybackMode,
@@ -97,9 +330,50 @@ data class SearchHit(
     val mp3Path: String?,
     val bibleText: String?,
     val lessonCount: Int?,
+    val timestampSec: Double? = null,
+    val highlightHtml: String? = null,
+    val text: String? = null,
+    val sermonPage: String? = null,
+    val bookId: String? = null,
+    val source: String? = null,
 )
 
 data class SearchResults(
     val series: List<SearchHit>,
     val lessons: List<SearchHit>,
+    val keywords: List<SearchHit> = emptyList(),
+    val scripture: List<SearchHit> = emptyList(),
+    val books: List<SearchHit> = emptyList(),
+    val phrase: String = "",
+    val correctedPhrase: String? = null,
+    val scriptureLabel: String? = null,
+    val error: String? = null,
+) {
+    fun isEmpty(): Boolean =
+        series.isEmpty() && lessons.isEmpty() && keywords.isEmpty() &&
+            scripture.isEmpty() && books.isEmpty()
+
+    fun summaryLine(): String {
+        if (isEmpty()) return "No matches"
+        val parts = mutableListOf<String>()
+        if (series.isNotEmpty()) parts += "${series.size} series"
+        if (lessons.isNotEmpty()) parts += "${lessons.size} lessons"
+        if (books.isNotEmpty()) parts += "${books.size} books"
+        if (scripture.isNotEmpty()) {
+            parts += if (!scriptureLabel.isNullOrBlank()) scriptureLabel else "${scripture.size} scripture"
+        }
+        if (keywords.isNotEmpty()) parts += "${keywords.size} keywords"
+        return parts.joinToString(" · ")
+    }
+}
+
+data class EnhanceStatus(
+    val e3Available: Boolean,
+    val e3LatencySec: Double,
+    val e3Name: String,
+    val pending: Boolean,
 )
+
+enum class StudyPanel { Bible, Wcf, Institutes, Book }
+
+enum class KjvMode { Auto, Manual, Hide }

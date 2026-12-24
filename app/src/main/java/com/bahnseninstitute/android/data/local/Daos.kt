@@ -56,6 +56,9 @@ interface LessonDao {
 
     @Query("DELETE FROM lessons")
     suspend fun deleteAll()
+
+    @Query("DELETE FROM lessons WHERE seriesName = :seriesName")
+    suspend fun deleteForSeries(seriesName: String)
 }
 
 @Dao
@@ -68,36 +71,43 @@ interface ProgressDao {
 
     @Query(
         """
-        SELECT lessons.mp3Path AS mp3Path, lessons.seriesName AS seriesName, lessons.title AS title,
+        SELECT playback_progress.mp3Path AS mp3Path,
+               COALESCE(lessons.seriesName, '') AS seriesName,
+               COALESCE(lessons.title, playback_progress.mp3Path) AS title,
                lessons.saTitle AS saTitle, lessons.bibleText AS bibleText,
                playback_progress.positionMs AS positionMs, playback_progress.durationMs AS durationMs,
                playback_progress.completed AS completed, playback_progress.lastPlayedAt AS lastPlayedAt
         FROM playback_progress
-        INNER JOIN lessons ON lessons.mp3Path = playback_progress.mp3Path
+        LEFT JOIN lessons ON lessons.mp3Path = playback_progress.mp3Path
         WHERE playback_progress.lastPlayedAt > 0
         ORDER BY playback_progress.lastPlayedAt DESC
         LIMIT :limit
         """,
     )
-    fun observeRecent(limit: Int = 20): Flow<List<ContinueItem>>
+    fun observeRecent(limit: Int = 40): Flow<List<ContinueItem>>
 
     @Query(
         """
-        SELECT lessons.mp3Path AS mp3Path, lessons.seriesName AS seriesName, lessons.title AS title,
+        SELECT playback_progress.mp3Path AS mp3Path,
+               COALESCE(lessons.seriesName, '') AS seriesName,
+               COALESCE(lessons.title, playback_progress.mp3Path) AS title,
                lessons.saTitle AS saTitle, lessons.bibleText AS bibleText,
                playback_progress.positionMs AS positionMs, playback_progress.durationMs AS durationMs,
                playback_progress.completed AS completed, playback_progress.lastPlayedAt AS lastPlayedAt
         FROM playback_progress
-        INNER JOIN lessons ON lessons.mp3Path = playback_progress.mp3Path
-        WHERE playback_progress.completed = 0 AND playback_progress.positionMs > 5000
+        LEFT JOIN lessons ON lessons.mp3Path = playback_progress.mp3Path
+        WHERE playback_progress.lastPlayedAt > 0
         ORDER BY playback_progress.lastPlayedAt DESC
         LIMIT :limit
         """,
     )
-    fun observeContinue(limit: Int = 8): Flow<List<ContinueItem>>
+    fun observeContinue(limit: Int = 40): Flow<List<ContinueItem>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(item: PlaybackProgressEntity)
+
+    @Query("DELETE FROM playback_progress WHERE mp3Path = :mp3Path")
+    suspend fun delete(mp3Path: String)
 
     @Query("DELETE FROM playback_progress")
     suspend fun deleteAll()

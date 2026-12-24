@@ -2,6 +2,7 @@ package com.bahnseninstitute.android.player
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
@@ -14,6 +15,7 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
 import com.bahnseninstitute.android.data.local.LessonEntity
 import com.bahnseninstitute.android.data.remote.BahnsenApi
+import com.bahnseninstitute.android.data.remote.EnhanceStatus
 import com.bahnseninstitute.android.data.remote.PlaybackMode
 import com.bahnseninstitute.android.data.repo.ProgressRepository
 import kotlinx.coroutines.CoroutineScope
@@ -32,6 +34,8 @@ data class NowPlaying(
     val title: String = "",
     val seriesName: String = "",
     val bibleText: String? = null,
+    val sermonPage: String? = null,
+    val lessonIndex: Int? = null,
     val isPlaying: Boolean = false,
     val positionMs: Long = 0,
     val durationMs: Long = 0,
@@ -40,7 +44,20 @@ data class NowPlaying(
     val error: String? = null,
     val hasMedia: Boolean = false,
     val sleepUntilEpochMs: Long? = null,
-)
+    val enhanceEnabled: Boolean = false,
+    val enhancePending: Boolean = false,
+    val enhanceAvailable: Boolean = false,
+    val enhanceLatencySec: Double = 0.06,
+    val highlightAtMs: Long? = null,
+    val usingStream: Boolean = false,
+) {
+    val captionPositionMs: Long
+        get() = if (enhanceEnabled && usingStream) {
+            (positionMs - (enhanceLatencySec * 1000).toLong()).coerceAtLeast(0)
+        } else {
+            positionMs
+        }
+}
 
 class PlayerController(
     context: Context,
@@ -57,6 +74,10 @@ class PlayerController(
     val busy: StateFlow<Boolean> = _busy
     private val _userMessage = MutableStateFlow<String?>(null)
     val userMessage: StateFlow<String?> = _userMessage
+    private val _enhance = MutableStateFlow<EnhanceStatus?>(null)
+    val enhance: StateFlow<EnhanceStatus?> = _enhance
+
+    private var lastMeta: LessonPlayRequest? = null
 
     init {
         val token = SessionToken(appContext, ComponentName(appContext, PlaybackService::class.java))
@@ -71,6 +92,9 @@ class PlayerController(
             },
             ContextCompat.getMainExecutor(appContext),
         )
+        scope.launch(Dispatchers.IO) {
+            runCatching { api.enhanceStatus() }.onSuccess { _enhance.value = it }
+        }
     }
 
     fun clearMessage() {
@@ -82,20 +106,27 @@ class PlayerController(
         if (c.isPlaying) c.pause() else c.play()
     }
 
-    fun seekBack() {
-        controller?.seekBack()
+    fun seekBy(deltaMs: Long) {
+        val current = _nowPlaying.value.positionMs
+        seekTo((current + deltaMs).coerceAtLeast(0))
     }
 
-    fun seekForward() {
-        controller?.seekForward()
-    }
+    fun seekBack() = seekBy(-SKIP_MS)
+
+    fun seekForward() = seekBy(SKIP_MS)
 
     fun seekTo(positionMs: Long) {
+        val np = _nowPlaying.value
+        if (np.enhanceEnabled && np.usingStream) {
+            val req = lastMeta ?: return
+            playInternal(req.copy(startAtMs = positionMs.coerceAtLeast(0), preserveEnhance = true))
+            return
+        }
         controller?.seekTo(positionMs.coerceAtLeast(0))
     }
 
     fun setSpeed(speed: Float) {
-        val clamped = speed.coerceIn(0.75f, 2.5f)
+        val clamped = nearestSpeed(speed)
         controller?.playbackParameters = PlaybackParameters(clamped, 1.0f)
         appContext.getSharedPreferences("playback", Context.MODE_PRIVATE)
             .edit()
@@ -119,61 +150,172 @@ class PlayerController(
         }
     }
 
-    fun playLesson(lesson: LessonEntity) {
-        scope.launch { playLesson(lesson.mp3Path, lesson.displayTitle(), lesson.seriesName, lesson.bibleText) }
+    fun toggleEnhance() {
+        val next = !_nowPlaying.value.enhanceEnabled
+        val req = lastMeta ?: return
+        playInternal(
+            req.copy(
+                startAtMs = _nowPlaying.value.positionMs,
+                enhance = next,
+                preserveEnhance = true,
+            ),
+        )
     }
 
-    fun playLesson(mp3Path: String, title: String, seriesName: String, bibleText: String?) {
+    fun shareLectureText() {
+        val path = _nowPlaying.value.mp3Path
+        if (path.isBlank()) {
+            _userMessage.value = "No file loaded to download text."
+            return
+        }
+        scope.launch {
+            try {
+                val text = withContext(Dispatchers.IO) { api.fetchLectureText(path) }
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, _nowPlaying.value.title)
+                    putExtra(Intent.EXTRA_TEXT, text)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                appContext.startActivity(Intent.createChooser(send, "Download Text").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (t: Throwable) {
+                val url = api.downloadTxtWebUrl(path)
+                val view = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                runCatching { appContext.startActivity(view) }
+                    .onFailure { _userMessage.value = t.message ?: "Unable to download text." }
+            }
+        }
+    }
+
+    fun playLesson(lesson: LessonEntity, startAtMs: Long? = null, highlightAtMs: Long? = null) {
+        playInternal(
+            LessonPlayRequest(
+                mp3Path = lesson.mp3Path,
+                title = lesson.displayTitle(),
+                seriesName = lesson.seriesName,
+                bibleText = lesson.bibleText,
+                sermonPage = lesson.sermonPage,
+                lessonIndex = lesson.indexInSeries.takeIf { it > 0 },
+                startAtMs = startAtMs,
+                highlightAtMs = highlightAtMs,
+            ),
+        )
+    }
+
+    fun playLesson(
+        mp3Path: String,
+        title: String,
+        seriesName: String,
+        bibleText: String?,
+        sermonPage: String? = null,
+        lessonIndex: Int? = null,
+        startAtMs: Long? = null,
+        highlightAtMs: Long? = null,
+    ) {
+        playInternal(
+            LessonPlayRequest(
+                mp3Path = mp3Path,
+                title = title,
+                seriesName = seriesName,
+                bibleText = bibleText,
+                sermonPage = sermonPage,
+                lessonIndex = lessonIndex,
+                startAtMs = startAtMs,
+                highlightAtMs = highlightAtMs,
+            ),
+        )
+    }
+
+    private fun playInternal(request: LessonPlayRequest) {
         scope.launch {
             _busy.value = true
+            val enhanceOn = request.enhance ?: _nowPlaying.value.enhanceEnabled
+            if (request.preserveEnhance || enhanceOn) {
+                _nowPlaying.value = _nowPlaying.value.copy(enhancePending = enhanceOn, enhanceEnabled = enhanceOn)
+            }
             try {
-                val resolution = withContext(Dispatchers.IO) { api.resolvePlayback(mp3Path) }
-                if (!resolution.hasAudio) {
-                    _userMessage.value = "Audio is not available for this lecture."
-                    return@launch
+                var latency = _enhance.value?.e3LatencySec ?: 0.06
+                if (enhanceOn) {
+                    runCatching {
+                        withContext(Dispatchers.IO) { api.enhanceLatency("e3", recalibrate = true) }
+                    }.onSuccess { latency = it }
                 }
-                val mime = when (resolution.mode) {
-                    PlaybackMode.HLS -> MimeTypes.APPLICATION_M3U8
-                    PlaybackMode.MP3 -> MimeTypes.AUDIO_MPEG
-                    PlaybackMode.UNAVAILABLE -> return@launch
-                }
-                val uri = api.audioUrl(resolution.mediaPath!!).toString()
-                val resume = withContext(Dispatchers.IO) { progressRepository.get(mp3Path) }
-                val startAt = when {
-                    resume == null -> 0L
-                    resume.completed -> 0L
-                    else -> resume.positionMs
+                val startAt = request.startAtMs ?: withContext(Dispatchers.IO) {
+                    val resume = progressRepository.get(request.mp3Path)
+                    when {
+                        resume == null -> 0L
+                        resume.completed -> 0L
+                        else -> resume.positionMs
+                    }
                 }
                 val storedSpeed = appContext.getSharedPreferences("playback", Context.MODE_PRIVATE)
                     .getFloat("speed", 1f)
+                val speed = nearestSpeed(storedSpeed)
+
+                val (uri, mime, usingStream) = if (enhanceOn) {
+                    Triple(
+                        api.streamUrl(request.mp3Path, startAt / 1000.0, "e3").toString(),
+                        MimeTypes.AUDIO_MPEG,
+                        true,
+                    )
+                } else {
+                    val resolution = withContext(Dispatchers.IO) { api.resolvePlayback(request.mp3Path) }
+                    if (!resolution.hasAudio) {
+                        _userMessage.value = "Audio is not available for this lecture."
+                        return@launch
+                    }
+                    val mimeType = when (resolution.mode) {
+                        PlaybackMode.HLS -> MimeTypes.APPLICATION_M3U8
+                        PlaybackMode.MP3, PlaybackMode.STREAM -> MimeTypes.AUDIO_MPEG
+                        PlaybackMode.UNAVAILABLE -> return@launch
+                    }
+                    val mediaUri = if (resolution.mode == PlaybackMode.STREAM) {
+                        api.streamUrl(request.mp3Path, startAt / 1000.0, null).toString()
+                    } else {
+                        api.audioUrl(resolution.mediaPath!!).toString()
+                    }
+                    Triple(mediaUri, mimeType, resolution.mode == PlaybackMode.STREAM)
+                }
+
+                lastMeta = request.copy(enhance = enhanceOn, startAtMs = startAt)
                 val item = MediaItem.Builder()
-                    .setMediaId(mp3Path)
+                    .setMediaId(request.mp3Path)
                     .setUri(uri)
                     .setMimeType(mime)
                     .setMediaMetadata(
                         MediaMetadata.Builder()
-                            .setTitle(title)
+                            .setTitle(request.title)
                             .setArtist("Greg L. Bahnsen")
-                            .setAlbumTitle(seriesName)
-                            .setSubtitle(bibleText)
-                            .setDescription(bibleText)
-                            .setWriter(seriesName)
+                            .setAlbumTitle(request.seriesName)
+                            .setSubtitle(request.bibleText)
+                            .setDescription(request.bibleText)
+                            .setWriter(request.seriesName)
                             .build(),
                     )
                     .build()
                 val c = awaitController()
-                c.setMediaItem(item, startAt.coerceAtLeast(0))
-                c.playbackParameters = PlaybackParameters(storedSpeed.coerceIn(0.75f, 2.5f), 1.0f)
+                val resumePosition = if (usingStream) 0L else startAt.coerceAtLeast(0)
+                c.setMediaItem(item, resumePosition)
+                c.playbackParameters = PlaybackParameters(speed, 1.0f)
                 c.prepare()
                 c.play()
                 _nowPlaying.value = _nowPlaying.value.copy(
-                    mp3Path = mp3Path,
-                    title = title,
-                    seriesName = seriesName,
-                    bibleText = bibleText,
+                    mp3Path = request.mp3Path,
+                    title = request.title,
+                    seriesName = request.seriesName,
+                    bibleText = request.bibleText,
+                    sermonPage = request.sermonPage,
+                    lessonIndex = request.lessonIndex,
                     hasMedia = true,
                     error = null,
-                    speed = storedSpeed,
+                    speed = speed,
+                    enhanceEnabled = enhanceOn,
+                    enhancePending = enhanceOn,
+                    enhanceAvailable = _enhance.value?.e3Available == true,
+                    enhanceLatencySec = latency,
+                    highlightAtMs = request.highlightAtMs,
+                    usingStream = usingStream,
+                    positionMs = startAt,
                 )
             } catch (t: Throwable) {
                 _userMessage.value = t.message ?: "Unable to start playback."
@@ -197,7 +339,7 @@ class PlayerController(
         ticker = scope.launch {
             while (isActive) {
                 controller?.let { publish(it) }
-                delay(500)
+                delay(250)
             }
         }
     }
@@ -205,19 +347,29 @@ class PlayerController(
     private fun publish(c: MediaController) {
         val item = c.currentMediaItem
         val meta = item?.mediaMetadata
+        val playing = c.isPlaying
         _nowPlaying.value = _nowPlaying.value.copy(
             mp3Path = item?.mediaId.orEmpty().ifBlank { _nowPlaying.value.mp3Path },
             title = meta?.title?.toString() ?: _nowPlaying.value.title,
             seriesName = meta?.albumTitle?.toString() ?: _nowPlaying.value.seriesName,
             bibleText = meta?.subtitle?.toString() ?: _nowPlaying.value.bibleText,
-            isPlaying = c.isPlaying,
-            positionMs = c.currentPosition.coerceAtLeast(0),
+            isPlaying = playing,
+            positionMs = if (_nowPlaying.value.usingStream && _nowPlaying.value.enhanceEnabled) {
+                val base = lastMeta?.startAtMs ?: 0L
+                base + c.currentPosition.coerceAtLeast(0)
+            } else {
+                c.currentPosition.coerceAtLeast(0)
+            },
             durationMs = if (c.duration > 0) c.duration else _nowPlaying.value.durationMs,
             speed = c.playbackParameters.speed,
             bufferedMs = c.bufferedPosition.coerceAtLeast(0),
             hasMedia = item != null,
             error = c.playerError?.message,
+            enhancePending = _nowPlaying.value.enhancePending && !playing && c.playbackState == Player.STATE_BUFFERING,
         )
+        if (playing && _nowPlaying.value.enhancePending) {
+            _nowPlaying.value = _nowPlaying.value.copy(enhancePending = false)
+        }
     }
 
     private inner class Listener : Player.Listener {
@@ -225,6 +377,29 @@ class PlayerController(
             val c = controller ?: return
             publish(c)
         }
+    }
+
+    private data class LessonPlayRequest(
+        val mp3Path: String,
+        val title: String,
+        val seriesName: String,
+        val bibleText: String?,
+        val sermonPage: String? = null,
+        val lessonIndex: Int? = null,
+        val startAtMs: Long? = null,
+        val highlightAtMs: Long? = null,
+        val enhance: Boolean? = null,
+        val preserveEnhance: Boolean = false,
+    )
+
+    companion object {
+        const val SKIP_MS = 5_000L
+        val SPEED_PRESETS = listOf(0.75f, 0.8f, 1.0f, 1.25f, 1.5f)
+
+        fun nearestSpeed(value: Float): Float =
+            SPEED_PRESETS.minBy { kotlin.math.abs(it - value) }
+
+        fun speedLabel(value: Float): String = "${(nearestSpeed(value) * 100).toInt()}%"
     }
 }
 

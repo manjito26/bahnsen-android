@@ -35,6 +35,50 @@ class CatalogRepository(
 
     suspend fun lastSyncedAt(): Long? = db.metaDao().get(KEY_SYNCED_AT)?.toLongOrNull()
 
+    suspend fun childrenOf(parent: String) = db.seriesDao().childrenOf(parent)
+
+    suspend fun ensureSeriesLessons(name: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val detail = api.fetchSeries(name)
+            val seriesName = detail.name ?: name
+            val seriesEntity = SeriesEntity(
+                name = seriesName,
+                lessonCount = if (detail.count > 0) detail.count else detail.lessons.size,
+                parentName = db.seriesDao().get(seriesName)?.parentName,
+                childIndex = db.seriesDao().get(seriesName)?.childIndex,
+                sortIndex = db.seriesDao().get(seriesName)?.sortIndex ?: 0,
+            )
+            val lessons = detail.lessons.map { lesson ->
+                LessonEntity(
+                    mp3Path = lesson.mp3Path,
+                    seriesName = seriesName,
+                    indexInSeries = lesson.index,
+                    title = lesson.title,
+                    saTitle = lesson.saTitle,
+                    bibleText = lesson.bibleText,
+                    sermonPage = lesson.sermonPage,
+                )
+            }
+            if (lessons.isNotEmpty()) {
+                db.catalogSyncDao().upsertSeriesLessons(seriesEntity, lessons)
+            }
+            detail.children.forEach { child ->
+                val current = db.seriesDao().get(child.name)
+                db.catalogSyncDao().insertSeries(
+                    listOf(
+                        SeriesEntity(
+                            name = child.name,
+                            lessonCount = child.count,
+                            parentName = seriesName,
+                            childIndex = child.index,
+                            sortIndex = current?.sortIndex ?: 0,
+                        ),
+                    ),
+                )
+            }
+        }
+    }
+
     suspend fun refresh(force: Boolean = false): Result<CatalogSnapshot> = withContext(Dispatchers.IO) {
         if (_isRefreshing.value) return@withContext Result.failure(IllegalStateException("refresh in flight"))
         if (!force) {

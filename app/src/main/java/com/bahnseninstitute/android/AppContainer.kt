@@ -6,6 +6,7 @@ import com.bahnseninstitute.android.data.remote.BahnsenApi
 import com.bahnseninstitute.android.data.repo.CatalogRepository
 import com.bahnseninstitute.android.data.repo.ProgressRepository
 import com.bahnseninstitute.android.data.repo.SearchRepository
+import com.bahnseninstitute.android.data.repo.StudyRepository
 import com.bahnseninstitute.android.data.repo.TranscriptRepository
 import com.bahnseninstitute.android.data.update.AppUpdater
 import com.bahnseninstitute.android.data.update.createAppUpdater
@@ -19,6 +20,7 @@ class AppContainer(context: Context) {
     val progressRepository = ProgressRepository(database)
     val transcriptRepository = TranscriptRepository(database, api)
     val searchRepository = SearchRepository(api)
+    val studyRepository = StudyRepository(api)
     val playerController = PlayerController(appContext, api, progressRepository)
     val appUpdater: AppUpdater = createAppUpdater(appContext)
 }

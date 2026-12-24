@@ -51,11 +51,21 @@ interface CatalogSyncDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertLessons(items: List<LessonEntity>)
 
+    @Query("DELETE FROM lessons WHERE seriesName = :seriesName")
+    suspend fun deleteLessonsForSeries(seriesName: String)
+
     @Transaction
     suspend fun replaceCatalog(series: List<SeriesEntity>, lessons: List<LessonEntity>) {
         deleteLessons()
         deleteSeries()
         insertSeries(series)
+        insertLessons(lessons)
+    }
+
+    @Transaction
+    suspend fun upsertSeriesLessons(series: SeriesEntity, lessons: List<LessonEntity>) {
+        insertSeries(listOf(series))
+        deleteLessonsForSeries(series.name)
         insertLessons(lessons)
     }
 }

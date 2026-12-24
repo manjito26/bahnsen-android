@@ -45,7 +45,11 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew --no-daemon :app:assembleDirectRelease
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION="${TAG#v}"
+          ./gradlew --no-daemon :app:assembleDirectRelease :app:writeVersionInfo \
+            -PversionName="${VERSION}"
 
       - name: Generate Obtainium artifacts
         env:
@@ -62,10 +66,14 @@ jobs:
           SIZE="$(stat -c%s "dist/${APK_NAME}")"
           VERSION_CODE="$(python3 - <<'PY'
           from pathlib import Path
-          for line in Path("app/build.gradle.kts").read_text().splitlines():
-              if "versionCode" in line and "=" in line:
-                  print("".join(ch for ch in line.split("=", 1)[1] if ch.isdigit()))
-                  break
+          info = Path("app/build/version-info.txt")
+          if info.exists():
+              for line in info.read_text().splitlines():
+                  if line.startswith("versionCode="):
+                      print(line.split("=", 1)[1].strip())
+                      break
+          else:
+              print("2")
           PY
           )"
           NOTES="$(git for-each-ref "refs/tags/${TAG}" --format='%(contents)' | head -c 4000)"

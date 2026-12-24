@@ -6,6 +6,12 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+fun propOr(name: String, fallback: String): String =
+    (project.findProperty(name) as String?)?.removePrefix("v")?.takeIf { it.isNotBlank() } ?: fallback
+
+val appVersionName = propOr("versionName", "0.2.0")
+val appVersionCode = propOr("versionCode", "2").toInt()
+
 android {
     namespace = "com.bahnseninstitute.android"
     compileSdk = 35
@@ -14,8 +20,8 @@ android {
         applicationId = "com.bahnseninstitute.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -78,6 +84,8 @@ android {
         jvmTarget = "17"
         freeCompilerArgs += listOf(
             "-opt-in=androidx.compose.material3.ExperimentalMaterial3Api",
+            "-opt-in=androidx.compose.ui.text.ExperimentalTextApi",
+            "-opt-in=kotlinx.serialization.ExperimentalSerializationApi",
         )
     }
     buildFeatures {
@@ -95,14 +103,23 @@ android {
     }
 }
 
+tasks.register("writeVersionInfo") {
+    doLast {
+        val out = layout.buildDirectory.file("version-info.txt").get().asFile
+        out.parentFile.mkdirs()
+        out.writeText("versionCode=$appVersionCode\nversionName=$appVersionName\n")
+        println(out.readText())
+    }
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.androidx.lifecycle.service)
     implementation(libs.androidx.activity.compose)
-    implementation(libs.androidx.navigation.compose)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)

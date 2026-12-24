@@ -24,6 +24,14 @@ class ProgressRepository(private val db: AppDatabase) {
         )
     }
 
+    suspend fun remove(mp3Path: String) {
+        db.progressDao().delete(mp3Path)
+    }
+
+    suspend fun clear() {
+        db.progressDao().deleteAll()
+    }
+
     suspend fun saveFrequent(mp3Path: String, positionMs: Long, durationMs: Long) {
         val existing = db.progressDao().get(mp3Path)
         db.progressDao().upsert(

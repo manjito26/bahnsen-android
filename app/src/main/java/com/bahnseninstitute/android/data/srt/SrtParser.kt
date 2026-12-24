@@ -85,6 +85,17 @@ object SrtParser {
         return if (idx < 0) 0 else idx
     }
 
+    /** Portal caption clock: first cue with start <= t < end, else nearest midpoint. */
+    fun currentIndex(cues: List<SrtCue>, positionMs: Long): Int {
+        if (cues.isEmpty()) return -1
+        val inRange = cues.indexOfFirst { positionMs >= it.startMs && positionMs < it.endMs }
+        if (inRange >= 0) return inRange
+        return cues.indices.minBy { idx ->
+            val mid = (cues[idx].startMs + cues[idx].endMs) / 2
+            kotlin.math.abs(mid - positionMs)
+        }
+    }
+
     fun formatTimestamp(ms: Long): String {
         val totalSeconds = (ms / 1000).coerceAtLeast(0)
         val hours = totalSeconds / 3600

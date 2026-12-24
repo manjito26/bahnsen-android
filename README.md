@@ -1,38 +1,45 @@
-# Bahnsen Institute for Android
+# Bahnsen Library for Android
 
-Android client for the public [Bahnsen Institute lecture library](https://portal.ascensionkirk.com/bahnsen): 148 series, 1,784 lectures, synced transcripts, and background audio.
+Android client for the public [Bahnsen Institute lecture library](https://portal.ascensionkirk.com/bahnsen) (`Bahnsen Library V5.1`). Catalog browsing, search, background audio, synced caption stage, Enhance, built-in Bible / WCF / Institutes panels, and a GitHub Releases updater.
 
-Phase 1 ships as a sideloaded APK (GitHub Releases + [Obtainium](https://github.com/ImranR98/Obtainium)) with a built-in updater. A `play` product flavor is included so a future Play Store build can omit `REQUEST_INSTALL_PACKAGES`.
+Visual and feature parity target: the live web portal at `https://portal.ascensionkirk.com/bahnsen/`.
 
 ## Architecture
 
 ```
 app/
-  src/main/     shared app: Compose UI, Room catalog cache, Media3 playback, OkHttp API
+  src/main/     Compose portal UI, Room catalog cache, Media3 playback, OkHttp API
   src/direct/   in-app GitHub Releases updater + FileProvider + REQUEST_INSTALL_PACKAGES
   src/play/     no-op updater (Play-compliant)
 ```
 
 | Layer | Stack |
 | --- | --- |
-| UI | Kotlin, Jetpack Compose, Material 3 |
-| Playback | AndroidX Media3 ExoPlayer + HLS + `MediaSessionService` |
-| Persistence | Room (catalog, resume positions, completion, transcript cache) |
+| UI | Kotlin, Jetpack Compose, portal color tokens, bundled `DM Sans` + `Literata` |
+| Playback | AndroidX Media3 ExoPlayer + HLS + `/stream` Enhance + `MediaSessionService` |
+| Persistence | Room (catalog, resume / Continue Listening, transcript cache) |
 | Network | OkHttp + Kotlinx Serialization |
 | Distribution | `direct` and `play` product flavors |
 
-**Playback is always resolved through the backend.** `GET /playback?file=<mp3_path>` returns `{ mode: "mp3" \| "hls", path }`. Direct `.mp3` URLs 404 for hundreds of lectures that only exist as HLS (`…/index.m3u8`). Three lectures have no audio; the player surfaces that instead of failing silently.
+Playback is always resolved through the backend. `GET /playback?file=<mp3_path>` returns `{ mode: "mp3" \| "hls", path }`. Enhance uses `GET /stream/<path>?t=&enhance=e3` and preserves position when toggling.
 
 ### Backend (public, no auth)
 
 Base URL: `https://portal.ascensionkirk.com/bahnsen`
 
-- `GET /catalog` — full catalog (`series_by_name` → `lessons[]`)
-- `GET /catalog?summary=1` — series list + counts
-- `GET /playback?file=<url-encoded mp3_path>` — media mode + path
-- `GET /audio/<path>` — MP3, HLS playlist, or `.srt` transcript
-- `POST /search/v2` (`phrase=`) and `GET /suggest/v2?q=` — Meilisearch
-- `GET /sermon_meta?path=` — optional per-lecture metadata
+- `GET /catalog` and `GET /catalog?summary=1` — series list + counts
+- `GET /catalog/series?name=` — lessons for one series (`bible_text`, `sermon_page`)
+- `GET /playback?file=` — media mode + path
+- `GET /audio/<path>` — MP3, HLS playlist, `.srt`, `.txt`
+- `GET /stream/<path>?t=&enhance=e3` — ffmpeg / remastered audio
+- `GET /enhance/status` and `GET /enhance/latency?mode=e3`
+- `POST /search/v2` (`phrase=`) and `GET /suggest/v2?q=`
+- `GET /kjv`, `POST /kjv/parse`, `GET /sermon_meta`
+- `GET /wcf`, `/wcf/catalog`, `POST /wcf/parse`
+- `GET /institutes`, `/institutes/versions`, `/institutes/catalog`, `POST /institutes/parse`
+- `GET /books`, `/books/{id}`, `/books/{id}/chapter/{n}`
+- `GET /download_txt/<path>`
+- `GET /tts/status`
 
 ## Local build
 
@@ -42,67 +49,37 @@ Requirements: JDK 17+, Android SDK 35.
 ./gradlew testDirectDebugUnitTest assembleDirectDebug assemblePlayDebug
 ```
 
-Debug APKs:
-
-- `app/build/outputs/apk/direct/debug/`
-- `app/build/outputs/apk/play/debug/`
-
-Release (unsigned unless you pass signing env vars):
+Version is `0.2.0` / `versionCode 2` by default, overridable at build time:
 
 ```bash
-./gradlew :app:assembleDirectRelease
+./gradlew :app:assembleDirectRelease -PversionName=0.2.0 -PversionCode=2
 ```
 
-Signing env vars (used by `release.yml`):
-
-| Variable | Purpose |
-| --- | --- |
-| `KEYSTORE_FILE` | Path to the `.jks` / `.keystore` |
-| `KEYSTORE_PASSWORD` | Keystore password |
-| `KEY_ALIAS` | Key alias |
-| `KEY_PASSWORD` | Key password |
+The [release workflow](.github/workflows/release.yml) passes `-PversionName="${TAG#v}"` so a git tag `v0.2.0` stamps the APK `versionName` to match `latest.json`.
 
 ## GitHub Releases & secrets
 
-Create a tag `v1.0.0` (must match `versionName` in `app/build.gradle.kts`). The [release workflow](.github/workflows/release.yml) builds a signed `direct` APK and uploads:
+Tag `v0.2.0`. The release workflow builds a signed `direct` APK and uploads:
 
 - `bahnsen-android-direct-v<version>.apk`
 - `latest.json` (`versionCode`, `versionName`, `apkUrl`, `sha256`, `sizeBytes`, `minSdk`, `releaseNotes`)
 
-Repository secrets:
+Repository secrets: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
 
-1. `KEYSTORE_BASE64` — `base64 -w0 release.jks`
-2. `KEYSTORE_PASSWORD`
-3. `KEY_ALIAS`
-4. `KEY_PASSWORD`
+The in-app updater (`direct` flavor) reads GitHub Releases `latest.json`, verifies SHA-256, and installs via `PackageInstaller` / FileProvider.
 
-Generate a keystore (keep it off git):
+## App features (v0.2.0)
 
-```bash
-keytool -genkeypair -keystore release.jks -alias bahnsen \
-  -keyalg RSA -keysize 2048 -validity 36500 \
-  -dname "CN=Bahnsen Institute"
-base64 -w0 release.jks > release.jks.b64
-```
-
-The in-app updater reads `https://api.github.com/repos/manjito26/bahnsen-android/releases/latest` and the `latest.json` asset. Checks are rate-limited to once per 12 hours (Settings → Check for updates forces a check). Downloads are resumable, SHA-256 verified, and installed via `PackageInstaller` / `FileProvider` after `canRequestPackageInstalls()`.
-
-## Obtainium
-
-1. Install [Obtainium](https://github.com/ImranR98/Obtainium/releases).
-2. Add app → source **GitHub**, URL `https://github.com/manjito26/bahnsen-android`.
-3. Allow installing unknown apps if prompted.
-4. Obtainium tracks GitHub Release APKs; the in-app updater can also notify you of new tags.
-
-Alternatively download the `direct` APK from [Releases](https://github.com/manjito26/bahnsen-android/releases) and install it directly.
-
-## App features (Phase 1)
-
-- Cached catalog, home / continue listening, series browser (filter + sort), series detail with progress/completed badges
-- Online search + suggestions (`/search/v2`, `/suggest/v2`)
-- Background audio, media notification, lock screen and headset/Bluetooth media buttons, audio focus
-- Mini-player + Now Playing: play/pause, 15s back / 30s forward, scrub, 0.75×–2.5× speed (pitch preserved), sleep timer, per-lecture resume and completion
-- Synced SRT transcripts: auto-scroll, tap-to-seek, in-transcript search, copy/share quote with title + timestamp
+- Portal chrome: Bahnsen “B” monogram, `Bahnsen Library` + `V5.1`, List / Split View, SermonAudio toggle, Settings / updater
+- Search · Listen · Read, CLEAR, suggestions, grouped SERIES / LESSONS / keyword hits with highlighted matches
+- Index of 148 series / 1784 lessons, nested series, selected row (pale crimson + left bar)
+- Continue Listening (last 40 lectures, resume clocks, per-row remove, Clear)
+- Dark player stage: Download Text, −5s / +5s, red Play/Pause, Enhance, 75–150% speed, gold seekbar
+- Caption stage (Literata cascade, gold current line, tap-to-seek) and Read mode
+- Built-in Bible dock: NKJV/KJV/ASV, book/chapter/verse, A/M/H auto-follow, gold quoted verse
+- WCF and Calvin’s Institutes panels from `/sermon_meta` + parse endpoints
+- Bahnsen Books (`/books`) study sheet
+- Background audio, lock-screen / Bluetooth controls, per-lecture resume
 - `direct` in-app APK updater as described above
 
 ## License
