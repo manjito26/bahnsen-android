@@ -133,3 +133,36 @@ interface MetaDao {
     suspend fun put(item: MetaEntity)
 }
 
+@Dao
+interface OfflineMediaDao {
+    @Query("SELECT * FROM offline_media WHERE mp3Path = :mp3Path LIMIT 1")
+    suspend fun get(mp3Path: String): OfflineMediaEntity?
+
+    @Query("SELECT * FROM offline_media ORDER BY pinned DESC, lastAccessAt DESC")
+    suspend fun getAll(): List<OfflineMediaEntity>
+
+    @Query("SELECT * FROM offline_media ORDER BY pinned DESC, lastAccessAt DESC")
+    fun observeAll(): Flow<List<OfflineMediaEntity>>
+
+    @Query("SELECT * FROM offline_media WHERE pinned = 0 ORDER BY lastAccessAt ASC")
+    suspend fun getUnpinnedOldestFirst(): List<OfflineMediaEntity>
+
+    @Query("SELECT COALESCE(SUM(sizeBytes), 0) FROM offline_media")
+    suspend fun totalBytes(): Long
+
+    @Query("SELECT COUNT(*) FROM offline_media WHERE pending = 0")
+    suspend fun readyCount(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: OfflineMediaEntity)
+
+    @Query("DELETE FROM offline_media WHERE mp3Path = :mp3Path")
+    suspend fun delete(mp3Path: String)
+
+    @Query("DELETE FROM offline_media WHERE pinned = 0")
+    suspend fun deleteUnpinned()
+
+    @Query("DELETE FROM offline_media")
+    suspend fun deleteAll()
+}
+

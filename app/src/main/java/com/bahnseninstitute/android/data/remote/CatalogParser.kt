@@ -77,6 +77,8 @@ object PlaybackParser {
             v1SrtUrl = MediaUrlNormalizer.normalize(dto.v1SrtUrl),
             localSrtUrl = MediaUrlNormalizer.normalize(dto.localSrtUrl),
             portalSrtUrl = MediaUrlNormalizer.normalize(dto.portalSrtUrl),
+            renderedSrtUrl = MediaUrlNormalizer.normalize(dto.renderedSrtUrl),
+            v2AudioSrtUrl = MediaUrlNormalizer.normalize(dto.v2AudioSrtUrl),
             audioFallback = PlaybackFallback.distinctNormalized(dto.audioFallback),
             renderedAudioFallback = PlaybackFallback.distinctNormalized(dto.renderedAudioFallback),
             transcriptFallback = PlaybackFallback.distinctNormalized(dto.transcriptFallback),

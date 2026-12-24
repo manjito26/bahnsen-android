@@ -6,7 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.bahnseninstitute.android.BahnsenApplication
 import com.bahnseninstitute.android.data.bible.BibleCanon
 import com.bahnseninstitute.android.data.local.LessonWithProgress
+import com.bahnseninstitute.android.data.local.OfflineMediaEntity
 import com.bahnseninstitute.android.data.local.SeriesEntity
+import com.bahnseninstitute.android.data.offline.ConnectivityMonitor
 import com.bahnseninstitute.android.data.remote.InstitutesCatalogDto
 import com.bahnseninstitute.android.data.remote.KjvMode
 import com.bahnseninstitute.android.data.remote.PassageDto
@@ -15,6 +17,9 @@ import com.bahnseninstitute.android.data.remote.SearchResults
 import com.bahnseninstitute.android.data.remote.StudyPanel
 import com.bahnseninstitute.android.data.remote.WcfCatalogDto
 import com.bahnseninstitute.android.data.srt.SrtCue
+import com.bahnseninstitute.android.player.NowPlaying
+import com.bahnseninstitute.android.util.onFailureExceptCancellation
+import com.bahnseninstitute.android.util.runCatchingNonCancellation
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,7 +60,23 @@ data class LibraryUiState(
     val institutesVersion: String = "beveridge",
     val institutesBook: Int = 1,
     val institutesChapter: Int = 1,
-)
+    val offlineFilter: Boolean = false,
+    val networkOffline: Boolean = false,
+    val cacheStatus: String = "",
+    val offlineLectures: List<OfflineMediaEntity> = emptyList(),
+    val downloadPercent: Map<String, Int> = emptyMap(),
+) {
+    val showingOfflineLibrary: Boolean get() = networkOffline || offlineFilter
+    val searchEnabled: Boolean get() = !networkOffline
+
+    fun isSaved(mp3Path: String): Boolean =
+        offlineLectures.any { it.mp3Path == mp3Path && it.playable }
+
+    fun isPinned(mp3Path: String): Boolean =
+        offlineLectures.any { it.mp3Path == mp3Path && it.pinned && it.playable }
+
+    fun downloadPercentFor(mp3Path: String): Int? = downloadPercent[mp3Path]
+}
 
 class LibraryViewModel(application: Application) : AndroidViewModel(application) {
     val container = (application as BahnsenApplication).container
@@ -79,13 +100,19 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private var cueFollowJob: Job? = null
     private var lastFollowedCue = -1
     private var lastMetaPath: String? = null
+    private var lastTranscriptKey: String? = null
+    private val connectivity = ConnectivityMonitor(
+        getApplication(),
+        viewModelScope,
+        ping = { container.api.ping() },
+    )
 
     init {
         val prefs = getApplication<Application>().getSharedPreferences("portal", 0)
         _ui.value = _ui.value.copy(
             viewMode = if (prefs.getBoolean("split", true)) LibraryViewMode.Split else LibraryViewMode.Docked,
             translation = prefs.getString("translation", "nkjv") ?: "nkjv",
-            readMode = prefs.getString("stage", "read") != "view",
+            readMode = TranscriptStagePref.isReadMode(prefs.getString(TranscriptStagePref.KEY, TranscriptStagePref.DEFAULT)),
             readFontScale = prefs.getFloat("read_font", 1f),
         )
         viewModelScope.launch {
@@ -100,13 +127,51 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             nowPlaying.collect { np ->
                 if (np.mp3Path.isNotBlank() && np.mp3Path != lastMetaPath) {
                     lastMetaPath = np.mp3Path
+                    lastTranscriptKey = transcriptKey(np)
                     lastFollowedCue = -1
                     loadTranscript(np.mp3Path, np.transcriptFallback)
                     loadMeta(np.mp3Path, np.bibleText)
+                } else if (np.mp3Path.isNotBlank()) {
+                    val key = transcriptKey(np)
+                    if (key != lastTranscriptKey) {
+                        lastTranscriptKey = key
+                        lastFollowedCue = -1
+                        loadTranscript(np.mp3Path, np.transcriptFallback)
+                    }
                 }
                 followCaption(np.captionPositionMs)
             }
         }
+        connectivity.start()
+        viewModelScope.launch {
+            connectivity.online.collect { online ->
+                val wasOffline = _ui.value.networkOffline
+                _ui.value = _ui.value.copy(
+                    networkOffline = !online,
+                    offlineFilter = if (!online) true else if (wasOffline) false else _ui.value.offlineFilter,
+                )
+            }
+        }
+        viewModelScope.launch {
+            container.offlineRepository.observeAll().collect { items ->
+                _ui.value = _ui.value.copy(offlineLectures = items)
+            }
+        }
+        viewModelScope.launch {
+            container.offlineRepository.progress.collect { pct ->
+                _ui.value = _ui.value.copy(downloadPercent = pct)
+            }
+        }
+        viewModelScope.launch {
+            container.offlineRepository.status.collect { text ->
+                _ui.value = _ui.value.copy(cacheStatus = text)
+            }
+        }
+    }
+
+    override fun onCleared() {
+        connectivity.stop()
+        super.onCleared()
     }
 
     fun lessonsFor(name: String?): StateFlow<List<LessonWithProgress>> {
@@ -133,6 +198,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun search(phrase: String = _ui.value.query) {
+        if (!_ui.value.searchEnabled) {
+            _ui.value = _ui.value.copy(searchError = "Search needs a network connection.")
+            return
+        }
         val q = phrase.trim()
         if (q.length < 2) {
             _ui.value = _ui.value.copy(searchError = "Type at least two characters.")
@@ -142,7 +211,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             container.searchRepository.search(q)
                 .onSuccess { _ui.value = _ui.value.copy(results = it, searching = false) }
-                .onFailure { _ui.value = _ui.value.copy(searching = false, searchError = it.message) }
+                .onFailureExceptCancellation {
+                    _ui.value = _ui.value.copy(searching = false, searchError = it.message)
+                }
         }
     }
 
@@ -241,7 +312,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     fun toggleReadMode() {
         val next = !_ui.value.readMode
         _ui.value = _ui.value.copy(readMode = next)
-        prefs().edit().putString("stage", if (next) "read" else "view").apply()
+        prefs().edit().putString(TranscriptStagePref.KEY, TranscriptStagePref.persistValue(next)).apply()
     }
 
     fun bumpReadFont(delta: Float) {
@@ -297,7 +368,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             _ui.value = _ui.value.copy(passageLoading = true)
             container.studyRepository.wcf(chapter, section).onSuccess {
                 _ui.value = _ui.value.copy(passage = it.copy(kind = "wcf"), passageLoading = false)
-            }.onFailure { _ui.value = _ui.value.copy(passageLoading = false) }
+            }.onFailureExceptCancellation { _ui.value = _ui.value.copy(passageLoading = false) }
         }
     }
 
@@ -318,7 +389,45 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             _ui.value = _ui.value.copy(passageLoading = true)
             container.studyRepository.institutes(book, chapter, version).onSuccess {
                 _ui.value = _ui.value.copy(passage = it.copy(kind = "institutes"), passageLoading = false)
-            }.onFailure { _ui.value = _ui.value.copy(passageLoading = false) }
+            }.onFailureExceptCancellation { _ui.value = _ui.value.copy(passageLoading = false) }
+        }
+    }
+
+    fun toggleOfflineFilter() {
+        val next = !_ui.value.offlineFilter
+        _ui.value = _ui.value.copy(
+            offlineFilter = next,
+            openedSeries = if (next) null else _ui.value.openedSeries,
+            openedParent = if (next) null else _ui.value.openedParent,
+            searched = if (next) false else _ui.value.searched,
+            phoneTab = PhoneTab.Search,
+        )
+    }
+
+    fun saveOffline(mp3Path: String, title: String, seriesName: String) {
+        viewModelScope.launch {
+            runCatchingNonCancellation { container.offlineRepository.save(mp3Path, title, seriesName, pin = true) }
+        }
+    }
+
+    fun removeOffline(mp3Path: String) {
+        viewModelScope.launch { container.offlineRepository.remove(mp3Path) }
+    }
+
+    fun downloadOpenedSeries() {
+        val name = _ui.value.openedSeries ?: return
+        viewModelScope.launch {
+            val lessons = lessonsFor(name).value
+            for (lesson in lessons) {
+                runCatchingNonCancellation {
+                    container.offlineRepository.save(
+                        lesson.mp3Path,
+                        lesson.displayTitle,
+                        lesson.seriesName,
+                        pin = true,
+                    )
+                }
+            }
         }
     }
 
@@ -451,13 +560,16 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    private fun transcriptKey(np: NowPlaying): String =
+        np.transcriptFallback.firstOrNull().orEmpty()
+
     private fun reloadPassage(verse: Int? = _ui.value.verse, end: Int? = null) {
         val state = _ui.value
         viewModelScope.launch {
             _ui.value = _ui.value.copy(passageLoading = true)
             container.studyRepository.kjv(state.book, state.chapter, state.translation, verse, end)
                 .onSuccess { _ui.value = _ui.value.copy(passage = it, passageLoading = false, verse = verse ?: 1) }
-                .onFailure { _ui.value = _ui.value.copy(passageLoading = false) }
+                .onFailureExceptCancellation { _ui.value = _ui.value.copy(passageLoading = false) }
         }
     }
 

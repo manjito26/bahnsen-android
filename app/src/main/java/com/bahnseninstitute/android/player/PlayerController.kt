@@ -3,7 +3,9 @@ package com.bahnseninstitute.android.player
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -15,13 +17,16 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
 import com.bahnseninstitute.android.data.local.LessonEntity
+import com.bahnseninstitute.android.data.offline.AutoCacheTracker
 import com.bahnseninstitute.android.data.remote.BahnsenApi
 import com.bahnseninstitute.android.data.remote.EnhanceStatus
 import com.bahnseninstitute.android.data.remote.PlaybackFallback
 import com.bahnseninstitute.android.data.remote.PlaybackMode
 import com.bahnseninstitute.android.data.remote.PlaybackResolution
 import com.bahnseninstitute.android.data.remote.SourceFallbackWalker
+import com.bahnseninstitute.android.data.repo.OfflineRepository
 import com.bahnseninstitute.android.data.repo.ProgressRepository
+import com.bahnseninstitute.android.util.rethrowIfCancellation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -70,6 +75,7 @@ class PlayerController(
     context: Context,
     private val api: BahnsenApi,
     private val progressRepository: ProgressRepository,
+    private val offlineRepository: OfflineRepository,
 ) {
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -88,6 +94,7 @@ class PlayerController(
     private var lastResolution: PlaybackResolution? = null
     private val sourceWalker = SourceFallbackWalker()
     private var handlingFallback = false
+    private val autoCacheTracker = AutoCacheTracker()
 
     init {
         val token = SessionToken(appContext, ComponentName(appContext, PlaybackService::class.java))
@@ -221,6 +228,7 @@ class PlayerController(
                 }
                 appContext.startActivity(Intent.createChooser(send, "Download Text").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             } catch (t: Throwable) {
+                t.rethrowIfCancellation()
                 val url = api.downloadTxtWebUrl(path)
                 val view = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 runCatching { appContext.startActivity(view) }
@@ -295,16 +303,61 @@ class PlayerController(
                 val preferRendered = request.preferRendered
                     ?: playbackPrefs().getBoolean(PREF_RENDERED, true)
 
+                if (!enhanceOn) {
+                    val local = withContext(Dispatchers.IO) {
+                        offlineRepository.localAudioFile(request.mp3Path)
+                    }
+                    if (local != null) {
+                        sourceWalker.reset(emptyList())
+                        lastMeta = request.copy(
+                            enhance = false,
+                            startAtMs = startAt,
+                            preferRendered = preferRendered,
+                        )
+                        val c = awaitController()
+                        applyMediaItem(
+                            request,
+                            Uri.fromFile(local).toString(),
+                            MimeTypes.AUDIO_MPEG,
+                            startAt,
+                            usingStream = false,
+                            c,
+                        )
+                        c.playbackParameters = PlaybackParameters(speed, 1.0f)
+                        c.prepare()
+                        c.play()
+                        _nowPlaying.value = _nowPlaying.value.copy(
+                            mp3Path = request.mp3Path,
+                            title = request.title,
+                            seriesName = request.seriesName,
+                            bibleText = request.bibleText,
+                            sermonPage = request.sermonPage,
+                            lessonIndex = request.lessonIndex,
+                            hasMedia = true,
+                            error = null,
+                            speed = speed,
+                            enhanceEnabled = false,
+                            enhancePending = false,
+                            enhanceAvailable = _enhance.value?.e3Available == true,
+                            enhanceLatencySec = latency,
+                            highlightAtMs = request.highlightAtMs,
+                            usingStream = false,
+                            positionMs = startAt,
+                            v2AudioAvailable = lastResolution?.hasRenderedAudio == true,
+                            renderedAudioEnabled = preferRendered && lastResolution?.hasRenderedAudio == true,
+                            transcriptFallback = lastResolution?.let {
+                                transcriptUrls(it, request.mp3Path, preferRendered)
+                            }.orEmpty(),
+                        )
+                        return@launch
+                    }
+                }
+
                 val resolution = lastResolution?.takeIf { it.mp3Path == request.mp3Path }
                     ?: withContext(Dispatchers.IO) { api.resolvePlayback(request.mp3Path) }
                 lastResolution = resolution
-                val srtPath = resolution.srtPath
-                    ?: request.mp3Path.replace(Regex("\\.mp3$", RegexOption.IGNORE_CASE), ".srt")
-                val transcriptFallback = PlaybackFallback.transcriptChain(
-                    resolution,
-                    api.audioUrl(srtPath).toString(),
-                )
                 val useRendered = preferRendered && resolution.hasRenderedAudio
+                val transcriptFallback = transcriptUrls(resolution, request.mp3Path, useRendered)
 
                 val (uri, mime, usingStream) = if (enhanceOn) {
                     sourceWalker.reset(emptyList())
@@ -370,6 +423,7 @@ class PlayerController(
                     transcriptFallback = transcriptFallback,
                 )
             } catch (t: Throwable) {
+                t.rethrowIfCancellation()
                 _userMessage.value = t.message ?: "Unable to start playback."
             } finally {
                 _busy.value = false
@@ -391,6 +445,15 @@ class PlayerController(
         ticker = scope.launch {
             while (isActive) {
                 controller?.let { publish(it) }
+                val np = _nowPlaying.value
+                if (autoCacheTracker.onTick(np.mp3Path, np.isPlaying, SystemClock.elapsedRealtime())) {
+                    val path = np.mp3Path
+                    val title = np.title
+                    val series = np.seriesName
+                    launch(Dispatchers.IO) {
+                        runCatching { offlineRepository.autoCache(path, title, series) }
+                    }
+                }
                 delay(250)
             }
         }
@@ -495,6 +558,20 @@ class PlayerController(
 
     private fun playbackPrefs() =
         appContext.getSharedPreferences("playback", Context.MODE_PRIVATE)
+
+    private fun transcriptUrls(
+        resolution: PlaybackResolution,
+        mp3Path: String,
+        preferRendered: Boolean,
+    ): List<String> {
+        val srtPath = resolution.srtPath
+            ?: mp3Path.replace(Regex("\\.mp3$", RegexOption.IGNORE_CASE), ".srt")
+        return PlaybackFallback.transcriptChain(
+            resolution,
+            api.audioUrl(srtPath).toString(),
+            preferRendered = preferRendered && resolution.hasRenderedAudio,
+        )
+    }
 
     private data class LessonPlayRequest(
         val mp3Path: String,

@@ -9,6 +9,8 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [
@@ -17,8 +19,9 @@ import androidx.room.Query
         PlaybackProgressEntity::class,
         TranscriptCacheEntity::class,
         MetaEntity::class,
+        OfflineMediaEntity::class,
     ],
-    version = 1,
+    version = 3,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -28,10 +31,44 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun transcriptDao(): TranscriptDao
     abstract fun metaDao(): MetaDao
     abstract fun catalogSyncDao(): CatalogSyncDao
+    abstract fun offlineMediaDao(): OfflineMediaDao
 
     companion object {
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS offline_media (
+                        mp3Path TEXT NOT NULL PRIMARY KEY,
+                        title TEXT NOT NULL,
+                        seriesName TEXT NOT NULL,
+                        pinned INTEGER NOT NULL,
+                        cachedAt INTEGER NOT NULL,
+                        expiresAt INTEGER,
+                        sizeBytes INTEGER NOT NULL,
+                        audioPath TEXT NOT NULL,
+                        srtPath TEXT,
+                        audioVersion TEXT NOT NULL,
+                        pending INTEGER NOT NULL,
+                        downloadPercent INTEGER NOT NULL,
+                        lastAccessAt INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+            }
+        }
+
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE transcript_cache ADD COLUMN sourceUrl TEXT NOT NULL DEFAULT ''",
+                )
+            }
+        }
+
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "bahnsen.db")
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .fallbackToDestructiveMigration()
                 .build()
     }

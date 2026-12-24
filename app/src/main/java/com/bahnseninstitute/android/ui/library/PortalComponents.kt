@@ -20,6 +20,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.DownloadDone
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -399,3 +403,73 @@ fun ResultRow(
 val SearchFieldShape = RoundedCornerShape(10.dp)
 val CardShape = RoundedCornerShape(14.dp)
 val SearchCardPadding = PaddingValues(16.dp)
+
+@Composable
+fun OfflineSaveControl(
+    mp3Path: String,
+    title: String,
+    seriesName: String,
+    ui: LibraryUiState,
+    actions: LibraryActions,
+    modifier: Modifier = Modifier,
+    testTag: String = LibraryTags.INDEX_LESSON_SAVE,
+) {
+    if (mp3Path.isBlank()) return
+    val percent = ui.downloadPercentFor(mp3Path)
+    val saved = ui.isSaved(mp3Path)
+    CompactCircleButton(
+        onClick = {
+            if (saved) actions.onRemoveOffline(mp3Path)
+            else actions.onSaveOffline(mp3Path, title, seriesName)
+        },
+        modifier = modifier,
+        pressed = saved,
+        testTag = testTag,
+        contentDescription = if (saved) "Remove offline copy" else "Save offline",
+        size = 30.dp,
+        containerColor = if (saved) Portal.CrimsonSoft else Color.White,
+        borderColor = if (saved) Color(0x388B0000) else Portal.ToggleBorder,
+    ) {
+        if (percent != null && percent < 100) {
+            Text(
+                "$percent",
+                color = Portal.Crimson,
+                fontFamily = DmSansFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 9.sp,
+            )
+        } else {
+            Icon(
+                if (saved) Icons.Outlined.DownloadDone else Icons.Outlined.Download,
+                contentDescription = null,
+                tint = if (saved) Portal.Crimson else Portal.InkSoft,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+    }
+}
+
+@Composable
+fun OfflinePill(
+    label: String = "Offline",
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier
+            .testTag(LibraryTags.OFFLINE_PILL)
+            .height(32.dp)
+            .clip(RoundedCornerShape(999.dp))
+            .background(Color(0xFF3D3530))
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label.uppercase(),
+            color = Color(0xFFF5EBE6),
+            fontFamily = DmSansFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 11.sp,
+            letterSpacing = 0.6.sp,
+        )
+    }
+}

@@ -7,6 +7,8 @@ import com.bahnseninstitute.android.data.local.MetaEntity
 import com.bahnseninstitute.android.data.local.SeriesEntity
 import com.bahnseninstitute.android.data.remote.BahnsenApi
 import com.bahnseninstitute.android.data.remote.CatalogSnapshot
+import com.bahnseninstitute.android.util.rethrowIfCancellation
+import com.bahnseninstitute.android.util.runCatchingNonCancellation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,7 +40,7 @@ class CatalogRepository(
     suspend fun childrenOf(parent: String) = db.seriesDao().childrenOf(parent)
 
     suspend fun ensureSeriesLessons(name: String): Result<Unit> = withContext(Dispatchers.IO) {
-        runCatching {
+        runCatchingNonCancellation {
             val detail = api.fetchSeries(name)
             val seriesName = detail.name ?: name
             val seriesEntity = SeriesEntity(
@@ -96,6 +98,7 @@ class CatalogRepository(
             _lastError.value = null
             Result.success(snapshot)
         } catch (t: Throwable) {
+            t.rethrowIfCancellation()
             _lastError.value = t.message
             Result.failure(t)
         } finally {

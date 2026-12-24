@@ -107,7 +107,7 @@ class PlaybackParserTest {
         assertThat(result.hasRenderedAudio).isTrue()
         assertThat(result.audioSource).isEqualTo("v2")
         assertThat(result.audioVersions).containsExactly("rendered", "original").inOrder()
-        assertThat(result.v2AudioUrl).contains("/v2/1%20Peter/")
+        assertThat(result.v2AudioUrl).contains("/v2/audio/1%20Peter/")
         assertThat(result.renderedAudioUrl).isEqualTo(result.v2AudioUrl)
         assertThat(result.renderedAudioFallback).hasSize(3)
         assertThat(result.renderedAudioFallback[0]).contains("/v2/")
@@ -222,10 +222,10 @@ internal const val LIVE_PLAYBACK_V2 = """
   "audio_versions": ["rendered", "original"],
   "v2_audio": true,
   "rendered_audio": true,
-  "audio_url": "https://f005.backblazeb2.com/file/bahnsen-institute-media/v2/1%20Peter/1_Peter_11_1_of_42.mp3",
+  "audio_url": "https://f005.backblazeb2.com/file/bahnsen-institute-media/v2/audio/1%20Peter/1_Peter_11_1_of_42.mp3",
   "v1_audio_url": "https://f005.backblazeb2.com/file/bahnsen-institute-media/v1/1%20Peter/1_Peter_11_1_of_42.mp3",
-  "v2_audio_url": "https://f005.backblazeb2.com/file/bahnsen-institute-media/v2/1%20Peter/1_Peter_11_1_of_42.mp3",
-  "rendered_audio_url": "https://f005.backblazeb2.com/file/bahnsen-institute-media/v2/1%20Peter/1_Peter_11_1_of_42.mp3",
+  "v2_audio_url": "https://f005.backblazeb2.com/file/bahnsen-institute-media/v2/audio/1%20Peter/1_Peter_11_1_of_42.mp3",
+  "rendered_audio_url": "https://f005.backblazeb2.com/file/bahnsen-institute-media/v2/audio/1%20Peter/1_Peter_11_1_of_42.mp3",
   "local_audio_url": "https://portal.ascensionkirk.com/bahnsen/audio/1%20Peter/1_Peter_11_1_of_42.mp3?source=local",
   "portal_audio_url": "https://portal.ascensionkirk.com/bahnsen/audio/1%20Peter/1_Peter_11_1_of_42.mp3",
   "hls_url": "https://portal.ascensionkirk.com/bahnsen/audio/1%20Peter/1_Peter_11_1_of_42/index.m3u8",
@@ -242,7 +242,7 @@ internal const val LIVE_PLAYBACK_V2 = """
     "https://portal.ascensionkirk.com/bahnsen/audio/1%20Peter/1_Peter_11_1_of_42.mp3"
   ],
   "rendered_audio_fallback": [
-    "https://f005.backblazeb2.com/file/bahnsen-institute-media/v2/1%20Peter/1_Peter_11_1_of_42.mp3",
+    "https://f005.backblazeb2.com/file/bahnsen-institute-media/v2/audio/1%20Peter/1_Peter_11_1_of_42.mp3",
     "https://f005.backblazeb2.com/file/bahnsen-institute-media/v1/1%20Peter/1_Peter_11_1_of_42.mp3",
     "https://portal.ascensionkirk.com/bahnsen/audio/1%20Peter/1_Peter_11_1_of_42.mp3"
   ],

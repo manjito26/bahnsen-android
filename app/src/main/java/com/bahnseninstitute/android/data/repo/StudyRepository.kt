@@ -8,6 +8,7 @@ import com.bahnseninstitute.android.data.remote.PassageDto
 import com.bahnseninstitute.android.data.remote.SermonMetaDto
 import com.bahnseninstitute.android.data.remote.TtsStatusDto
 import com.bahnseninstitute.android.data.remote.WcfCatalogDto
+import com.bahnseninstitute.android.util.runCatchingNonCancellation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -55,6 +56,6 @@ class StudyRepository(private val api: BahnsenApi) {
     suspend fun ttsStatus(): Result<TtsStatusDto> = io { api.ttsStatus() }
 
     private suspend fun <T> io(block: () -> T): Result<T> = withContext(Dispatchers.IO) {
-        runCatching(block)
+        runCatchingNonCancellation(block)
     }
 }

@@ -1,6 +1,7 @@
 package com.bahnseninstitute.android.data.remote
 
 import com.bahnseninstitute.android.BuildConfig
+import com.bahnseninstitute.android.util.rethrowIfCancellation
 import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -9,6 +10,7 @@ import okhttp3.OkHttpClient
 import kotlinx.serialization.builtins.serializer
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -256,9 +258,71 @@ class BahnsenApi(
                 val body = execute(Request.Builder().url(httpUrl).get().build())
                 if (!requireNonBlank || body.isNotBlank()) return body
             } catch (t: Throwable) {
+                t.rethrowIfCancellation()
                 lastError = t
             }
         }
+        throw lastError ?: IOException("No source returned content")
+    }
+
+    /**
+     * Walks [urls] in order, streaming the first successful body onto [dest].
+     * Writes through a sibling `.part` file and deletes leftovers on every failure
+     * so a half-downloaded MP3 is never treated as cached.
+     */
+    fun downloadFirstSuccessful(
+        urls: List<String>,
+        dest: File,
+        onProgress: ((downloaded: Long, total: Long?) -> Unit)? = null,
+    ): MediaDownloadResult {
+        var lastError: Throwable? = null
+        val part = File(dest.parentFile, dest.name + ".part")
+        for (raw in PlaybackFallback.distinctNormalized(urls)) {
+            if (PlaybackFallback.isHls(raw)) continue
+            val httpUrl = MediaUrlNormalizer.toHttpUrl(raw) ?: continue
+            part.delete()
+            dest.delete()
+            try {
+                client.newCall(Request.Builder().url(httpUrl).get().build()).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        throw HttpException(response.code, response.body?.string().orEmpty().take(400))
+                    }
+                    val body = response.body ?: throw IOException("empty body")
+                    val total = body.contentLength().takeIf { it > 0 }
+                    dest.parentFile?.mkdirs()
+                    var downloaded = 0L
+                    body.byteStream().use { input ->
+                        part.outputStream().use { output ->
+                            val buf = ByteArray(64 * 1024)
+                            while (true) {
+                                val n = input.read(buf)
+                                if (n <= 0) break
+                                output.write(buf, 0, n)
+                                downloaded += n
+                                onProgress?.invoke(downloaded, total)
+                            }
+                        }
+                    }
+                    if (downloaded <= 0L) throw IOException("empty download")
+                    if (!part.renameTo(dest)) {
+                        part.copyTo(dest, overwrite = true)
+                        part.delete()
+                    }
+                    return MediaDownloadResult(
+                        url = httpUrl.toString(),
+                        bytes = downloaded,
+                        version = PlaybackFallback.audioVersionOf(httpUrl.toString()),
+                    )
+                }
+            } catch (t: Throwable) {
+                t.rethrowIfCancellation()
+                lastError = t
+                part.delete()
+                dest.delete()
+            }
+        }
+        part.delete()
+        dest.delete()
         throw lastError ?: IOException("No source returned content")
     }
 
@@ -298,3 +362,9 @@ class BahnsenApi(
 }
 
 class HttpException(val code: Int, message: String) : IOException("HTTP $code: $message")
+
+data class MediaDownloadResult(
+    val url: String,
+    val bytes: Long,
+    val version: String,
+)
