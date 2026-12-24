@@ -1,6 +1,8 @@
 package com.bahnseninstitute.android.ui.settings
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,11 +17,16 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -28,9 +35,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bahnseninstitute.android.AppContainer
 import com.bahnseninstitute.android.BuildConfig
+import com.bahnseninstitute.android.data.offline.AutoCacheLimit
+import com.bahnseninstitute.android.data.offline.formatLectureCount
+import com.bahnseninstitute.android.data.offline.formatStorage
 import com.bahnseninstitute.android.data.update.AppUpdater
 import com.bahnseninstitute.android.data.update.UpdateUiState
 import com.bahnseninstitute.android.ui.library.LibraryTags
+import com.bahnseninstitute.android.ui.library.ViewToggle
 import com.bahnseninstitute.android.ui.theme.Portal
 import com.bahnseninstitute.android.ui.update.downloadLabel
 import com.bahnseninstitute.android.ui.update.progressFraction
@@ -58,20 +69,123 @@ fun SettingsScreen(container: AppContainer, modifier: Modifier = Modifier) {
         if (container.appUpdater.supported) {
             SettingsUpdateSection(container.appUpdater)
         }
-        Text(
-            "Audio is resolved through GET /playback so lectures served as MP3 or HLS both play. " +
-                "Progress, completion, and transcripts are stored on this device.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(16.dp),
+        SettingsOfflineStorageSection(container)
+    }
+}
+
+@Composable
+internal fun SettingsOfflineStorageSection(container: AppContainer, modifier: Modifier = Modifier) {
+    val items by container.offlineRepository.observeAll().collectAsStateWithLifecycle(emptyList())
+    val settings = container.offlineSettings
+    var autoCache by remember { mutableStateOf(settings.autoCacheEnabled) }
+    var limit by remember { mutableStateOf(settings.autoCacheLimit) }
+    val scope = rememberCoroutineScope()
+    val ready = items.count { it.playable }
+    val bytes = items.sumOf { it.sizeBytes }
+    SettingsOfflineStorageCard(
+        usageLabel = "${formatLectureCount(ready)} · ${formatStorage(bytes)}",
+        autoCache = autoCache,
+        limit = limit,
+        onAutoCacheChange = {
+            autoCache = it
+            settings.autoCacheEnabled = it
+        },
+        onLimitChange = {
+            limit = it
+            settings.autoCacheLimit = it
+        },
+        onClearAutoCache = { scope.launch { container.offlineRepository.clearAutoCache() } },
+        onClearAll = { scope.launch { container.offlineRepository.clearAll() } },
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal fun SettingsOfflineStorageCard(
+    usageLabel: String,
+    autoCache: Boolean,
+    limit: AutoCacheLimit,
+    onAutoCacheChange: (Boolean) -> Unit,
+    onLimitChange: (AutoCacheLimit) -> Unit,
+    onClearAutoCache: () -> Unit,
+    onClearAll: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .testTag(LibraryTags.SETTINGS_OFFLINE),
+    ) {
+        ListItem(
+            headlineContent = { Text("Offline storage") },
+            supportingContent = {
+                Text(usageLabel, modifier = Modifier.testTag(LibraryTags.SETTINGS_OFFLINE_USAGE))
+            },
         )
+        ListItem(
+            headlineContent = { Text("Auto-cache lectures while listening") },
+            supportingContent = { Text("Keeps the last 7 days of lectures you play") },
+            trailingContent = {
+                Switch(
+                    checked = autoCache,
+                    onCheckedChange = onAutoCacheChange,
+                    modifier = Modifier.testTag(LibraryTags.SETTINGS_OFFLINE_AUTO),
+                )
+            },
+        )
+        Text(
+            "Auto-cache limit",
+            style = MaterialTheme.typography.bodyMedium,
+            color = Portal.Ink,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        )
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .testTag(LibraryTags.SETTINGS_OFFLINE_LIMIT),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            AutoCacheLimit.entries.forEach { option ->
+                ViewToggle(
+                    label = option.label,
+                    pressed = limit == option,
+                    onClick = { onLimitChange(option) },
+                    compact = true,
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        OutlinedButton(
+            onClick = onClearAutoCache,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .testTag(LibraryTags.SETTINGS_OFFLINE_CLEAR_CACHE),
+        ) {
+            Text("Clear auto-cache")
+        }
+        Spacer(Modifier.height(8.dp))
+        Button(
+            onClick = onClearAll,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Portal.Crimson,
+                contentColor = Color.White,
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .testTag(LibraryTags.SETTINGS_OFFLINE_CLEAR_ALL),
+        ) {
+            Text("Clear all downloads")
+        }
+        Spacer(Modifier.height(16.dp))
     }
 }
 
 @Composable
 internal fun SettingsUpdateSection(updater: AppUpdater, modifier: Modifier = Modifier) {
     val updateState by updater.state.collectAsStateWithLifecycle(UpdateUiState.Idle)
-    val scope = rememberCoroutineScope()
     val busy = updateState is UpdateUiState.Checking ||
         updateState is UpdateUiState.Downloading ||
         updateState is UpdateUiState.Verifying
@@ -82,7 +196,7 @@ internal fun SettingsUpdateSection(updater: AppUpdater, modifier: Modifier = Mod
             supportingContent = { Text(settingsUpdateStatus(updateState)) },
         )
         Button(
-            onClick = { scope.launch { updater.check(force = true) } },
+            onClick = { updater.checkAsync(force = true) },
             enabled = !busy,
             modifier = Modifier
                 .fillMaxWidth()
@@ -96,7 +210,7 @@ internal fun SettingsUpdateSection(updater: AppUpdater, modifier: Modifier = Mod
                 Spacer(Modifier.height(8.dp))
                 CrimsonAction(
                     "Update now",
-                    onClick = { scope.launch { updater.download() } },
+                    onClick = { updater.downloadAsync() },
                     testTag = LibraryTags.SETTINGS_UPDATE_NOW,
                 )
             }

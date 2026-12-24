@@ -30,7 +30,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.BeforeClass
 import com.bahnseninstitute.android.data.local.ContinueItem
 import com.bahnseninstitute.android.data.local.LessonWithProgress
+import com.bahnseninstitute.android.data.local.OfflineMediaEntity
 import com.bahnseninstitute.android.data.local.SeriesEntity
+import com.bahnseninstitute.android.data.offline.AutoCacheLimit
 import com.bahnseninstitute.android.data.remote.PassageDto
 import com.bahnseninstitute.android.data.remote.PassageVerseDto
 import com.bahnseninstitute.android.data.remote.SearchHit
@@ -40,6 +42,7 @@ import com.bahnseninstitute.android.data.update.AppUpdater
 import com.bahnseninstitute.android.data.update.LatestRelease
 import com.bahnseninstitute.android.data.update.UpdateUiState
 import com.bahnseninstitute.android.player.NowPlaying
+import com.bahnseninstitute.android.ui.settings.SettingsOfflineStorageCard
 import com.bahnseninstitute.android.ui.settings.SettingsUpdateSection
 import com.bahnseninstitute.android.ui.theme.BahnsenTheme
 import com.bahnseninstitute.android.ui.update.UpdateBanner
@@ -108,6 +111,7 @@ class PhoneParityUiTest {
         compose.onNodeWithTag(LibraryTags.SEARCH_CLEAR).assertIsDisplayed().performClick()
         compose.onNodeWithTag(LibraryTags.CONTINUE_CARD).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.INDEX_CARD).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.OFFLINE_FILTER).assertIsDisplayed()
         compose.onAllNodesWithTag(LibraryTags.INDEX_SERIES)[0].assertIsDisplayed()
         assertNoBooksSection()
         assertHeaderButtonsOnScreen(
@@ -237,9 +241,11 @@ class PhoneParityUiTest {
         compose.onNodeWithTag(LibraryTags.PLAYER_FONT_PLUS).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.PLAYER_SPEED).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.PLAYER_SEEK).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.PLAYER_SAVE_OFFLINE).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.BIBLE_MODE).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.BIBLE_DOCK).assertIsDisplayed()
         assertPlayerControlsClearOfSeekbar()
+        assertNoVerticalOverlap(LibraryTags.PLAYER_SAVE_OFFLINE, LibraryTags.PLAYER_SEEK)
         assertNoVerticalOverlap(LibraryTags.PLAYER_CONTROLS, LibraryTags.PLAYER_SEEK)
         assertNoVerticalOverlap(LibraryTags.PLAYER_SEEK, LibraryTags.PLAYER_SUBTITLE)
         assertHeaderButtonsOnScreen(
@@ -537,6 +543,90 @@ class PhoneParityUiTest {
         assertTrue(removed == 1)
     }
 
+    @Test
+    fun offlineFilterListsCachedLectures() {
+        var toggled = false
+        var saved = 0
+        compose.setContent {
+            PhoneFrame {
+                LibraryContent(
+                    ui = LibraryUiState(
+                        offlineFilter = true,
+                        offlineLectures = listOf(sampleOffline()),
+                    ),
+                    series = sampleSeries(),
+                    history = emptyList(),
+                    nowPlaying = NowPlaying(),
+                    openedLessons = emptyList(),
+                    actions = LibraryActions(
+                        onToggleOfflineFilter = { toggled = true },
+                        onSaveOffline = { _, _, _ -> saved++ },
+                    ),
+                )
+            }
+        }
+        compose.onNodeWithTag(LibraryTags.OFFLINE_FILTER).assertIsDisplayed().performClick()
+        compose.onNodeWithTag(LibraryTags.OFFLINE_ROW).assertIsDisplayed()
+        compose.onNode(hasText("Theonomy", substring = true)).assertIsDisplayed()
+        compose.onNode(hasText("No lectures cached yet")).assertDoesNotExist()
+        assertTrue(toggled)
+        assertTrue(saved == 0)
+        assertNoSermonAudioUi()
+    }
+
+    @Test
+    fun networkOfflineShowsBannerAndOfflineLibrary() {
+        compose.setContent {
+            PhoneFrame {
+                LibraryContent(
+                    ui = LibraryUiState(networkOffline = true, offlineFilter = true),
+                    series = sampleSeries(),
+                    history = emptyList(),
+                    nowPlaying = NowPlaying(),
+                    openedLessons = emptyList(),
+                    actions = LibraryActions(),
+                )
+            }
+        }
+        compose.onNodeWithTag(LibraryTags.OFFLINE_BANNER).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.OFFLINE_PILL).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.HEADER_LIST).assertIsDisplayed()
+        compose.onNode(hasText("No lectures cached yet")).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.OFFLINE_FILTER).assertIsDisplayed()
+        assertNoSermonAudioUi()
+        assertNoDownloadOnPhone()
+    }
+
+    @Test
+    fun settingsShowsOfflineStorageSection() {
+        var auto = true
+        var clearedCache = 0
+        var clearedAll = 0
+        compose.setContent {
+            PhoneFrame {
+                SettingsOfflineStorageCard(
+                    usageLabel = "3 lectures · 128 MB",
+                    autoCache = auto,
+                    limit = AutoCacheLimit.GB_1,
+                    onAutoCacheChange = { auto = it },
+                    onLimitChange = {},
+                    onClearAutoCache = { clearedCache++ },
+                    onClearAll = { clearedAll++ },
+                )
+            }
+        }
+        compose.onNodeWithTag(LibraryTags.SETTINGS_OFFLINE).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.SETTINGS_OFFLINE_USAGE).assertIsDisplayed()
+        compose.onNode(hasText("3 lectures · 128 MB")).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.SETTINGS_OFFLINE_AUTO).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.SETTINGS_OFFLINE_LIMIT).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.SETTINGS_OFFLINE_CLEAR_CACHE).assertIsDisplayed().performClick()
+        compose.onNodeWithTag(LibraryTags.SETTINGS_OFFLINE_CLEAR_ALL).assertIsDisplayed().performClick()
+        assertTrue(clearedCache == 1)
+        assertTrue(clearedAll == 1)
+        compose.onNode(hasText("GET /playback", substring = true)).assertDoesNotExist()
+    }
+
     private fun assertNoDownloadOnPhone() {
         compose.onNodeWithTag(LibraryTags.PLAYER_DOWNLOAD).assertDoesNotExist()
     }
@@ -673,6 +763,10 @@ private class FakeAppUpdater(
         _state.value = value
     }
 
+    override fun checkAsync(force: Boolean) = Unit
+    override fun downloadAsync() {
+        downloadClicks++
+    }
     override suspend fun check(force: Boolean) = Unit
     override suspend fun download() {
         downloadClicks++
@@ -746,6 +840,22 @@ private fun sampleLessons() = listOf(
         completed = false,
         lastPlayedAt = null,
     ),
+)
+
+private fun sampleOffline() = OfflineMediaEntity(
+    mp3Path = "Brief Synopsis of Theonomy/1.mp3",
+    title = "Brief Synopsis of Theonomy Part 1",
+    seriesName = "Brief Synopsis of Theonomy",
+    pinned = true,
+    cachedAt = 1_000L,
+    expiresAt = null,
+    sizeBytes = 12_000_000,
+    audioPath = "/offline/a.mp3",
+    srtPath = "/offline/a.srt",
+    audioVersion = "v1",
+    pending = false,
+    downloadPercent = 100,
+    lastAccessAt = 1_000L,
 )
 
 private fun sampleSeries() = listOf(

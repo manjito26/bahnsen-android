@@ -1,6 +1,7 @@
 package com.bahnseninstitute.android
 
 import android.app.Application
+import com.bahnseninstitute.android.util.runCatchingNonCancellation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -16,8 +17,9 @@ class BahnsenApplication : Application() {
         super.onCreate()
         container = AppContainer(this)
         scope.launch {
-            runCatching { container.catalogRepository.refresh(force = false) }
-            runCatching { container.appUpdater.check(force = false) }
+            runCatchingNonCancellation { container.catalogRepository.refresh(force = false) }
+            runCatchingNonCancellation { container.offlineRepository.pruneExpired() }
+            runCatchingNonCancellation { container.appUpdater.check(force = false) }
         }
     }
 }

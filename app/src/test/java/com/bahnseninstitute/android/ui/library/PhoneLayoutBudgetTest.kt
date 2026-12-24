@@ -56,6 +56,17 @@ class PhoneLayoutBudgetTest {
     }
 
     @Test
+    fun indexHeaderOfflineFilterFits360dp() {
+        val pad = 24
+        val title = 52
+        val offline = 64
+        val count = 120
+        val gaps = 8 * 2
+        val used = pad + title + offline + count + gaps
+        assertThat(used).isLessThan(360)
+    }
+
+    @Test
     fun renderedToggleLivesOnSubtitleRowSoControlRowStillFits360dp() {
         val pad = 24
         val skip = 42

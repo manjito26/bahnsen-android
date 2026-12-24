@@ -174,6 +174,23 @@ object PlaybackFallback {
         return path.endsWith(".m3u8", ignoreCase = true)
     }
 
+    /** MP3-only chain for on-disk downloads — HLS playlists are not cacheable as a single file. */
+    fun mp3DownloadChain(
+        resolution: PlaybackResolution,
+        preferRendered: Boolean,
+        portalMediaUrl: String? = null,
+    ): List<String> = audioChain(resolution, preferRendered, portalMediaUrl)
+        .filterNot { isHls(it) }
+
+    fun audioVersionOf(url: String): String {
+        val path = url.substringBefore('#').substringBefore('?').lowercase()
+        return when {
+            "/v2/" in path -> "v2"
+            "/v1/" in path -> "v1"
+            else -> "portal"
+        }
+    }
+
     fun distinctNormalized(urls: List<String?>): List<String> {
         val seen = LinkedHashSet<String>()
         for (raw in urls) {

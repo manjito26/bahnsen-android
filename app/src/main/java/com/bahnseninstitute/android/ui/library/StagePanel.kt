@@ -196,6 +196,16 @@ private fun PlayerChrome(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
+                if (nowPlaying.hasMedia) {
+                    OfflineSaveControl(
+                        mp3Path = nowPlaying.mp3Path,
+                        title = nowPlaying.title,
+                        seriesName = nowPlaying.seriesName,
+                        ui = ui,
+                        actions = actions,
+                        testTag = LibraryTags.PLAYER_SAVE_OFFLINE,
+                    )
+                }
                 PortalButton(
                     if (nowPlaying.isPlaying) "Pause" else "Play",
                     actions.onPlayPause,

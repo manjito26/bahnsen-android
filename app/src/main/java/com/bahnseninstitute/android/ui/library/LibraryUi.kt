@@ -31,7 +31,21 @@ object LibraryTags {
     const val INDEX_BACK = "library.index.back"
     const val INDEX_SERIES = "library.index.series"
     const val INDEX_LESSON = "library.index.lesson"
+    const val INDEX_LESSON_SAVE = "library.index.lessonSave"
+    const val INDEX_DOWNLOAD_SERIES = "library.index.downloadSeries"
     const val INDEX_BOOKS = "library.index.books"
+    const val OFFLINE_FILTER = "library.offline.filter"
+    const val OFFLINE_PILL = "library.offline.pill"
+    const val OFFLINE_BANNER = "library.offline.banner"
+    const val OFFLINE_STATUS = "library.offline.status"
+    const val OFFLINE_ROW = "library.offline.row"
+    const val PLAYER_SAVE_OFFLINE = "library.player.saveOffline"
+    const val SETTINGS_OFFLINE = "library.settings.offline"
+    const val SETTINGS_OFFLINE_USAGE = "library.settings.offline.usage"
+    const val SETTINGS_OFFLINE_AUTO = "library.settings.offline.autoCache"
+    const val SETTINGS_OFFLINE_LIMIT = "library.settings.offline.limit"
+    const val SETTINGS_OFFLINE_CLEAR_CACHE = "library.settings.offline.clearCache"
+    const val SETTINGS_OFFLINE_CLEAR_ALL = "library.settings.offline.clearAll"
     const val STAGE = "library.stage"
     const val MINI_DOCK = "library.miniDock"
     const val MINI_EXPAND = "library.miniDock.expand"
@@ -124,6 +138,10 @@ data class LibraryActions(
     val onToggleEnhance: () -> Unit = {},
     val onToggleRenderedAudio: () -> Unit = {},
     val onDownloadText: () -> Unit = {},
+    val onToggleOfflineFilter: () -> Unit = {},
+    val onSaveOffline: (mp3Path: String, title: String, seriesName: String) -> Unit = { _, _, _ -> },
+    val onRemoveOffline: (String) -> Unit = {},
+    val onDownloadSeries: () -> Unit = {},
 ) {
     fun play(
         mp3Path: String,
@@ -181,5 +199,9 @@ fun libraryActionsFrom(vm: LibraryViewModel): LibraryActions {
         onToggleEnhance = { player.toggleEnhance() },
         onToggleRenderedAudio = { player.toggleRenderedAudio() },
         onDownloadText = { player.shareLectureText() },
+        onToggleOfflineFilter = vm::toggleOfflineFilter,
+        onSaveOffline = { path, title, series -> vm.saveOffline(path, title, series) },
+        onRemoveOffline = vm::removeOffline,
+        onDownloadSeries = vm::downloadOpenedSeries,
     )
 }

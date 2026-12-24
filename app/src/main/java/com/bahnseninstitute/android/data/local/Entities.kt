@@ -58,6 +58,25 @@ data class MetaEntity(
     val value: String,
 )
 
+@Entity(tableName = "offline_media")
+data class OfflineMediaEntity(
+    @PrimaryKey val mp3Path: String,
+    val title: String,
+    val seriesName: String,
+    val pinned: Boolean,
+    val cachedAt: Long,
+    val expiresAt: Long?,
+    val sizeBytes: Long,
+    val audioPath: String,
+    val srtPath: String?,
+    val audioVersion: String,
+    val pending: Boolean = false,
+    val downloadPercent: Int = 0,
+    val lastAccessAt: Long = cachedAt,
+) {
+    val playable: Boolean get() = !pending && audioPath.isNotBlank() && downloadPercent >= 100
+}
+
 data class LessonWithProgress(
     val mp3Path: String,
     val seriesName: String,

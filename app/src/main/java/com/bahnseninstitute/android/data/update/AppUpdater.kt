@@ -19,6 +19,10 @@ sealed class UpdateUiState {
 interface AppUpdater {
     val supported: Boolean
     val state: Flow<UpdateUiState>
+    /** Launch a check on the updater-owned scope. Safe to call from UI click handlers. */
+    fun checkAsync(force: Boolean = false)
+    /** Launch a download on the updater-owned scope. Safe to call from UI click handlers. */
+    fun downloadAsync()
     suspend fun check(force: Boolean = false)
     suspend fun download()
     fun install()
@@ -30,6 +34,8 @@ interface AppUpdater {
 class NoOpAppUpdater : AppUpdater {
     override val supported: Boolean = false
     override val state: Flow<UpdateUiState> = kotlinx.coroutines.flow.flowOf(UpdateUiState.Unsupported)
+    override fun checkAsync(force: Boolean) = Unit
+    override fun downloadAsync() = Unit
     override suspend fun check(force: Boolean) = Unit
     override suspend fun download() = Unit
     override fun install() = Unit

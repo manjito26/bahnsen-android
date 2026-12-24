@@ -129,6 +129,20 @@ class PlaybackFallbackTest {
     }
 
     @Test
+    fun mp3DownloadChainDropsHlsAndKeepsB2ThenPortal() {
+        val resolution = PlaybackParser.parse(LIVE_PLAYBACK_V2, "1 Peter/1_Peter_11_1_of_42.mp3")
+        val chain = PlaybackFallback.mp3DownloadChain(resolution, preferRendered = true)
+        assertThat(chain).hasSize(3)
+        assertThat(chain[0]).contains("/v2/")
+        assertThat(chain[1]).contains("/v1/")
+        assertThat(chain[2]).contains("/bahnsen/audio/")
+        assertThat(chain.none { PlaybackFallback.isHls(it) }).isTrue()
+        assertThat(PlaybackFallback.audioVersionOf(chain[0])).isEqualTo("v2")
+        assertThat(PlaybackFallback.audioVersionOf(chain[1])).isEqualTo("v1")
+        assertThat(PlaybackFallback.audioVersionOf(chain[2])).isEqualTo("portal")
+    }
+
+    @Test
     fun walkerAdvancesPastFailedSourceAndStopsAtEnd() {
         val urls = listOf(
             "https://b2.example/v2.mp3",

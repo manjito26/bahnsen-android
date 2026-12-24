@@ -16,7 +16,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,19 +33,17 @@ import com.bahnseninstitute.android.ui.library.LibraryTags
 import com.bahnseninstitute.android.ui.library.PortalButton
 import com.bahnseninstitute.android.ui.theme.DmSansFamily
 import com.bahnseninstitute.android.ui.theme.Portal
-import kotlinx.coroutines.launch
 
 @Composable
 fun UpdateBanner(updater: AppUpdater) {
     if (!updater.supported) return
     val state by updater.state.collectAsStateWithLifecycle(UpdateUiState.Idle)
-    val scope = rememberCoroutineScope()
     when (val s = state) {
         is UpdateUiState.Available -> SlimUpdateBar(
             label = "v${s.release.versionName} available",
             primary = "Update now",
             primaryTag = LibraryTags.UPDATE_NOW,
-            onPrimary = { scope.launch { updater.download() } },
+            onPrimary = { updater.downloadAsync() },
             dismiss = "No thanks",
             onDismiss = { updater.later() },
         )

@@ -60,7 +60,9 @@ import com.bahnseninstitute.android.R
 import com.bahnseninstitute.android.data.listen.ListenHistory
 import com.bahnseninstitute.android.data.local.ContinueItem
 import com.bahnseninstitute.android.data.local.LessonWithProgress
+import com.bahnseninstitute.android.data.local.OfflineMediaEntity
 import com.bahnseninstitute.android.data.local.SeriesEntity
+import com.bahnseninstitute.android.data.offline.formatLectureCount
 import com.bahnseninstitute.android.data.remote.SearchHit
 import com.bahnseninstitute.android.player.NowPlaying
 import com.bahnseninstitute.android.ui.settings.SettingsScreen
@@ -166,6 +168,9 @@ fun LibraryContent(
                 phoneLayout = phoneLayout,
                 compactHeader = availableWidth < PortalBreakpoints.NarrowHeader,
             )
+            if (ui.networkOffline) {
+                OfflineBanner(ui)
+            }
             updaterSlot()
             if (showPlayerTab) {
                 StagePanel(
@@ -231,6 +236,31 @@ fun LibraryContent(
 }
 
 @Composable
+private fun OfflineBanner(ui: LibraryUiState) {
+    val ready = ui.offlineLectures.count { it.playable }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(Color(0xFF3D3530))
+            .testTag(LibraryTags.OFFLINE_BANNER)
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        OfflinePill()
+        Text(
+            "${formatLectureCount(ready)} saved on this device",
+            color = Color(0xFFF5EBE6),
+            fontFamily = DmSansFamily,
+            fontSize = 12.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
 private fun TopBar(
     ui: LibraryUiState,
     actions: LibraryActions,
@@ -283,9 +313,10 @@ private fun TopBar(
             Spacer(Modifier.width(4.dp))
         }
         ViewToggle(
-            label = "List",
+            label = if (ui.networkOffline) "Offline" else "List",
             pressed = showingIndex && ui.phoneTab == PhoneTab.Search,
             onClick = actions.onShowIndex,
+            danger = ui.networkOffline,
             compact = true,
             testTag = LibraryTags.HEADER_LIST,
         )
@@ -357,6 +388,7 @@ private fun SearchCard(ui: LibraryUiState, actions: LibraryActions) {
                     cursorBrush = SolidColor(Portal.Crimson),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { actions.onSearch() }),
+                    enabled = ui.searchEnabled,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -368,6 +400,7 @@ private fun SearchCard(ui: LibraryUiState, actions: LibraryActions) {
                     background = Portal.ChevronInk,
                     height = 44.dp,
                     radius = 12.dp,
+                    enabled = ui.searchEnabled,
                     testTag = LibraryTags.SEARCH_SUBMIT,
                 )
                 PortalButton(
@@ -380,6 +413,15 @@ private fun SearchCard(ui: LibraryUiState, actions: LibraryActions) {
                     radius = 999.dp,
                     height = 44.dp,
                     testTag = LibraryTags.SEARCH_CLEAR,
+                )
+            }
+            if (ui.cacheStatus.isNotBlank()) {
+                Text(
+                    ui.cacheStatus,
+                    color = Portal.Muted,
+                    fontFamily = DmSansFamily,
+                    fontSize = 12.sp,
+                    modifier = Modifier.testTag(LibraryTags.OFFLINE_STATUS),
                 )
             }
             if (!ui.searchError.isNullOrBlank()) {
@@ -596,14 +638,18 @@ private fun IndexCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    if (ui.searched) "Matches" else "Index",
+                    when {
+                        ui.searched -> "Matches"
+                        ui.showingOfflineLibrary -> "Offline Lectures"
+                        else -> "Index"
+                    },
                     fontFamily = DmSansFamily,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 15.sp,
                     maxLines = 1,
                     color = Portal.Ink,
                 )
-                if (ui.openedSeries != null && !ui.searched) {
+                if (ui.openedSeries != null && !ui.searched && !ui.showingOfflineLibrary) {
                     Box(
                         Modifier
                             .testTag(LibraryTags.INDEX_BACK)
@@ -616,8 +662,27 @@ private fun IndexCard(
                         Text("← Series", fontFamily = DmSansFamily, fontSize = 12.sp, color = Portal.InkSoft)
                     }
                 }
+                if (ui.openedSeries == null || ui.showingOfflineLibrary) {
+                    ViewToggle(
+                        label = "Offline",
+                        pressed = ui.showingOfflineLibrary,
+                        onClick = actions.onToggleOfflineFilter,
+                        compact = true,
+                        testTag = LibraryTags.OFFLINE_FILTER,
+                    )
+                }
+                if (ui.openedSeries != null && !ui.searched && !ui.showingOfflineLibrary && openedLessons.isNotEmpty()) {
+                    ViewToggle(
+                        label = "Save series",
+                        pressed = false,
+                        onClick = actions.onDownloadSeries,
+                        compact = true,
+                        testTag = LibraryTags.INDEX_DOWNLOAD_SERIES,
+                    )
+                }
                 val countLabel = when {
                     ui.searched -> ui.results.summaryLine()
+                    ui.showingOfflineLibrary -> formatLectureCount(ui.offlineLectures.count { it.playable || it.pending })
                     ui.openedSeries != null -> {
                         val childCount = children[ui.openedSeries].orEmpty().size
                         if (childCount > 0) "${ui.openedSeries} · $childCount series" else {
@@ -642,8 +707,10 @@ private fun IndexCard(
                     Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(color = Portal.Crimson, modifier = Modifier.size(28.dp))
                     }
-                } else if (ui.searched) {
+                } else if (ui.searched && !ui.showingOfflineLibrary) {
                     SearchResultsColumn(ui, playingPath, actions)
+                } else if (ui.showingOfflineLibrary) {
+                    OfflineLecturesColumn(ui, playingPath, actions)
                 } else if (ui.openedSeries != null) {
                     val kids = children[ui.openedSeries].orEmpty()
                     if (kids.isNotEmpty()) {
@@ -652,7 +719,7 @@ private fun IndexCard(
                         }
                     } else {
                         openedLessons.forEach { lesson ->
-                            LessonIndexRow(lesson, playingPath, openedLessons.size, actions)
+                            LessonIndexRow(lesson, playingPath, openedLessons.size, ui, actions)
                         }
                     }
                 } else {
@@ -738,7 +805,106 @@ private fun SeriesIndexRow(item: SeriesEntity, actions: LibraryActions, active: 
 }
 
 @Composable
-private fun LessonIndexRow(lesson: LessonWithProgress, playingPath: String, total: Int, actions: LibraryActions) {
+private fun OfflineLecturesColumn(
+    ui: LibraryUiState,
+    playingPath: String,
+    actions: LibraryActions,
+) {
+    val entries = ui.offlineLectures
+    if (entries.isEmpty()) {
+        Column(Modifier.fillMaxWidth().padding(20.dp)) {
+            Text(
+                "No lectures cached yet",
+                fontFamily = DmSansFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 15.sp,
+                color = Portal.Ink,
+            )
+            Text(
+                "Listen for a few seconds to download, or tap Save on a lecture.",
+                fontFamily = DmSansFamily,
+                fontSize = 13.sp,
+                color = Portal.Muted,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+        return
+    }
+    entries.forEach { entry ->
+        OfflineLectureRow(entry, playingPath, ui, actions)
+    }
+}
+
+@Composable
+private fun OfflineLectureRow(
+    entry: OfflineMediaEntity,
+    playingPath: String,
+    ui: LibraryUiState,
+    actions: LibraryActions,
+) {
+    val playable = entry.playable
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(if (entry.mp3Path == playingPath) Portal.CrimsonSoft else Color.Transparent)
+            .testTag(LibraryTags.OFFLINE_ROW)
+            .clickable(enabled = playable) {
+                actions.play(entry.mp3Path, entry.title, entry.seriesName, preferRead = true)
+            }
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                entry.title,
+                fontFamily = DmSansFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp,
+                color = Portal.Ink,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                buildString {
+                    append(if (entry.pinned) "Saved offline" else "Available offline")
+                    if (entry.pending) {
+                        val pct = ui.downloadPercentFor(entry.mp3Path)
+                        if (pct != null) append(" · $pct%")
+                    }
+                    if (entry.seriesName.isNotBlank()) {
+                        append(" · ")
+                        append(entry.seriesName)
+                    }
+                },
+                fontFamily = DmSansFamily,
+                fontSize = 12.sp,
+                color = Portal.Muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        OfflineSaveControl(entry.mp3Path, entry.title, entry.seriesName, ui, actions)
+        PortalButton(
+            "Play",
+            { actions.play(entry.mp3Path, entry.title, entry.seriesName) },
+            background = Portal.ChevronInk,
+            height = 32.dp,
+            radius = 8.dp,
+            fontSize = 12.sp,
+            enabled = playable,
+        )
+    }
+}
+
+@Composable
+private fun LessonIndexRow(
+    lesson: LessonWithProgress,
+    playingPath: String,
+    total: Int,
+    ui: LibraryUiState,
+    actions: LibraryActions,
+) {
     val index = lesson.indexInSeries.takeIf { it > 0 } ?: 1
     val count = total.coerceAtLeast(1)
     Row(
@@ -787,6 +953,7 @@ private fun LessonIndexRow(lesson: LessonWithProgress, playingPath: String, tota
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        OfflineSaveControl(lesson.mp3Path, lesson.displayTitle, lesson.seriesName, ui, actions)
         PortalButton(
             "Play",
             {

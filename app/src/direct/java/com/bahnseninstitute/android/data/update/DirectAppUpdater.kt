@@ -9,9 +9,13 @@ import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.bahnseninstitute.android.BuildConfig
+import com.bahnseninstitute.android.util.rethrowIfCancellation
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -27,6 +31,7 @@ class DirectAppUpdater(
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(120, TimeUnit.SECONDS)
         .build(),
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
 ) : AppUpdater {
     private val prefs = context.getSharedPreferences("apk_updates", Context.MODE_PRIVATE)
     private val _state = MutableStateFlow<UpdateUiState>(UpdateUiState.Idle)
@@ -35,6 +40,14 @@ class DirectAppUpdater(
 
     private var currentRelease: LatestRelease? = null
     private var currentApk: File? = null
+
+    override fun checkAsync(force: Boolean) {
+        scope.launch { check(force) }
+    }
+
+    override fun downloadAsync() {
+        scope.launch { download() }
+    }
 
     override suspend fun check(force: Boolean) {
         if (!force) {
@@ -58,7 +71,7 @@ class DirectAppUpdater(
                 .apply()
             applyRelease(release, silent = !force)
         } catch (t: Throwable) {
-            _state.value = UpdateUiState.Error(t.message ?: "Unable to check for updates")
+            _state.value = t.toUpdateUiError("Unable to check for updates")
         }
     }
 
@@ -101,7 +114,7 @@ class DirectAppUpdater(
                 _state.value = UpdateUiState.NeedsInstallPermission(release, apk)
             }
         } catch (t: Throwable) {
-            _state.value = UpdateUiState.Error(t.message ?: "Download failed")
+            _state.value = t.toUpdateUiError("Download failed")
         }
     }
 
@@ -117,9 +130,16 @@ class DirectAppUpdater(
             openUnknownSources()
             return
         }
-        runCatching { installWithPackageInstaller(apk) }
-            .recoverCatching { installWithFileProvider(apk) }
-            .onFailure { _state.value = UpdateUiState.Error(it.message ?: "Unable to start installer") }
+        try {
+            installWithPackageInstaller(apk)
+        } catch (t: Throwable) {
+            t.rethrowIfCancellation()
+            try {
+                installWithFileProvider(apk)
+            } catch (inner: Throwable) {
+                _state.value = inner.toUpdateUiError("Unable to start installer")
+            }
+        }
     }
 
     override fun later() {
