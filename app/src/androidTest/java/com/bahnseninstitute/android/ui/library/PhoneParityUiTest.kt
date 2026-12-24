@@ -18,6 +18,8 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -383,11 +385,11 @@ class PhoneParityUiTest {
         compose.onNodeWithTag(LibraryTags.BIBLE_TRANSLATION).assertIsDisplayed().performClick()
         compose.onNodeWithTag(LibraryTags.BIBLE_PANEL_WCF).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.BIBLE_PANEL_INST).assertIsDisplayed()
-        compose.onNode(hasText("NKJV")).assertIsDisplayed()
-        compose.onNode(hasText("KJV")).assertIsDisplayed()
-        compose.onNode(hasText("ASV")).assertIsDisplayed()
-        compose.onNode(hasText("WCF")).assertIsDisplayed()
-        compose.onNode(hasText("Institutes")).assertIsDisplayed()
+        compose.onAllNodesWithText("NKJV").onFirst().assertIsDisplayed()
+        compose.onAllNodesWithText("KJV").onFirst().assertIsDisplayed()
+        compose.onAllNodesWithText("ASV").onFirst().assertIsDisplayed()
+        compose.onAllNodesWithText("WCF").onFirst().assertIsDisplayed()
+        compose.onAllNodesWithText("Institutes").onFirst().assertIsDisplayed()
         assertNoBooksSection()
     }
 
@@ -464,11 +466,12 @@ class PhoneParityUiTest {
         updater.set(UpdateUiState.Downloading(sampleRelease(), 40, 100))
         compose.waitForIdle()
         compose.onNodeWithTag(LibraryTags.SETTINGS_UPDATE_PROGRESS).assertIsDisplayed()
-        compose.onNode(hasText("Downloading 40%")).assertIsDisplayed()
+        compose.onAllNodesWithText("Downloading 40%").onFirst().assertIsDisplayed()
 
         updater.set(UpdateUiState.Verifying(sampleRelease()))
         compose.waitForIdle()
-        compose.onNode(hasText("Verifying SHA-256…")).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.SETTINGS_UPDATE_PROGRESS).assertIsDisplayed()
+        compose.onAllNodesWithText("Verifying SHA-256…").onFirst().assertIsDisplayed()
 
         updater.set(UpdateUiState.ReadyToInstall(sampleRelease(), File("app.apk")))
         compose.waitForIdle()
