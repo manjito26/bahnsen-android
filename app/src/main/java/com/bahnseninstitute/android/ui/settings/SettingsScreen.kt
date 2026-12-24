@@ -2,6 +2,7 @@ package com.bahnseninstitute.android.ui.settings
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -15,20 +16,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bahnseninstitute.android.AppContainer
 import com.bahnseninstitute.android.BuildConfig
 import com.bahnseninstitute.android.data.update.UpdateUiState
+import com.bahnseninstitute.android.ui.library.LibraryTags
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(container: AppContainer) {
+fun SettingsScreen(container: AppContainer, modifier: Modifier = Modifier) {
     val updateState by container.appUpdater.state.collectAsStateWithLifecycle(UpdateUiState.Idle)
     val scope = rememberCoroutineScope()
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         TopAppBar(title = { Text("Settings") })
         ListItem(
             headlineContent = { Text("Version") },
@@ -61,15 +64,17 @@ fun SettingsScreen(container: AppContainer) {
                         },
                     )
                 },
-                trailingContent = {
-                    Button(
-                        onClick = { scope.launch { container.appUpdater.check(force = true) } },
-                        enabled = updateState !is UpdateUiState.Checking && updateState !is UpdateUiState.Downloading,
-                    ) {
-                        Text("Check for updates")
-                    }
-                },
             )
+            Button(
+                onClick = { scope.launch { container.appUpdater.check(force = true) } },
+                enabled = updateState !is UpdateUiState.Checking && updateState !is UpdateUiState.Downloading,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .testTag(LibraryTags.SETTINGS_CHECK),
+            ) {
+                Text("Check for updates")
+            }
         }
         Text(
             "Audio is resolved through GET /playback so lectures served as MP3 or HLS both play. " +

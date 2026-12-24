@@ -5,11 +5,15 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,7 +21,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -38,17 +49,30 @@ fun PortalButton(
     fontSize: TextUnit = 13.sp,
     enabled: Boolean = true,
     minWidth: Dp? = null,
+    maxLines: Int = 1,
+    testTag: String? = null,
+    contentDescription: String? = label,
 ) {
     val shape = RoundedCornerShape(radius)
     Box(
         modifier
-            .then(if (minWidth != null) Modifier.padding(0.dp) else Modifier)
+            .then(if (minWidth != null) Modifier.widthIn(min = minWidth) else Modifier)
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
             .height(height)
             .clip(shape)
             .background(if (enabled) background else background.copy(alpha = 0.55f))
             .then(if (border != null) Modifier.border(1.dp, border, shape) else Modifier)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 12.dp),
+            .clickable(
+                enabled = enabled,
+                role = Role.Button,
+                onClickLabel = contentDescription,
+                onClick = onClick,
+            )
+            .semantics {
+                this.role = Role.Button
+                this.contentDescription = contentDescription ?: label
+            }
+            .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -57,9 +81,44 @@ fun PortalButton(
             fontFamily = DmSansFamily,
             fontWeight = FontWeight.SemiBold,
             fontSize = fontSize,
-            maxLines = 1,
+            maxLines = maxLines,
+            textAlign = TextAlign.Center,
+            overflow = TextOverflow.Clip,
+            lineHeight = fontSize * 1.1f,
         )
     }
+}
+
+@Composable
+fun CompactCircleButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    pressed: Boolean = false,
+    testTag: String? = null,
+    contentDescription: String,
+    size: Dp = 34.dp,
+    content: @Composable () -> Unit,
+) {
+    val bg = if (pressed) Portal.CrimsonSoft else Color.White
+    val border = if (pressed) Color(0x388B0000) else Portal.ToggleBorder
+    Box(
+        modifier
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+            .size(size)
+            .clip(CircleShape)
+            .background(bg)
+            .border(1.dp, border, CircleShape)
+            .clickable(
+                role = Role.Button,
+                onClickLabel = contentDescription,
+                onClick = onClick,
+            )
+            .semantics {
+                this.role = Role.Button
+                this.contentDescription = contentDescription
+            },
+        contentAlignment = Alignment.Center,
+    ) { content() }
 }
 
 @Composable
@@ -69,6 +128,8 @@ fun ViewToggle(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     danger: Boolean = false,
+    testTag: String? = null,
+    compact: Boolean = false,
 ) {
     val bg = when {
         danger -> Color(0xFFB42318)
@@ -87,12 +148,17 @@ fun ViewToggle(
     }
     Box(
         modifier
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
             .height(34.dp)
             .clip(RoundedCornerShape(999.dp))
             .background(bg)
             .border(1.dp, border, RoundedCornerShape(999.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp),
+            .clickable(
+                role = Role.Button,
+                onClickLabel = label,
+                onClick = onClick,
+            )
+            .padding(horizontal = if (compact) 10.dp else 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -100,7 +166,9 @@ fun ViewToggle(
             color = fg,
             fontFamily = DmSansFamily,
             fontWeight = FontWeight.SemiBold,
-            fontSize = 12.5.sp,
+            fontSize = if (compact) 11.sp else 12.5.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Clip,
         )
     }
 }
@@ -124,29 +192,29 @@ fun ResultRow(
     modifier: Modifier = Modifier,
     trailing: @Composable (() -> Unit)? = null,
     titleContent: @Composable (() -> Unit)? = null,
+    compact: Boolean = false,
 ) {
     val bg = if (active) Portal.CrimsonSoft else Color.Transparent
     Row(
         modifier
+            .fillMaxWidth()
             .background(bg)
-            .clickable(onClick = onClick)
-            .then(if (active) Modifier.border(width = 0.dp, color = Color.Transparent) else Modifier)
-            .padding(start = if (active) 0.dp else 0.dp),
+            .clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             Modifier
-                .size(width = 3.dp, height = 56.dp)
+                .size(width = 3.dp, height = if (compact) 48.dp else 56.dp)
                 .background(if (active) Portal.Crimson else Color.Transparent),
         )
         Row(
             Modifier
                 .weight(1f)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 14.dp, vertical = if (compact) 8.dp else 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).padding(end = 8.dp)) {
                 if (titleContent != null) titleContent()
                 else {
                     Text(
@@ -154,7 +222,9 @@ fun ResultRow(
                         color = Portal.Ink,
                         fontFamily = DmSansFamily,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 15.sp,
+                        fontSize = if (compact) 14.sp else 15.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 if (!subtitle.isNullOrBlank()) {
@@ -163,6 +233,8 @@ fun ResultRow(
                         color = Portal.Muted,
                         fontFamily = DmSansFamily,
                         fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 2.dp),
                     )
                 }

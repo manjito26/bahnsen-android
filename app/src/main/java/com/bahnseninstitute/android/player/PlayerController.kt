@@ -102,7 +102,15 @@ class PlayerController(
     }
 
     fun playPause() {
-        val c = controller ?: return
+        val c = controller
+        if (c == null) {
+            _userMessage.value = "Player is still starting…"
+            return
+        }
+        if (!_nowPlaying.value.hasMedia) {
+            _userMessage.value = "Pick a lecture to play."
+            return
+        }
         if (c.isPlaying) c.pause() else c.play()
     }
 
@@ -152,7 +160,11 @@ class PlayerController(
 
     fun toggleEnhance() {
         val next = !_nowPlaying.value.enhanceEnabled
-        val req = lastMeta ?: return
+        val req = lastMeta
+        if (req == null) {
+            _userMessage.value = "Play a lecture first to use Enhance."
+            return
+        }
         playInternal(
             req.copy(
                 startAtMs = _nowPlaying.value.positionMs,
