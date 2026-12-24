@@ -6,21 +6,30 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -36,6 +45,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,36 +68,88 @@ import com.bahnseninstitute.android.ui.theme.Portal
 fun StagePanel(
     nowPlaying: NowPlaying,
     ui: LibraryUiState,
-    vm: LibraryViewModel,
+    actions: LibraryActions,
     modifier: Modifier = Modifier,
 ) {
-    val player = vm.container.playerController
     Column(
         modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(
-                Brush.verticalGradient(listOf(Portal.StageTop, Portal.Stage)),
-            )
-            .border(1.dp, Portal.StageLine, RoundedCornerShape(14.dp)),
+            .background(Brush.verticalGradient(listOf(Portal.StageTop, Portal.Stage)))
+            .border(1.dp, Portal.StageLine, RoundedCornerShape(14.dp))
+            .testTag(LibraryTags.STAGE),
     ) {
-        TransportBar(nowPlaying, player, ui, vm)
+        TransportBar(nowPlaying, ui, actions)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (ui.readMode && ui.cues.isNotEmpty() && nowPlaying.hasMedia) {
-                ReadTranscript(ui, nowPlaying, player, vm)
+                ReadTranscript(ui, nowPlaying, actions)
             } else {
-                CaptionStage(ui.cues, nowPlaying, player)
+                CaptionStage(ui.cues, nowPlaying, actions)
             }
         }
-        BibleDock(ui, vm, nowPlaying)
+        BibleDock(ui, actions)
     }
 }
 
 @Composable
-private fun TransportBar(nowPlaying: NowPlaying, player: PlayerController, ui: LibraryUiState, vm: LibraryViewModel) {
+fun MiniPlayerDock(nowPlaying: NowPlaying, actions: LibraryActions) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(Portal.Stage)
+            .border(1.dp, Portal.StageLine)
+            .testTag(LibraryTags.MINI_DOCK)
+            .clickable { actions.onExpandStage(true) }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                "NOW PLAYING",
+                color = Portal.Muted,
+                fontFamily = DmSansFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 10.sp,
+                letterSpacing = 0.8.sp,
+            )
+            Text(
+                nowPlaying.seriesName.ifBlank { nowPlaying.title }.ifBlank { "Nothing loaded" },
+                color = Color(0xFFF3EDE3),
+                fontFamily = DmSansFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        PortalButton(
+            if (nowPlaying.isPlaying) "Pause" else "Play",
+            actions.onPlayPause,
+            background = Portal.Crimson,
+            height = 34.dp,
+            radius = 8.dp,
+            fontSize = 12.sp,
+            enabled = nowPlaying.hasMedia,
+            testTag = LibraryTags.PLAYER_PLAY,
+        )
+        CompactCircleButton(
+            onClick = { actions.onExpandStage(true) },
+            testTag = LibraryTags.MINI_EXPAND,
+            contentDescription = "Expand player",
+            size = 34.dp,
+        ) {
+            Icon(Icons.Outlined.ExpandLess, contentDescription = null, tint = Portal.StageText, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TransportBar(nowPlaying: NowPlaying, ui: LibraryUiState, actions: LibraryActions) {
     var speedOpen by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).padding(end = 8.dp)) {
                 Text(
                     "NOW PLAYING",
                     color = Portal.Muted,
@@ -96,7 +159,7 @@ private fun TransportBar(nowPlaying: NowPlaying, player: PlayerController, ui: L
                     letterSpacing = 0.8.sp,
                 )
                 Text(
-                    nowPlaying.title.ifBlank { "Nothing loaded" },
+                    nowPlaying.seriesName.ifBlank { nowPlaying.title }.ifBlank { "Nothing loaded" },
                     color = if (nowPlaying.hasMedia) Color(0xFFF3EDE3) else Portal.CaptionPast2,
                     fontFamily = DmSansFamily,
                     fontWeight = FontWeight.SemiBold,
@@ -105,70 +168,84 @@ private fun TransportBar(nowPlaying: NowPlaying, player: PlayerController, ui: L
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            CompactCircleButton(
+                onClick = { actions.onExpandStage(false) },
+                testTag = LibraryTags.PLAYER_COLLAPSE,
+                contentDescription = "Collapse player",
+                size = 32.dp,
+            ) {
+                Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = Portal.StageText, modifier = Modifier.size(18.dp))
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            DownloadTextButton(onClick = actions.onDownloadText, enabled = nowPlaying.hasMedia)
+            GhostControl("-5s", actions.onSeekBack, nowPlaying.hasMedia, LibraryTags.PLAYER_SKIP_BACK, "Back 5 seconds")
+            PortalButton(
+                if (nowPlaying.isPlaying) "Pause" else "Play",
+                actions.onPlayPause,
+                background = Portal.Crimson,
+                height = 34.dp,
+                radius = 8.dp,
+                fontSize = 12.sp,
+                enabled = nowPlaying.hasMedia,
+                testTag = LibraryTags.PLAYER_PLAY,
+            )
+            GhostControl("+5s", actions.onSeekForward, nowPlaying.hasMedia, LibraryTags.PLAYER_SKIP_FORWARD, "Forward 5 seconds")
+            val enhanceBg = if (nowPlaying.enhanceEnabled) Portal.Amber else Color.Transparent
+            val enhanceFg = if (nowPlaying.enhanceEnabled) Portal.Ink else Portal.StageText
+            PortalButton(
+                if (nowPlaying.enhancePending) "…" else "Enhance",
+                actions.onToggleEnhance,
+                background = enhanceBg,
+                contentColor = enhanceFg,
+                border = if (nowPlaying.enhanceEnabled) null else Portal.StageGhostBorder,
+                height = 34.dp,
+                radius = 8.dp,
+                fontSize = 12.sp,
+                enabled = nowPlaying.hasMedia,
+                testTag = LibraryTags.PLAYER_ENHANCE,
+            )
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.End) {
+            Box {
                 PortalButton(
-                    label = "Download\nText".replace("\n", " "),
-                    onClick = { player.shareLectureText() },
-                    background = Portal.Amber,
-                    height = 34.dp,
-                    radius = 8.dp,
-                    fontSize = 11.sp,
-                )
-                PortalButton("-5s", { player.seekBack() }, background = Color.Transparent, contentColor = Portal.StageText, border = Portal.StageGhostBorder, height = 34.dp, radius = 8.dp, fontSize = 12.sp, enabled = nowPlaying.hasMedia)
-                PortalButton(
-                    if (nowPlaying.isPlaying) "Pause" else "Play",
-                    { player.playPause() },
-                    background = Portal.Crimson,
-                    height = 34.dp,
-                    radius = 8.dp,
+                    PlayerController.speedLabel(nowPlaying.speed),
+                    { speedOpen = true },
+                    background = Color(0xFF2A2C31),
+                    contentColor = Portal.StageText,
+                    border = Portal.StageGhostBorder,
+                    height = 30.dp,
+                    radius = 999.dp,
                     fontSize = 12.sp,
-                    enabled = nowPlaying.hasMedia,
+                    testTag = LibraryTags.PLAYER_SPEED,
                 )
-                PortalButton("+5s", { player.seekForward() }, background = Color.Transparent, contentColor = Portal.StageText, border = Portal.StageGhostBorder, height = 34.dp, radius = 8.dp, fontSize = 12.sp, enabled = nowPlaying.hasMedia)
-                val enhanceBg = when {
-                    nowPlaying.enhanceEnabled -> Portal.Amber
-                    else -> Color.Transparent
-                }
-                val enhanceFg = if (nowPlaying.enhanceEnabled) Portal.Ink else Portal.StageText
-                PortalButton(
-                    if (nowPlaying.enhancePending) "…" else "Enhance",
-                    { player.toggleEnhance() },
-                    background = enhanceBg,
-                    contentColor = enhanceFg,
-                    border = if (nowPlaying.enhanceEnabled) null else Portal.StageGhostBorder,
-                    height = 34.dp,
-                    radius = 8.dp,
-                    fontSize = 12.sp,
-                    enabled = nowPlaying.hasMedia,
-                )
-                Box {
-                    PortalButton(
-                        PlayerController.speedLabel(nowPlaying.speed),
-                        { speedOpen = true },
-                        background = Color(0xFF2A2C31),
-                        contentColor = Portal.StageText,
-                        border = Portal.StageGhostBorder,
-                        height = 34.dp,
-                        radius = 8.dp,
-                        fontSize = 12.sp,
-                    )
-                    DropdownMenu(speedOpen, { speedOpen = false }) {
-                        PlayerController.SPEED_PRESETS.forEach { speed ->
-                            DropdownMenuItem(
-                                text = { Text(PlayerController.speedLabel(speed)) },
-                                onClick = {
-                                    player.setSpeed(speed)
-                                    speedOpen = false
-                                },
-                            )
-                        }
+                DropdownMenu(speedOpen, { speedOpen = false }) {
+                    PlayerController.SPEED_PRESETS.forEach { speed ->
+                        DropdownMenuItem(
+                            text = { Text(PlayerController.speedLabel(speed)) },
+                            onClick = {
+                                actions.onSetSpeed(speed)
+                                speedOpen = false
+                            },
+                        )
                     }
                 }
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(4.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(SrtParser.formatTimestamp(nowPlaying.positionMs), color = Portal.CaptionPast2, fontFamily = DmSansFamily, fontSize = 11.sp, modifier = Modifier.width(40.dp))
+            Text(
+                SrtParser.formatTimestamp(nowPlaying.positionMs),
+                color = Portal.CaptionPast2,
+                fontFamily = DmSansFamily,
+                fontSize = 11.sp,
+                modifier = Modifier.width(44.dp),
+            )
             var sliding by remember { mutableFloatStateOf(0f) }
             var dragging by remember { mutableStateOf(false) }
             val duration = nowPlaying.durationMs.coerceAtLeast(1)
@@ -180,30 +257,51 @@ private fun TransportBar(nowPlaying: NowPlaying, player: PlayerController, ui: L
                     sliding = it
                 },
                 onValueChangeFinished = {
-                    player.seekTo((sliding * duration).toLong())
+                    actions.onSeekTo((sliding * duration).toLong())
                     dragging = false
                 },
                 enabled = nowPlaying.hasMedia && nowPlaying.durationMs > 0,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).testTag(LibraryTags.PLAYER_SEEK),
                 colors = SliderDefaults.colors(
                     thumbColor = Portal.Amber,
                     activeTrackColor = Portal.Amber,
                     inactiveTrackColor = Color(0x24FFFFFF),
                 ),
             )
-            Text(SrtParser.formatTimestamp(nowPlaying.durationMs), color = Portal.CaptionPast2, fontFamily = DmSansFamily, fontSize = 11.sp, modifier = Modifier.width(44.dp), textAlign = TextAlign.End)
+            Text(
+                SrtParser.formatTimestamp(nowPlaying.durationMs),
+                color = Portal.CaptionPast2,
+                fontFamily = DmSansFamily,
+                fontSize = 11.sp,
+                modifier = Modifier.width(48.dp),
+                textAlign = TextAlign.End,
+            )
         }
         if (nowPlaying.hasMedia) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Row(
+                Modifier.fillMaxWidth().padding(top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    nowPlaying.title,
+                    color = Portal.StageText,
+                    fontFamily = DmSansFamily,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
                 PortalButton(
                     if (ui.readMode) "View" else "Read",
-                    { vm.toggleReadMode() },
+                    actions.onToggleReadMode,
                     background = Color.Transparent,
                     contentColor = Portal.StageText,
                     border = Portal.StageGhostBorder,
                     height = 30.dp,
                     radius = 8.dp,
                     fontSize = 12.sp,
+                    testTag = LibraryTags.PLAYER_READ,
                 )
             }
         }
@@ -211,7 +309,42 @@ private fun TransportBar(nowPlaying: NowPlaying, player: PlayerController, ui: L
 }
 
 @Composable
-private fun CaptionStage(cues: List<SrtCue>, nowPlaying: NowPlaying, player: PlayerController) {
+private fun DownloadTextButton(onClick: () -> Unit, enabled: Boolean) {
+    Column(
+        Modifier
+            .width(50.dp)
+            .height(34.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (enabled) Portal.Amber else Portal.Amber.copy(alpha = 0.55f))
+            .testTag(LibraryTags.PLAYER_DOWNLOAD)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text("Download", color = Color.White, fontFamily = DmSansFamily, fontWeight = FontWeight.Bold, fontSize = 9.sp, lineHeight = 10.sp)
+        Text("Text", color = Color.White, fontFamily = DmSansFamily, fontWeight = FontWeight.Bold, fontSize = 9.sp, lineHeight = 10.sp)
+    }
+}
+
+@Composable
+private fun GhostControl(label: String, onClick: () -> Unit, enabled: Boolean, testTag: String, description: String) {
+    PortalButton(
+        label,
+        onClick,
+        background = Color.Transparent,
+        contentColor = Portal.StageText,
+        border = Portal.StageGhostBorder,
+        height = 34.dp,
+        radius = 8.dp,
+        fontSize = 12.sp,
+        enabled = enabled,
+        testTag = testTag,
+        contentDescription = description,
+    )
+}
+
+@Composable
+private fun CaptionStage(cues: List<SrtCue>, nowPlaying: NowPlaying, actions: LibraryActions) {
     if (!nowPlaying.hasMedia || cues.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -241,9 +374,6 @@ private fun CaptionStage(cues: List<SrtCue>, nowPlaying: NowPlaying, player: Pla
             val distance = i - current
             val style = captionStyle(distance)
             val cue = cues[i]
-            val highlighted = nowPlaying.highlightAtMs != null &&
-                nowPlaying.highlightAtMs!! >= cue.startMs &&
-                nowPlaying.highlightAtMs!! < cue.endMs
             Text(
                 cue.text,
                 color = style.first,
@@ -253,12 +383,9 @@ private fun CaptionStage(cues: List<SrtCue>, nowPlaying: NowPlaying, player: Pla
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { player.seekTo(cue.startMs) }
+                    .clickable { actions.onSeekTo(cue.startMs) }
                     .padding(vertical = 6.dp),
             )
-            if (highlighted) {
-                // gold already via current; extra weight handled above
-            }
         }
     }
 }
@@ -271,7 +398,7 @@ private fun captionStyle(distance: Int): Pair<Color, androidx.compose.ui.unit.Te
 }
 
 @Composable
-private fun ReadTranscript(ui: LibraryUiState, nowPlaying: NowPlaying, player: PlayerController, vm: LibraryViewModel) {
+private fun ReadTranscript(ui: LibraryUiState, nowPlaying: NowPlaying, actions: LibraryActions) {
     val listState = rememberLazyListState()
     val current = SrtParser.currentIndex(ui.cues, nowPlaying.captionPositionMs)
     LaunchedEffect(current) {
@@ -283,10 +410,18 @@ private fun ReadTranscript(ui: LibraryUiState, nowPlaying: NowPlaying, player: P
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(nowPlaying.title, color = Portal.StageText, fontFamily = DmSansFamily, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(
+                nowPlaying.title,
+                color = Portal.StageText,
+                fontFamily = DmSansFamily,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                PortalButton("A−", { vm.bumpReadFont(-0.08f) }, background = Color.Transparent, contentColor = Portal.StageText, border = Portal.StageGhostBorder, height = 28.dp, radius = 8.dp, fontSize = 11.sp)
-                PortalButton("A+", { vm.bumpReadFont(0.08f) }, background = Color.Transparent, contentColor = Portal.StageText, border = Portal.StageGhostBorder, height = 28.dp, radius = 8.dp, fontSize = 11.sp)
+                PortalButton("A−", { actions.onBumpReadFont(-0.08f) }, background = Color.Transparent, contentColor = Portal.StageText, border = Portal.StageGhostBorder, height = 28.dp, radius = 8.dp, fontSize = 11.sp)
+                PortalButton("A+", { actions.onBumpReadFont(0.08f) }, background = Color.Transparent, contentColor = Portal.StageText, border = Portal.StageGhostBorder, height = 28.dp, radius = 8.dp, fontSize = 11.sp)
             }
         }
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
@@ -300,7 +435,7 @@ private fun ReadTranscript(ui: LibraryUiState, nowPlaying: NowPlaying, player: P
                     fontSize = (16 * ui.readFontScale).sp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { player.seekTo(cue.startMs) }
+                        .clickable { actions.onSeekTo(cue.startMs) }
                         .padding(vertical = 8.dp),
                 )
             }
@@ -309,46 +444,32 @@ private fun ReadTranscript(ui: LibraryUiState, nowPlaying: NowPlaying, player: P
 }
 
 @Composable
-private fun BibleDock(ui: LibraryUiState, vm: LibraryViewModel, nowPlaying: NowPlaying) {
+private fun BibleDock(ui: LibraryUiState, actions: LibraryActions) {
     Column(
         Modifier
             .fillMaxWidth()
-            .height(220.dp)
+            .heightIn(min = 140.dp, max = 240.dp)
+            .height(200.dp)
             .background(Color(0xFF101114))
             .border(1.dp, Portal.StageLine),
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            val label = when (ui.panel) {
-                StudyPanel.Wcf -> "WCF"
-                StudyPanel.Institutes -> "INST"
-                StudyPanel.Book -> "BOOK"
-                else -> ui.translation.uppercase()
-            }
-            PortalButton(
-                label,
-                {
-                    if (ui.panel == StudyPanel.Bible) vm.cycleTranslation()
-                },
-                background = Color.Transparent,
-                contentColor = Portal.StageText,
-                border = Portal.StageGhostBorder,
-                height = 28.dp,
-                radius = 6.dp,
-                fontSize = 11.sp,
-            )
+            PanelPicker(ui, actions)
             when (ui.panel) {
                 StudyPanel.Bible -> {
-                    DarkSelect(ui.book, BibleCanon.books.map { it.name }) { vm.setBook(it) }
+                    DarkSelect(ui.book, BibleCanon.books.map { it.name }, LibraryTags.BIBLE_BOOK) { actions.onSetBook(it) }
                     val book = BibleCanon.find(ui.book) ?: BibleCanon.default()
-                    DarkSelect(ui.chapter.toString(), (1..book.chapterCount).map { it.toString() }) {
-                        vm.setChapter(it.toInt())
+                    DarkSelect(ui.chapter.toString(), (1..book.chapterCount).map { it.toString() }, LibraryTags.BIBLE_CHAPTER) {
+                        actions.onSetChapter(it.toInt())
                     }
-                    DarkSelect(ui.verse.toString(), (1..book.verseCount(ui.chapter)).map { it.toString() }) {
-                        vm.setVerse(it.toInt())
+                    DarkSelect(ui.verse.toString(), (1..book.verseCount(ui.chapter)).map { it.toString() }, LibraryTags.BIBLE_VERSE) {
+                        actions.onSetVerse(it.toInt())
                     }
                 }
                 StudyPanel.Wcf -> {
@@ -358,25 +479,25 @@ private fun BibleDock(ui: LibraryUiState, vm: LibraryViewModel, nowPlaying: NowP
                         chapters.map { "${it.chapter}. ${it.title.removePrefix("Of ").take(28)}" },
                     ) { picked ->
                         val n = picked.substringBefore('.').trim().toIntOrNull() ?: ui.wcfChapter
-                        vm.setWcf(n, 1)
+                        actions.onSetWcf(n, 1)
                     }
                     val sections = chapters.firstOrNull { it.chapter == ui.wcfChapter }?.sections.orEmpty()
                     DarkSelect("§ ${ui.wcfSection}", sections.map { it.toString() }) {
-                        vm.setWcf(ui.wcfChapter, it.toInt())
+                        actions.onSetWcf(ui.wcfChapter, it.toInt())
                     }
                 }
                 StudyPanel.Institutes -> {
                     DarkSelect(ui.institutesVersion, listOf("beveridge", "allen", "norton")) {
-                        vm.setInstitutes(ui.institutesBook, ui.institutesChapter, it)
+                        actions.onSetInstitutes(ui.institutesBook, ui.institutesChapter, it)
                     }
                     val books = ui.institutesCatalog?.books.orEmpty()
                     DarkSelect("Book ${ui.institutesBook}", books.map { "Book ${it.book}" }) {
                         val n = it.removePrefix("Book ").trim().toIntOrNull() ?: 1
-                        vm.setInstitutes(n, 1)
+                        actions.onSetInstitutes(n, 1, ui.institutesVersion)
                     }
                     val chs = books.firstOrNull { it.book == ui.institutesBook }?.chapters.orEmpty().ifEmpty { (1..20).toList() }
                     DarkSelect("Ch ${ui.institutesChapter}", chs.map { it.toString() }) {
-                        vm.setInstitutes(ui.institutesBook, it.toInt())
+                        actions.onSetInstitutes(ui.institutesBook, it.toInt(), ui.institutesVersion)
                     }
                 }
                 StudyPanel.Book -> Unit
@@ -388,24 +509,15 @@ private fun BibleDock(ui: LibraryUiState, vm: LibraryViewModel, nowPlaying: NowP
             }
             PortalButton(
                 modeLabel,
-                { vm.cycleKjvMode() },
+                actions.onCycleKjvMode,
                 background = if (ui.kjvMode == KjvMode.Manual) Portal.CrimsonSoft else Color.Transparent,
                 contentColor = if (ui.kjvMode == KjvMode.Manual) Portal.Crimson else Portal.StageText,
                 border = Portal.StageGhostBorder,
                 height = 28.dp,
                 radius = 6.dp,
                 fontSize = 12.sp,
-            )
-            Spacer(Modifier.weight(1f))
-            Text(
-                ui.passage?.label ?: ui.bookTitle.orEmpty(),
-                color = Portal.CaptionPast2,
-                fontFamily = DmSansFamily,
-                fontSize = 11.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.End,
-                modifier = Modifier.weight(1.2f),
+                testTag = LibraryTags.BIBLE_MODE,
+                contentDescription = "Bible follow mode $modeLabel",
             )
         }
         if (ui.kjvMode == KjvMode.Hide && ui.panel != StudyPanel.Book) {
@@ -424,6 +536,66 @@ private fun BibleDock(ui: LibraryUiState, vm: LibraryViewModel, nowPlaying: NowP
                     VerseLine(verse, verse.verse == currentVerse && ui.panel == StudyPanel.Bible)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PanelPicker(ui: LibraryUiState, actions: LibraryActions) {
+    var open by remember { mutableStateOf(false) }
+    val label = when (ui.panel) {
+        StudyPanel.Wcf -> "WCF"
+        StudyPanel.Institutes -> "INST"
+        StudyPanel.Book -> "BOOK"
+        else -> ui.translation.uppercase()
+    }
+    Box {
+        PortalButton(
+            label,
+            { open = true },
+            background = Color.Transparent,
+            contentColor = Portal.StageText,
+            border = Portal.StageGhostBorder,
+            height = 28.dp,
+            radius = 6.dp,
+            fontSize = 11.sp,
+            testTag = LibraryTags.BIBLE_TRANSLATION,
+            contentDescription = "Study panel $label",
+        )
+        DropdownMenu(open, { open = false }) {
+            listOf("NKJV", "KJV", "ASV").forEach { tr ->
+                DropdownMenuItem(
+                    text = { Text(tr) },
+                    onClick = {
+                        actions.onSetTranslation(tr.lowercase())
+                        open = false
+                    },
+                )
+            }
+            DropdownMenuItem(
+                text = { Text("WCF") },
+                onClick = {
+                    actions.onSetStudyPanel(StudyPanel.Wcf)
+                    open = false
+                },
+                modifier = Modifier.testTag(LibraryTags.BIBLE_PANEL_WCF),
+            )
+            DropdownMenuItem(
+                text = { Text("Institutes") },
+                onClick = {
+                    actions.onSetStudyPanel(StudyPanel.Institutes)
+                    open = false
+                },
+                modifier = Modifier.testTag(LibraryTags.BIBLE_PANEL_INST),
+            )
+            DropdownMenuItem(
+                text = { Text("Books") },
+                onClick = {
+                    actions.onSetStudyPanel(StudyPanel.Book)
+                    open = false
+                },
+                modifier = Modifier.testTag(LibraryTags.BIBLE_PANEL_BOOKS),
+            )
         }
     }
 }
@@ -451,12 +623,14 @@ private fun VerseLine(verse: PassageVerseDto, current: Boolean) {
 }
 
 @Composable
-private fun DarkSelect(value: String, options: List<String>, onPick: (String) -> Unit) {
+private fun DarkSelect(value: String, options: List<String>, testTag: String? = null, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         Box(
             Modifier
+                .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
                 .height(28.dp)
+                .widthIn(max = 110.dp)
                 .clip(RoundedCornerShape(6.dp))
                 .background(Color(0xFF1C1E22))
                 .border(1.dp, Portal.StageGhostBorder, RoundedCornerShape(6.dp))
@@ -464,7 +638,7 @@ private fun DarkSelect(value: String, options: List<String>, onPick: (String) ->
                 .padding(horizontal = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text(value, color = Portal.StageText, fontFamily = DmSansFamily, fontSize = 11.sp, maxLines = 1)
+            Text(value, color = Portal.StageText, fontFamily = DmSansFamily, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         DropdownMenu(open, { open = false }) {
             options.take(80).forEach { option ->

@@ -24,8 +24,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-enum class LibraryViewMode { Split, List }
-
 data class LibraryUiState(
     val query: String = "",
     val searching: Boolean = false,
@@ -89,7 +87,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     init {
         val prefs = getApplication<Application>().getSharedPreferences("portal", 0)
         _ui.value = _ui.value.copy(
-            viewMode = if (prefs.getBoolean("split", true)) LibraryViewMode.Split else LibraryViewMode.List,
+            viewMode = if (prefs.getBoolean("split", true)) LibraryViewMode.Split else LibraryViewMode.Docked,
             saLinks = prefs.getBoolean("sa", false),
             translation = prefs.getString("translation", "nkjv") ?: "nkjv",
             readMode = prefs.getString("stage", "view") == "read",
@@ -144,7 +142,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     fun search(phrase: String = _ui.value.query) {
         val q = phrase.trim()
-        if (q.length < 2) return
+        if (q.length < 2) {
+            _ui.value = _ui.value.copy(searchError = "Type at least two characters.")
+            return
+        }
         _ui.value = _ui.value.copy(query = q, searching = true, searched = true, searchError = null)
         viewModelScope.launch {
             container.searchRepository.search(q)
@@ -184,10 +185,50 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun showBrowseIndex() {
+        _ui.value = _ui.value.copy(
+            searched = false,
+            searching = false,
+            searchError = null,
+            results = SearchResults(emptyList(), emptyList()),
+            openedSeries = null,
+            openedParent = null,
+        )
+    }
+
     fun toggleViewMode() {
-        val next = if (_ui.value.viewMode == LibraryViewMode.Split) LibraryViewMode.List else LibraryViewMode.Split
+        val next = if (_ui.value.viewMode == LibraryViewMode.Split) LibraryViewMode.Docked else LibraryViewMode.Split
         _ui.value = _ui.value.copy(viewMode = next)
         prefs().edit().putBoolean("split", next == LibraryViewMode.Split).apply()
+    }
+
+    fun setViewMode(mode: LibraryViewMode) {
+        _ui.value = _ui.value.copy(viewMode = mode)
+        prefs().edit().putBoolean("split", mode == LibraryViewMode.Split).apply()
+    }
+
+    fun removeContinue(mp3Path: String) {
+        viewModelScope.launch { container.progressRepository.remove(mp3Path) }
+    }
+
+    fun clearContinue() {
+        viewModelScope.launch { container.progressRepository.clear() }
+    }
+
+    fun setStudyPanel(panel: StudyPanel) {
+        when (panel) {
+            StudyPanel.Bible -> {
+                _ui.value = _ui.value.copy(panel = StudyPanel.Bible, kjvMode = KjvMode.Manual)
+                reloadPassage()
+            }
+            StudyPanel.Wcf -> setWcf(_ui.value.wcfChapter, _ui.value.wcfSection)
+            StudyPanel.Institutes -> setInstitutes(
+                _ui.value.institutesBook,
+                _ui.value.institutesChapter,
+                _ui.value.institutesVersion,
+            )
+            StudyPanel.Book -> setBooksOpen(true)
+        }
     }
 
     fun toggleSaLinks() {
@@ -221,8 +262,12 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun cycleTranslation() {
-        val next = PassageParser.nextTranslation(_ui.value.translation)
-        _ui.value = _ui.value.copy(translation = next, kjvMode = KjvMode.Manual)
+        setTranslation(PassageParser.nextTranslation(_ui.value.translation))
+    }
+
+    fun setTranslation(code: String) {
+        val next = code.lowercase()
+        _ui.value = _ui.value.copy(translation = next, kjvMode = KjvMode.Manual, panel = StudyPanel.Bible)
         prefs().edit().putString("translation", next).apply()
         reloadPassage()
     }
@@ -312,8 +357,11 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         highlightAtMs: Long? = null,
         preferRead: Boolean = false,
     ) {
-        if (preferRead) _ui.value = _ui.value.copy(readMode = true, stageExpanded = true)
-        else _ui.value = _ui.value.copy(stageExpanded = true)
+        val expand = preferRead || _ui.value.viewMode == LibraryViewMode.Split
+        _ui.value = _ui.value.copy(
+            readMode = if (preferRead) true else _ui.value.readMode,
+            stageExpanded = expand,
+        )
         container.playerController.playLesson(
             mp3Path = mp3Path,
             title = title,

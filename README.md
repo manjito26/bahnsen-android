@@ -49,17 +49,19 @@ Requirements: JDK 17+, Android SDK 35.
 ./gradlew testDirectDebugUnitTest assembleDirectDebug assemblePlayDebug
 ```
 
-Version is `0.2.0` / `versionCode 2` by default, overridable at build time:
+Version is `0.3.0` / `versionCode 3` by default, overridable at build time:
 
 ```bash
-./gradlew :app:assembleDirectRelease -PversionName=0.2.0 -PversionCode=2
+./gradlew :app:assembleDirectRelease -PversionName=0.3.0 -PversionCode=3
 ```
 
-The [release workflow](.github/workflows/release.yml) passes `-PversionName="${TAG#v}"` so a git tag `v0.2.0` stamps the APK `versionName` to match `latest.json`.
+The [release workflow](.github/workflows/release.yml) passes `-PversionName="${TAG#v}"` so a git tag `v0.3.0` stamps the APK `versionName` to match `latest.json`.
+
+CI runs JVM unit tests on every PR. A separate `emulator-test` job (`reactivecircus/android-emulator-runner@v2`) runs `connectedDirectDebugAndroidTest` on API 34 and uploads phone-layout screenshots.
 
 ## GitHub Releases & secrets
 
-Tag `v0.2.0`. The release workflow builds a signed `direct` APK and uploads:
+Tag `v0.3.0`. The release workflow builds a signed `direct` APK and uploads:
 
 - `bahnsen-android-direct-v<version>.apk`
 - `latest.json` (`versionCode`, `versionName`, `apkUrl`, `sha256`, `sizeBytes`, `minSdk`, `releaseNotes`)
@@ -68,9 +70,10 @@ Repository secrets: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PA
 
 The in-app updater (`direct` flavor) reads GitHub Releases `latest.json`, verifies SHA-256, and installs via `PackageInstaller` / FileProvider.
 
-## App features (v0.2.0)
+## App features (v0.3.0)
 
-- Portal chrome: Bahnsen “B” monogram, `Bahnsen Library` + `V5.1`, List / Split View, SermonAudio toggle, Settings / updater
+- Phone-safe portal chrome: Bahnsen “B” monogram, ellipsizing `Bahnsen Library` + `V5.1`, List / Split, SermonAudio, always-visible Settings — with `statusBars` / `navigationBars` / `ime` padding
+- Search · Listen · Read with a full-width single-line input and stacked Search / CLEAR on phones
 - Search · Listen · Read, CLEAR, suggestions, grouped SERIES / LESSONS / keyword hits with highlighted matches
 - Index of 148 series / 1784 lessons, nested series, selected row (pale crimson + left bar)
 - Continue Listening (last 40 lectures, resume clocks, per-row remove, Clear)

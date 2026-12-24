@@ -9,8 +9,8 @@ plugins {
 fun propOr(name: String, fallback: String): String =
     (project.findProperty(name) as String?)?.removePrefix("v")?.takeIf { it.isNotBlank() } ?: fallback
 
-val appVersionName = propOr("versionName", "0.2.0")
-val appVersionCode = propOr("versionCode", "2").toInt()
+val appVersionName = propOr("versionName", "0.3.0")
+val appVersionCode = propOr("versionCode", "3").toInt()
 
 android {
     namespace = "com.bahnseninstitute.android"
@@ -84,6 +84,7 @@ android {
         jvmTarget = "17"
         freeCompilerArgs += listOf(
             "-opt-in=androidx.compose.material3.ExperimentalMaterial3Api",
+            "-opt-in=androidx.compose.foundation.layout.ExperimentalLayoutApi",
             "-opt-in=androidx.compose.ui.text.ExperimentalTextApi",
             "-opt-in=kotlinx.serialization.ExperimentalSerializationApi",
         )
@@ -100,6 +101,7 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
         unitTests.isIncludeAndroidResources = false
+        animationsDisabled = true
     }
 }
 
@@ -148,4 +150,10 @@ dependencies {
     testImplementation(libs.truth)
     testImplementation(libs.kotlinx.serialization.json)
     testImplementation(libs.kotlinx.coroutines.core)
+
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.espresso.core)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

@@ -1,0 +1,162 @@
+package com.bahnseninstitute.android.ui.library
+
+import androidx.compose.ui.unit.dp
+import com.bahnseninstitute.android.data.remote.KjvMode
+import com.bahnseninstitute.android.data.remote.StudyPanel
+
+enum class LibraryViewMode { Split, Docked }
+
+object LibraryTags {
+    const val ROOT = "library.root"
+    const val HEADER = "library.header"
+    const val HEADER_TITLE = "library.header.title"
+    const val HEADER_VERSION = "library.header.version"
+    const val HEADER_LIST = "library.header.list"
+    const val HEADER_SPLIT = "library.header.split"
+    const val HEADER_SA = "library.header.sa"
+    const val HEADER_SETTINGS = "library.header.settings"
+    const val SEARCH_CARD = "library.search"
+    const val SEARCH_INPUT = "library.search.input"
+    const val SEARCH_SUBMIT = "library.search.submit"
+    const val SEARCH_CLEAR = "library.search.clear"
+    const val CONTINUE_CARD = "library.continue"
+    const val CONTINUE_CLEAR = "library.continue.clear"
+    const val CONTINUE_ROW = "library.continue.row"
+    const val CONTINUE_REMOVE = "library.continue.remove"
+    const val INDEX_CARD = "library.index"
+    const val INDEX_BACK = "library.index.back"
+    const val INDEX_SERIES = "library.index.series"
+    const val INDEX_LESSON = "library.index.lesson"
+    const val INDEX_BOOKS = "library.index.books"
+    const val STAGE = "library.stage"
+    const val MINI_DOCK = "library.miniDock"
+    const val MINI_EXPAND = "library.miniDock.expand"
+    const val PLAYER_DOWNLOAD = "library.player.download"
+    const val PLAYER_SKIP_BACK = "library.player.skipBack"
+    const val PLAYER_PLAY = "library.player.play"
+    const val PLAYER_SKIP_FORWARD = "library.player.skipForward"
+    const val PLAYER_ENHANCE = "library.player.enhance"
+    const val PLAYER_SPEED = "library.player.speed"
+    const val PLAYER_SEEK = "library.player.seek"
+    const val PLAYER_READ = "library.player.read"
+    const val PLAYER_COLLAPSE = "library.player.collapse"
+    const val BIBLE_TRANSLATION = "library.bible.translation"
+    const val BIBLE_BOOK = "library.bible.book"
+    const val BIBLE_CHAPTER = "library.bible.chapter"
+    const val BIBLE_VERSE = "library.bible.verse"
+    const val BIBLE_MODE = "library.bible.mode"
+    const val BIBLE_PANEL_WCF = "library.bible.wcf"
+    const val BIBLE_PANEL_INST = "library.bible.institutes"
+    const val BIBLE_PANEL_BOOKS = "library.bible.books"
+    const val SETTINGS_SHEET = "library.settings"
+    const val SETTINGS_CHECK = "library.settings.check"
+}
+
+object PortalBreakpoints {
+    val CompactSearch = 640.dp
+    val WideSplit = 720.dp
+    val NarrowHeader = 400.dp
+}
+
+data class LibraryActions(
+    val onQueryChange: (String) -> Unit = {},
+    val onSearch: () -> Unit = {},
+    val onClearSearch: () -> Unit = {},
+    val onShowIndex: () -> Unit = {},
+    val onToggleViewMode: () -> Unit = {},
+    val onToggleSaLinks: () -> Unit = {},
+    val onOpenSettings: () -> Unit = {},
+    val onCloseSettings: () -> Unit = {},
+    val onOpenBooks: () -> Unit = {},
+    val onCloseBooks: () -> Unit = {},
+    val onOpenSeries: (String) -> Unit = {},
+    val onBackToIndex: () -> Unit = {},
+    val onPlayPath: (
+        mp3Path: String,
+        title: String,
+        seriesName: String,
+        bibleText: String?,
+        sermonPage: String?,
+        startAtMs: Long?,
+        highlightAtMs: Long?,
+        preferRead: Boolean,
+    ) -> Unit = { _, _, _, _, _, _, _, _ -> },
+    val onRemoveContinue: (String) -> Unit = {},
+    val onClearContinue: () -> Unit = {},
+    val onExpandStage: (Boolean) -> Unit = {},
+    val onToggleReadMode: () -> Unit = {},
+    val onBumpReadFont: (Float) -> Unit = {},
+    val onSetStudyPanel: (StudyPanel) -> Unit = {},
+    val onSetTranslation: (String) -> Unit = {},
+    val onCycleTranslation: () -> Unit = {},
+    val onCycleKjvMode: () -> Unit = {},
+    val onSetBook: (String) -> Unit = {},
+    val onSetChapter: (Int) -> Unit = {},
+    val onSetVerse: (Int) -> Unit = {},
+    val onSetWcf: (Int, Int) -> Unit = { _, _ -> },
+    val onSetInstitutes: (Int, Int, String?) -> Unit = { _, _, _ -> },
+    val onOpenBookChapter: (String, Int, String) -> Unit = { _, _, _ -> },
+    val onPlayPause: () -> Unit = {},
+    val onSeekBack: () -> Unit = {},
+    val onSeekForward: () -> Unit = {},
+    val onSeekTo: (Long) -> Unit = {},
+    val onSetSpeed: (Float) -> Unit = {},
+    val onToggleEnhance: () -> Unit = {},
+    val onDownloadText: () -> Unit = {},
+) {
+    fun play(
+        mp3Path: String,
+        title: String,
+        seriesName: String,
+        bibleText: String? = null,
+        sermonPage: String? = null,
+        startAtMs: Long? = null,
+        highlightAtMs: Long? = null,
+        preferRead: Boolean = false,
+    ) = onPlayPath(mp3Path, title, seriesName, bibleText, sermonPage, startAtMs, highlightAtMs, preferRead)
+}
+
+fun libraryActionsFrom(vm: LibraryViewModel): LibraryActions {
+    val player = vm.container.playerController
+    return LibraryActions(
+        onQueryChange = vm::setQuery,
+        onSearch = { vm.search() },
+        onClearSearch = vm::clearSearch,
+        onShowIndex = vm::showBrowseIndex,
+        onToggleViewMode = vm::toggleViewMode,
+        onToggleSaLinks = vm::toggleSaLinks,
+        onOpenSettings = { vm.setSettingsOpen(true) },
+        onCloseSettings = { vm.setSettingsOpen(false) },
+        onOpenBooks = { vm.setBooksOpen(true) },
+        onCloseBooks = { vm.setBooksOpen(false) },
+        onOpenSeries = { vm.openSeries(it) },
+        onBackToIndex = vm::backToIndex,
+        onPlayPath = { path, title, series, bible, sermon, start, highlight, read ->
+            vm.playPath(path, title, series, bible, sermon, start, highlight, read)
+        },
+        onRemoveContinue = vm::removeContinue,
+        onClearContinue = vm::clearContinue,
+        onExpandStage = vm::setStageExpanded,
+        onToggleReadMode = vm::toggleReadMode,
+        onBumpReadFont = vm::bumpReadFont,
+        onSetStudyPanel = vm::setStudyPanel,
+        onSetTranslation = vm::setTranslation,
+        onCycleTranslation = vm::cycleTranslation,
+        onCycleKjvMode = vm::cycleKjvMode,
+        onSetBook = vm::setBook,
+        onSetChapter = vm::setChapter,
+        onSetVerse = vm::setVerse,
+        onSetWcf = { ch, sec -> vm.setWcf(ch, sec) },
+        onSetInstitutes = { book, ch, version ->
+            vm.setInstitutes(book, ch, version ?: vm.ui.value.institutesVersion)
+        },
+        onOpenBookChapter = { id, n, title -> vm.openBookChapter(id, n, title) },
+        onPlayPause = { player.playPause() },
+        onSeekBack = { player.seekBack() },
+        onSeekForward = { player.seekForward() },
+        onSeekTo = { player.seekTo(it) },
+        onSetSpeed = { player.setSpeed(it) },
+        onToggleEnhance = { player.toggleEnhance() },
+        onDownloadText = { player.shareLectureText() },
+    )
+}

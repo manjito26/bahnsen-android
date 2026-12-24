@@ -73,7 +73,7 @@ jobs:
                       print(line.split("=", 1)[1].strip())
                       break
           else:
-              print("2")
+              print("3")
           PY
           )"
           NOTES="$(git for-each-ref "refs/tags/${TAG}" --format='%(contents)' | head -c 4000)"
