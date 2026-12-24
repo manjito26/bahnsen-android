@@ -2,6 +2,8 @@ package com.bahnseninstitute.android.ui.library
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
@@ -13,6 +15,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -22,6 +25,7 @@ import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.BeforeClass
 import com.bahnseninstitute.android.data.local.ContinueItem
 import com.bahnseninstitute.android.data.local.LessonWithProgress
 import com.bahnseninstitute.android.data.local.SeriesEntity
@@ -43,6 +47,20 @@ class PhoneParityUiTest {
 
     @get:Rule
     val compose = createComposeRule()
+
+    companion object {
+        @JvmStatic
+        @BeforeClass
+        fun hideBackgroundAnrs() {
+            val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+            listOf(
+                "settings put secure anr_show_background 0",
+                "settings put global anr_show_background 0",
+            ).forEach { cmd ->
+                automation.executeShellCommand(cmd).close()
+            }
+        }
+    }
 
     @Test
     fun homeFitsPhoneAndExposesSearchPlayerToggle() {
@@ -74,8 +92,8 @@ class PhoneParityUiTest {
         compose.onNodeWithTag(LibraryTags.HEADER_LIST).assertIsDisplayed().performClick()
         compose.onNodeWithTag(LibraryTags.HEADER_SETTINGS).assertIsDisplayed().performClick()
         compose.onNodeWithTag(LibraryTags.HEADER_SPLIT).assertDoesNotExist()
-        compose.onNode(hasContentDescription("SermonAudio", substring = true)).assertDoesNotExist()
-        compose.onNodeWithTag("library.header.sa").assertDoesNotExist()
+        assertNoSermonAudioUi()
+        assertNoDownloadOnPhone()
         compose.onNodeWithTag(LibraryTags.SEARCH_INPUT).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.SEARCH_SUBMIT).assertIsDisplayed().performClick()
         compose.onNodeWithTag(LibraryTags.SEARCH_CLEAR).assertIsDisplayed().performClick()
@@ -125,6 +143,8 @@ class PhoneParityUiTest {
             }
         }
         compose.onNodeWithTag(LibraryTags.INDEX_CARD).assertIsDisplayed()
+        assertNoSermonAudioUi()
+        assertNoDownloadOnPhone()
         compose.onNodeWithTag(LibraryTags.SEARCH_CLEAR).performClick()
         assertTrue(cleared)
     }
@@ -149,6 +169,8 @@ class PhoneParityUiTest {
         compose.onNodeWithTag(LibraryTags.PLAYER_SEEK).assertDoesNotExist()
         compose.onNodeWithTag(LibraryTags.PLAYER_SKIP_BACK).assertDoesNotExist()
         compose.onNodeWithTag(LibraryTags.PLAYER_PLAY).assertIsDisplayed()
+        assertNoDownloadOnPhone()
+        assertNoSermonAudioUi()
         compose.onNodeWithTag(LibraryTags.INDEX_CARD).assertIsDisplayed()
         compose.onAllNodesWithTag(LibraryTags.INDEX_SERIES)[0].assertIsDisplayed()
         assertHeaderButtonsOnScreen(
@@ -190,12 +212,15 @@ class PhoneParityUiTest {
         }
         compose.onNodeWithTag(LibraryTags.STAGE).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.MINI_DOCK).assertDoesNotExist()
+        assertNoDownloadOnPhone()
+        assertNoSermonAudioUi()
         compose.onNodeWithTag(LibraryTags.PLAYER_BACK_SEARCH).assertIsDisplayed().performClick()
         compose.onNodeWithTag(LibraryTags.PLAYER_SKIP_BACK).assertIsDisplayed().performClick()
         compose.onNodeWithTag(LibraryTags.PLAYER_SKIP_FORWARD).assertIsDisplayed().performClick()
         compose.onNodeWithTag(LibraryTags.PLAYER_PLAY).assertIsDisplayed().performClick()
         compose.onNodeWithTag(LibraryTags.PLAYER_ENHANCE).assertIsDisplayed().performClick()
         compose.onNodeWithTag(LibraryTags.PLAYER_VIEW).assertIsDisplayed().performClick()
+        assertNoDownloadOnPhone()
         compose.onNodeWithTag(LibraryTags.PLAYER_FONT_MINUS).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.PLAYER_FONT_PLUS).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.PLAYER_SPEED).assertIsDisplayed()
@@ -217,6 +242,52 @@ class PhoneParityUiTest {
         assertTrue(skip == 2)
         assertTrue(read == 1)
         assertTrue(back == 1)
+    }
+
+    @Test
+    fun phoneHidesDownloadTextInReadAndCaptionModes() {
+        compose.setContent {
+            var readMode by remember { mutableStateOf(true) }
+            PhoneFrame {
+                LibraryContent(
+                    ui = playerUi().copy(readMode = readMode),
+                    series = sampleSeries(),
+                    history = sampleHistory().take(1),
+                    nowPlaying = samplePlaying(isPlaying = true),
+                    openedLessons = sampleLessons(),
+                    actions = LibraryActions(onToggleReadMode = { readMode = !readMode }),
+                )
+            }
+        }
+        compose.onNodeWithTag(LibraryTags.STAGE).assertIsDisplayed()
+        assertNoDownloadOnPhone()
+        assertNoSermonAudioUi()
+        compose.onNodeWithTag(LibraryTags.PLAYER_VIEW).performClick()
+        compose.waitForIdle()
+        assertNoDownloadOnPhone()
+        assertNoSermonAudioUi()
+    }
+
+    @Test
+    fun wideSplitViewKeepsDownloadTextInTransportRow() {
+        compose.setContent {
+            BahnsenTheme {
+                Box(Modifier.requiredWidth(960.dp).requiredHeight(720.dp)) {
+                    LibraryContent(
+                        ui = playerUi().copy(phoneTab = PhoneTab.Search, viewMode = LibraryViewMode.Split),
+                        series = sampleSeries(),
+                        history = sampleHistory().take(1),
+                        nowPlaying = samplePlaying(isPlaying = true),
+                        openedLessons = sampleLessons(),
+                        actions = LibraryActions(),
+                    )
+                }
+            }
+        }
+        compose.onNodeWithTag(LibraryTags.HEADER_SPLIT).assertExists()
+        compose.onNodeWithTag(LibraryTags.PLAYER_DOWNLOAD).assertExists()
+        compose.onNodeWithTag(LibraryTags.PLAYER_CONTROLS).assertExists()
+        assertNoSermonAudioUi()
     }
 
     @Test
@@ -246,6 +317,8 @@ class PhoneParityUiTest {
             }
         }
         compose.onNodeWithTag(LibraryTags.STAGE).assertIsDisplayed()
+        assertNoDownloadOnPhone()
+        assertNoSermonAudioUi()
         compose.onNodeWithTag(LibraryTags.PLAYER_SKIP_BACK).assertIsDisplayed().performClick()
         compose.onAllNodesWithTag(LibraryTags.PLAYER_PLAY)[0].assertIsDisplayed().performClick()
         compose.onNodeWithTag(LibraryTags.PLAYER_SKIP_FORWARD).assertIsDisplayed().performClick()
@@ -287,6 +360,7 @@ class PhoneParityUiTest {
         }
         compose.onNodeWithTag(LibraryTags.HEADER_SETTINGS).performClick()
         compose.onNodeWithTag(LibraryTags.SETTINGS_CHECK).assertIsDisplayed()
+        assertNoSermonAudioUi()
         capture("04-settings")
     }
 
@@ -309,10 +383,22 @@ class PhoneParityUiTest {
                 )
             }
         }
+        assertNoSermonAudioUi()
         compose.onNodeWithTag(LibraryTags.CONTINUE_CLEAR).performClick()
         compose.onAllNodesWithTag(LibraryTags.CONTINUE_REMOVE, useUnmergedTree = true)[0].performClick()
         assertTrue(cleared == 1)
         assertTrue(removed == 1)
+    }
+
+    private fun assertNoDownloadOnPhone() {
+        compose.onNodeWithTag(LibraryTags.PLAYER_DOWNLOAD).assertDoesNotExist()
+    }
+
+    private fun assertNoSermonAudioUi() {
+        compose.onNode(hasContentDescription("SermonAudio", substring = true, ignoreCase = true)).assertDoesNotExist()
+        compose.onNode(hasText("SermonAudio", substring = true, ignoreCase = true)).assertDoesNotExist()
+        compose.onNode(hasText("sermonaudio.com", substring = true, ignoreCase = true)).assertDoesNotExist()
+        compose.onNodeWithTag("library.header.sa").assertDoesNotExist()
     }
 
     private fun assertPlayerControlsClearOfSeekbar() {
@@ -371,9 +457,31 @@ class PhoneParityUiTest {
         val dest = "$SCREENSHOT_DIR/$name.png"
         shell("mkdir -p $SCREENSHOT_DIR")
         Thread.sleep(400)
+        dismissAnrDialogs()
         shell("screencap -p $dest")
         val listing = shell("ls -l $dest")
         assertTrue("screenshot was not written to $dest\n$listing", listing.contains("$name.png"))
+    }
+
+    private fun dismissAnrDialogs() {
+        runCatching { shell("uiautomator dump --compressed /sdcard/uidump.xml") }
+        val xml = runCatching { shell("cat /sdcard/uidump.xml") }.getOrNull() ?: return
+        if (!xml.contains("isn't responding", ignoreCase = true) &&
+            !xml.contains("Application Not Responding", ignoreCase = true)
+        ) {
+            return
+        }
+        val waitNode = Regex("""<node\s+[^>]*>""").findAll(xml)
+            .map { it.value }
+            .firstOrNull { it.contains("""text="Wait"""") }
+            ?: return
+        val bounds = Regex("""bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"""").find(waitNode)?.destructured
+            ?: return
+        val (left, top, right, bottom) = bounds
+        val x = (left.toInt() + right.toInt()) / 2
+        val y = (top.toInt() + bottom.toInt()) / 2
+        shell("input tap $x $y")
+        Thread.sleep(250)
     }
 
     private fun shell(command: String): String {
