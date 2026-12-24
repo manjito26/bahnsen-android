@@ -9,6 +9,7 @@ sealed class UpdateUiState {
     data object UpToDate : UpdateUiState()
     data class Available(val release: LatestRelease) : UpdateUiState()
     data class Downloading(val release: LatestRelease, val downloaded: Long, val total: Long) : UpdateUiState()
+    data class Verifying(val release: LatestRelease) : UpdateUiState()
     data class ReadyToInstall(val release: LatestRelease, val apk: File) : UpdateUiState()
     data class NeedsInstallPermission(val release: LatestRelease, val apk: File) : UpdateUiState()
     data class Error(val message: String) : UpdateUiState()

@@ -82,7 +82,7 @@ The in-app updater (`direct` flavor) reads GitHub Releases `latest.json`, verifi
 - Built-in Bible dock: NKJV/KJV/ASV/WCF/Institutes, book/chapter/verse, `A` opens the passage sheet
 - WCF and Calvin’s Institutes panels from `/sermon_meta` + parse endpoints
 - Background audio, lock-screen / Bluetooth controls, per-lecture resume
-- `direct` in-app APK updater as described above
+- `direct` in-app APK updater: slim home bar (`vX.Y.Z available` · **Update now** · **No thanks**) and Settings **Update now** / progress / Install / Allow unknown apps after **Check for updates**
 
 ## License
 

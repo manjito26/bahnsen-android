@@ -63,6 +63,14 @@ object LibraryTags {
     const val BIBLE_PANEL_BOOKS = "library.bible.books"
     const val SETTINGS_SHEET = "library.settings"
     const val SETTINGS_CHECK = "library.settings.check"
+    const val SETTINGS_UPDATE_NOW = "library.settings.updateNow"
+    const val SETTINGS_INSTALL = "library.settings.install"
+    const val SETTINGS_ALLOW_UNKNOWN = "library.settings.allowUnknown"
+    const val SETTINGS_UPDATE_PROGRESS = "library.settings.updateProgress"
+    const val UPDATE_BANNER = "library.update.banner"
+    const val UPDATE_NOW = "library.update.now"
+    const val UPDATE_DISMISS = "library.update.dismiss"
+    const val UPDATE_PROGRESS = "library.update.progress"
 }
 
 object PortalBreakpoints {
