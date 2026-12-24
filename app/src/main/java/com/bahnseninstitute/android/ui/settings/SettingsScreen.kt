@@ -27,11 +27,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bahnseninstitute.android.AppContainer
 import com.bahnseninstitute.android.BuildConfig
@@ -50,7 +53,11 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(container: AppContainer, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(
+        modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+    ) {
         TopAppBar(title = { Text("Settings") })
         ListItem(
             headlineContent = { Text("Version") },
@@ -114,37 +121,60 @@ internal fun SettingsOfflineStorageCard(
     Column(
         modifier
             .fillMaxWidth()
-            .testTag(LibraryTags.SETTINGS_OFFLINE),
+            .testTag(LibraryTags.SETTINGS_OFFLINE)
+            .padding(bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        ListItem(
-            headlineContent = { Text("Offline storage") },
-            supportingContent = {
-                Text(usageLabel, modifier = Modifier.testTag(LibraryTags.SETTINGS_OFFLINE_USAGE))
-            },
-        )
-        ListItem(
-            headlineContent = { Text("Auto-cache lectures while listening") },
-            supportingContent = { Text("Keeps the last 7 days of lectures you play") },
-            trailingContent = {
-                Switch(
-                    checked = autoCache,
-                    onCheckedChange = onAutoCacheChange,
-                    modifier = Modifier.testTag(LibraryTags.SETTINGS_OFFLINE_AUTO),
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+            Text("Offline storage", style = MaterialTheme.typography.titleMedium, color = Portal.Ink)
+            Text(
+                usageLabel,
+                style = MaterialTheme.typography.bodySmall,
+                color = Portal.Muted,
+                modifier = Modifier.testTag(LibraryTags.SETTINGS_OFFLINE_USAGE),
+            )
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "Auto-cache while listening",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Portal.Ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-            },
-        )
+                Text(
+                    "Keeps the last 7 days",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Portal.Muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Switch(
+                checked = autoCache,
+                onCheckedChange = onAutoCacheChange,
+                modifier = Modifier.testTag(LibraryTags.SETTINGS_OFFLINE_AUTO),
+            )
+        }
         Text(
             "Auto-cache limit",
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodySmall,
             color = Portal.Ink,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 16.dp),
         )
         Row(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
                 .testTag(LibraryTags.SETTINGS_OFFLINE_LIMIT),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             AutoCacheLimit.entries.forEach { option ->
                 ViewToggle(
@@ -152,20 +182,20 @@ internal fun SettingsOfflineStorageCard(
                     pressed = limit == option,
                     onClick = { onLimitChange(option) },
                     compact = true,
+                    modifier = Modifier.weight(1f),
                 )
             }
         }
-        Spacer(Modifier.height(12.dp))
         OutlinedButton(
             onClick = onClearAutoCache,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
+                .height(40.dp)
                 .testTag(LibraryTags.SETTINGS_OFFLINE_CLEAR_CACHE),
         ) {
-            Text("Clear auto-cache")
+            Text("Clear auto-cache", fontSize = 13.sp)
         }
-        Spacer(Modifier.height(8.dp))
         Button(
             onClick = onClearAll,
             colors = ButtonDefaults.buttonColors(
@@ -175,11 +205,11 @@ internal fun SettingsOfflineStorageCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
+                .height(40.dp)
                 .testTag(LibraryTags.SETTINGS_OFFLINE_CLEAR_ALL),
         ) {
-            Text("Clear all downloads")
+            Text("Clear all downloads", fontSize = 13.sp)
         }
-        Spacer(Modifier.height(16.dp))
     }
 }
 

@@ -1,9 +1,12 @@
 package com.bahnseninstitute.android.ui.library
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
@@ -23,6 +26,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -604,24 +608,26 @@ class PhoneParityUiTest {
         var clearedAll = 0
         compose.setContent {
             PhoneFrame {
-                SettingsOfflineStorageCard(
-                    usageLabel = "3 lectures · 128 MB",
-                    autoCache = auto,
-                    limit = AutoCacheLimit.GB_1,
-                    onAutoCacheChange = { auto = it },
-                    onLimitChange = {},
-                    onClearAutoCache = { clearedCache++ },
-                    onClearAll = { clearedAll++ },
-                )
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    SettingsOfflineStorageCard(
+                        usageLabel = "3 lectures · 128 MB",
+                        autoCache = auto,
+                        limit = AutoCacheLimit.GB_1,
+                        onAutoCacheChange = { auto = it },
+                        onLimitChange = {},
+                        onClearAutoCache = { clearedCache++ },
+                        onClearAll = { clearedAll++ },
+                    )
+                }
             }
         }
-        compose.onNodeWithTag(LibraryTags.SETTINGS_OFFLINE).assertIsDisplayed()
-        compose.onNodeWithTag(LibraryTags.SETTINGS_OFFLINE_USAGE).assertIsDisplayed()
-        compose.onNode(hasText("3 lectures · 128 MB")).assertIsDisplayed()
-        compose.onNodeWithTag(LibraryTags.SETTINGS_OFFLINE_AUTO).assertIsDisplayed()
-        compose.onNodeWithTag(LibraryTags.SETTINGS_OFFLINE_LIMIT).assertIsDisplayed()
-        compose.onNodeWithTag(LibraryTags.SETTINGS_OFFLINE_CLEAR_CACHE).assertIsDisplayed().performClick()
-        compose.onNodeWithTag(LibraryTags.SETTINGS_OFFLINE_CLEAR_ALL).assertIsDisplayed().performClick()
+        compose.onNodeWithTag(LibraryTags.SETTINGS_OFFLINE).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.SETTINGS_OFFLINE_USAGE).performScrollTo().assertIsDisplayed()
+        compose.onNode(hasText("3 lectures · 128 MB")).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.SETTINGS_OFFLINE_AUTO).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.SETTINGS_OFFLINE_LIMIT).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.SETTINGS_OFFLINE_CLEAR_CACHE).performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithTag(LibraryTags.SETTINGS_OFFLINE_CLEAR_ALL).performScrollTo().assertIsDisplayed().performClick()
         assertTrue(clearedCache == 1)
         assertTrue(clearedAll == 1)
         compose.onNode(hasText("GET /playback", substring = true)).assertDoesNotExist()
