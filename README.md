@@ -49,19 +49,19 @@ Requirements: JDK 17+, Android SDK 35.
 ./gradlew testDirectDebugUnitTest assembleDirectDebug assemblePlayDebug
 ```
 
-Version is `0.3.0` / `versionCode 3` by default, overridable at build time:
+Version is `0.4.0` / `versionCode 4` by default, overridable at build time:
 
 ```bash
-./gradlew :app:assembleDirectRelease -PversionName=0.3.0 -PversionCode=3
+./gradlew :app:assembleDirectRelease -PversionName=0.4.0 -PversionCode=4
 ```
 
-The [release workflow](.github/workflows/release.yml) passes `-PversionName="${TAG#v}"` so a git tag `v0.3.0` stamps the APK `versionName` to match `latest.json`.
+The [release workflow](.github/workflows/release.yml) passes `-PversionName="${TAG#v}"` so a git tag `v0.4.0` stamps the APK `versionName` to match `latest.json`.
 
-CI runs JVM unit tests on every PR. A separate `emulator-test` job (`reactivecircus/android-emulator-runner@v2`) runs `connectedDirectDebugAndroidTest` on API 34 and uploads phone-layout screenshots.
+CI runs JVM unit tests on every PR. A separate `emulator-test` job enables `/dev/kvm` on `ubuntu-latest`, then `reactivecircus/android-emulator-runner@v2` runs `connectedDirectDebugAndroidTest` on API 34 and uploads phone-layout screenshots.
 
 ## GitHub Releases & secrets
 
-Tag `v0.3.0`. The release workflow builds a signed `direct` APK and uploads:
+Tag `v0.4.0`. The release workflow builds a signed `direct` APK and uploads:
 
 - `bahnsen-android-direct-v<version>.apk`
 - `latest.json` (`versionCode`, `versionName`, `apkUrl`, `sha256`, `sizeBytes`, `minSdk`, `releaseNotes`)
@@ -70,16 +70,17 @@ Repository secrets: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PA
 
 The in-app updater (`direct` flavor) reads GitHub Releases `latest.json`, verifies SHA-256, and installs via `PackageInstaller` / FileProvider.
 
-## App features (v0.3.0)
+## App features (v0.4.0)
 
-- Phone-safe portal chrome: Bahnsen “B” monogram, ellipsizing `Bahnsen Library` + `V5.1`, List / Split, SermonAudio, always-visible Settings — with `statusBars` / `navigationBars` / `ime` padding
-- Search · Listen · Read with a full-width single-line input and stacked Search / CLEAR on phones
+- Phone chrome matches the live portal: `B` logo, **SEARCH | PLAYER** pill toggle, List, Settings (no SermonAudio)
+- SEARCH tab: full-width search field, 50/50 Search / CLEAR, Continue Listening, scrolling Index, slim NOW PLAYING mini-bar (Play/Pause only)
+- PLAYER tab: full-screen dark stage with −5s / +5s / Enhance / `100% ▾` speed, slim crimson seekbar, gold-highlighted Literata transcript, docked Bible bar
 - Search · Listen · Read, CLEAR, suggestions, grouped SERIES / LESSONS / keyword hits with highlighted matches
-- Index of 148 series / 1784 lessons, nested series, selected row (pale crimson + left bar)
-- Continue Listening (last 40 lectures, resume clocks, per-row remove, Clear)
-- Dark player stage: Download Text, −5s / +5s, red Play/Pause, Enhance, 75–150% speed, gold seekbar
-- Caption stage (Literata cascade, gold current line, tap-to-seek) and Read mode
-- Built-in Bible dock: NKJV/KJV/ASV, book/chapter/verse, A/M/H auto-follow, gold quoted verse
+- Index of 148 series / 1784 lessons, nested series, `← Series` back pill, tinted `n/N` lesson pills, Play on the right
+- Continue Listening (last 40 lectures, `Series · #` subtitles, resume clocks, per-row remove, Clear)
+- Dark player stage: −5s / +5s, red Play/Pause, Enhance, 75–150% speed, crimson seek thumb
+- Caption stage (Literata cascade, gold current line, tap-to-seek) and full scrolling Read transcript
+- Built-in Bible dock: NKJV/KJV/ASV/WCF/Institutes/Books, book/chapter/verse, `A` opens the passage sheet
 - WCF and Calvin’s Institutes panels from `/sermon_meta` + parse endpoints
 - Bahnsen Books (`/books`) study sheet
 - Background audio, lock-screen / Bluetooth controls, per-lecture resume

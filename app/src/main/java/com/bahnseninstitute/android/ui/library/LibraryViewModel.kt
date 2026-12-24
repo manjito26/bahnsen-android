@@ -34,11 +34,12 @@ data class LibraryUiState(
     val openedSeries: String? = null,
     val openedParent: String? = null,
     val viewMode: LibraryViewMode = LibraryViewMode.Split,
-    val saLinks: Boolean = false,
+    val phoneTab: PhoneTab = PhoneTab.Search,
     val settingsOpen: Boolean = false,
     val booksOpen: Boolean = false,
+    val bibleExpanded: Boolean = false,
     val stageExpanded: Boolean = false,
-    val readMode: Boolean = false,
+    val readMode: Boolean = true,
     val readFontScale: Float = 1f,
     val cues: List<SrtCue> = emptyList(),
     val panel: StudyPanel = StudyPanel.Bible,
@@ -88,9 +89,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         val prefs = getApplication<Application>().getSharedPreferences("portal", 0)
         _ui.value = _ui.value.copy(
             viewMode = if (prefs.getBoolean("split", true)) LibraryViewMode.Split else LibraryViewMode.Docked,
-            saLinks = prefs.getBoolean("sa", false),
             translation = prefs.getString("translation", "nkjv") ?: "nkjv",
-            readMode = prefs.getString("stage", "view") == "read",
+            readMode = prefs.getString("stage", "read") != "view",
             readFontScale = prefs.getFloat("read_font", 1f),
         )
         viewModelScope.launch {
@@ -231,12 +231,6 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun toggleSaLinks() {
-        val next = !_ui.value.saLinks
-        _ui.value = _ui.value.copy(saLinks = next)
-        prefs().edit().putBoolean("sa", next).apply()
-    }
-
     fun setSettingsOpen(open: Boolean) {
         _ui.value = _ui.value.copy(settingsOpen = open)
     }
@@ -246,7 +240,15 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun setStageExpanded(open: Boolean) {
-        _ui.value = _ui.value.copy(stageExpanded = open)
+        setPhoneTab(if (open) PhoneTab.Player else PhoneTab.Search)
+    }
+
+    fun setPhoneTab(tab: PhoneTab) {
+        _ui.value = _ui.value.copy(phoneTab = tab, stageExpanded = tab == PhoneTab.Player)
+    }
+
+    fun setBibleExpanded(open: Boolean) {
+        _ui.value = _ui.value.copy(bibleExpanded = open)
     }
 
     fun toggleReadMode() {
@@ -357,10 +359,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         highlightAtMs: Long? = null,
         preferRead: Boolean = false,
     ) {
-        val expand = preferRead || _ui.value.viewMode == LibraryViewMode.Split
         _ui.value = _ui.value.copy(
-            readMode = if (preferRead) true else _ui.value.readMode,
-            stageExpanded = expand,
+            readMode = true,
+            phoneTab = PhoneTab.Player,
+            stageExpanded = true,
         )
         container.playerController.playLesson(
             mp3Path = mp3Path,

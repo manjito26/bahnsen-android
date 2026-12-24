@@ -1,7 +1,5 @@
 package com.bahnseninstitute.android.ui.library
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,9 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -50,7 +45,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
@@ -89,8 +83,8 @@ fun LibraryScreen(
     val nowPlaying by vm.nowPlaying.collectAsStateWithLifecycle()
     val openedLessons by vm.lessonsFor(ui.openedSeries).collectAsStateWithLifecycle()
 
-    if (expandStage && !ui.stageExpanded) {
-        vm.setStageExpanded(true)
+    if (expandStage && ui.phoneTab != PhoneTab.Player) {
+        vm.setPhoneTab(PhoneTab.Player)
         onExpandConsumed()
     }
 
@@ -132,6 +126,20 @@ fun LibraryScreen(
                 }
             }
         },
+        bibleSheet = {
+            if (ui.bibleExpanded) {
+                ModalBottomSheet(
+                    onDismissRequest = { vm.setBibleExpanded(false) },
+                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                ) {
+                    BiblePassageSheet(
+                        ui = ui,
+                        actions = libraryActionsFrom(vm),
+                        modifier = Modifier.navigationBarsPadding().imePadding(),
+                    )
+                }
+            }
+        },
     )
 }
 
@@ -147,6 +155,7 @@ fun LibraryContent(
     updaterSlot: @Composable () -> Unit = {},
     settingsSheet: @Composable () -> Unit = {},
     booksSheet: @Composable () -> Unit = {},
+    bibleSheet: @Composable () -> Unit = {},
 ) {
     val paper = Brush.verticalGradient(listOf(Portal.PaperTop, Portal.Paper, Portal.PaperBottom))
     BoxWithConstraints(
@@ -159,59 +168,67 @@ fun LibraryContent(
             .testTag(LibraryTags.ROOT),
     ) {
         val availableWidth = maxWidth
-        val compact = availableWidth < PortalBreakpoints.CompactSearch
         val wide = availableWidth >= PortalBreakpoints.WideSplit
         val splitColumns = ui.viewMode == LibraryViewMode.Split && wide
-        val showFullStage = nowPlaying.hasMedia && (ui.stageExpanded || ui.viewMode == LibraryViewMode.Split)
-        val showMiniDock = nowPlaying.hasMedia && !showFullStage
+        val phoneLayout = !wide
+        val showPlayerTab = phoneLayout && ui.phoneTab == PhoneTab.Player
+        val showMiniDock = phoneLayout && ui.phoneTab == PhoneTab.Search && nowPlaying.hasMedia
 
         Column(Modifier.fillMaxSize()) {
-            TopBar(ui, actions, compactHeader = availableWidth < PortalBreakpoints.NarrowHeader)
+            TopBar(
+                ui = ui,
+                actions = actions,
+                phoneLayout = phoneLayout,
+                compactHeader = availableWidth < PortalBreakpoints.NarrowHeader,
+            )
             updaterSlot()
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
-                    .weight(1f),
-            ) {
-                SearchCard(ui, actions, compact)
-                Spacer(Modifier.height(12.dp))
-                if (splitColumns) {
-                    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Column(Modifier.weight(0.42f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            if (history.isNotEmpty()) ContinueCard(history, nowPlaying.mp3Path, actions)
-                            IndexCard(ui, series, openedLessons, nowPlaying.mp3Path, actions, Modifier.weight(1f))
-                        }
-                        StagePanel(
-                            nowPlaying = nowPlaying,
-                            ui = ui,
-                            actions = actions,
-                            modifier = Modifier.weight(0.58f).fillMaxHeight(),
-                        )
-                    }
-                } else {
-                    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        if (history.isNotEmpty()) ContinueCard(history, nowPlaying.mp3Path, actions)
-                        IndexCard(
-                            ui,
-                            series,
-                            openedLessons,
-                            nowPlaying.mp3Path,
-                            actions,
-                            Modifier
-                                .weight(if (showFullStage) 0.38f else 1f)
-                                .heightIn(min = 160.dp)
-                                .fillMaxWidth(),
-                        )
-                        if (showFullStage) {
+            if (showPlayerTab) {
+                StagePanel(
+                    nowPlaying = nowPlaying,
+                    ui = ui,
+                    actions = actions,
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    flush = true,
+                )
+            } else {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .weight(1f),
+                ) {
+                    if (splitColumns) {
+                        SearchCard(ui, actions)
+                        Spacer(Modifier.height(12.dp))
+                        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Column(Modifier.weight(0.42f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                if (history.isNotEmpty()) ContinueCard(history, nowPlaying.mp3Path, actions)
+                                IndexCard(ui, series, openedLessons, nowPlaying.mp3Path, actions, Modifier.weight(1f), nestedScroll = true)
+                            }
                             StagePanel(
                                 nowPlaying = nowPlaying,
                                 ui = ui,
                                 actions = actions,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(0.62f)
-                                    .heightIn(min = 280.dp),
+                                modifier = Modifier.weight(0.58f).fillMaxHeight(),
+                            )
+                        }
+                    } else {
+                        Column(
+                            Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            SearchCard(ui, actions)
+                            if (history.isNotEmpty()) ContinueCard(history, nowPlaying.mp3Path, actions)
+                            IndexCard(
+                                ui,
+                                series,
+                                openedLessons,
+                                nowPlaying.mp3Path,
+                                actions,
+                                Modifier.fillMaxWidth(),
+                                nestedScroll = false,
                             )
                         }
                     }
@@ -224,42 +241,49 @@ fun LibraryContent(
     }
     settingsSheet()
     booksSheet()
+    bibleSheet()
 }
 
 @Composable
-private fun TopBar(ui: LibraryUiState, actions: LibraryActions, compactHeader: Boolean) {
+private fun TopBar(
+    ui: LibraryUiState,
+    actions: LibraryActions,
+    phoneLayout: Boolean,
+    compactHeader: Boolean,
+) {
     val showingIndex = !ui.searched && ui.openedSeries == null
     Row(
         Modifier
             .fillMaxWidth()
             .height(56.dp)
             .background(Portal.Paper.copy(alpha = 0.92f))
-            .padding(horizontal = 12.dp)
+            .padding(horizontal = 10.dp)
             .testTag(LibraryTags.HEADER),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(
-            Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Image(
-                painterResource(R.drawable.bahnsen_logo),
-                contentDescription = "The Bahnsen Institute",
-                modifier = Modifier.size(width = 32.dp, height = 34.dp).clip(RoundedCornerShape(4.dp)),
+        Image(
+            painterResource(R.drawable.bahnsen_logo),
+            contentDescription = "The Bahnsen Institute",
+            modifier = Modifier.size(width = 32.dp, height = 34.dp).clip(RoundedCornerShape(4.dp)),
+        )
+        if (phoneLayout) {
+            SearchPlayerToggle(
+                selected = ui.phoneTab,
+                onSelect = actions.onSelectPhoneTab,
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.weight(1f))
+        } else {
             Text(
                 "Bahnsen Library",
                 fontFamily = LiterataFamily,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = if (compactHeader) 17.sp else 20.sp,
+                fontSize = 20.sp,
                 color = Portal.Ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).testTag(LibraryTags.HEADER_TITLE),
             )
-            Spacer(Modifier.width(6.dp))
             Text(
                 "V5.1",
                 fontFamily = DmSansFamily,
@@ -270,57 +294,43 @@ private fun TopBar(ui: LibraryUiState, actions: LibraryActions, compactHeader: B
                 maxLines = 1,
                 modifier = Modifier.testTag(LibraryTags.HEADER_VERSION),
             )
+            Spacer(Modifier.width(4.dp))
         }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
+        ViewToggle(
+            label = "List",
+            pressed = showingIndex && ui.phoneTab == PhoneTab.Search,
+            onClick = actions.onShowIndex,
+            compact = true,
+            testTag = LibraryTags.HEADER_LIST,
+        )
+        if (!phoneLayout) {
             ViewToggle(
-                label = "List",
-                pressed = showingIndex,
-                onClick = actions.onShowIndex,
-                compact = compactHeader,
-                testTag = LibraryTags.HEADER_LIST,
-            )
-            ViewToggle(
-                label = if (compactHeader) "Split" else "Split View",
+                label = "Split View",
                 pressed = ui.viewMode == LibraryViewMode.Split,
                 onClick = actions.onToggleViewMode,
                 compact = compactHeader,
                 testTag = LibraryTags.HEADER_SPLIT,
             )
-            CompactCircleButton(
-                onClick = actions.onToggleSaLinks,
-                pressed = ui.saLinks,
-                testTag = LibraryTags.HEADER_SA,
-                contentDescription = if (ui.saLinks) "Hide SermonAudio links" else "Show SermonAudio links",
-            ) {
-                Image(
-                    painterResource(R.drawable.ic_sermonaudio),
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-            CompactCircleButton(
-                onClick = actions.onOpenSettings,
-                testTag = LibraryTags.HEADER_SETTINGS,
-                contentDescription = "Settings",
-            ) {
-                Icon(
-                    Icons.Outlined.Settings,
-                    contentDescription = null,
-                    tint = Portal.InkSoft,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
+        }
+        CompactCircleButton(
+            onClick = actions.onOpenSettings,
+            testTag = LibraryTags.HEADER_SETTINGS,
+            contentDescription = "Settings",
+        ) {
+            Icon(
+                Icons.Outlined.Settings,
+                contentDescription = null,
+                tint = Portal.InkSoft,
+                modifier = Modifier.size(18.dp),
+            )
         }
     }
 }
 
 @Composable
-private fun SearchCard(ui: LibraryUiState, actions: LibraryActions, compact: Boolean) {
+private fun SearchCard(ui: LibraryUiState, actions: LibraryActions) {
     PanelCard(Modifier.fillMaxWidth().testTag(LibraryTags.SEARCH_CARD)) {
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
                 "Search · Listen · Read",
                 fontFamily = LiterataFamily,
@@ -328,61 +338,56 @@ private fun SearchCard(ui: LibraryUiState, actions: LibraryActions, compact: Boo
                 fontSize = 17.sp,
                 color = Portal.Ink,
             )
-            Spacer(Modifier.height(10.dp))
-            val field = @Composable {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .border(
-                            1.dp,
-                            if (ui.query.isNotEmpty()) Portal.Crimson.copy(alpha = 0.35f) else Portal.Line,
-                            RoundedCornerShape(10.dp),
-                        )
-                        .background(Color.White)
-                        .padding(horizontal = 14.dp)
-                        .testTag(LibraryTags.SEARCH_INPUT),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    if (ui.query.isEmpty()) {
-                        Text(
-                            "Try a phrase from a sermon…",
-                            color = Portal.Muted,
-                            fontFamily = DmSansFamily,
-                            fontSize = 15.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    BasicTextField(
-                        value = ui.query,
-                        onValueChange = actions.onQueryChange,
-                        singleLine = true,
-                        textStyle = TextStyle(color = Portal.Ink, fontFamily = DmSansFamily, fontSize = 15.sp),
-                        cursorBrush = SolidColor(Portal.Crimson),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { actions.onSearch() }),
-                        modifier = Modifier.fillMaxWidth(),
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .border(
+                        1.dp,
+                        if (ui.query.isNotEmpty()) Portal.Crimson.copy(alpha = 0.35f) else Portal.Line,
+                        RoundedCornerShape(10.dp),
+                    )
+                    .background(Color.White)
+                    .padding(horizontal = 14.dp)
+                    .testTag(LibraryTags.SEARCH_INPUT),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (ui.query.isEmpty()) {
+                    Text(
+                        "Lecture, phrase, or verse…",
+                        color = Portal.Muted,
+                        fontFamily = DmSansFamily,
+                        fontSize = 15.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
+                BasicTextField(
+                    value = ui.query,
+                    onValueChange = actions.onQueryChange,
+                    singleLine = true,
+                    textStyle = TextStyle(color = Portal.Ink, fontFamily = DmSansFamily, fontSize = 15.sp),
+                    cursorBrush = SolidColor(Portal.Crimson),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { actions.onSearch() }),
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
-            val searchBtn = @Composable { mod: Modifier ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PortalButton(
                     "Search",
                     actions.onSearch,
-                    modifier = mod,
-                    minWidth = 96.dp,
+                    modifier = Modifier.weight(1f),
+                    background = Portal.ChevronInk,
                     height = 44.dp,
-                    radius = 10.dp,
+                    radius = 12.dp,
                     testTag = LibraryTags.SEARCH_SUBMIT,
                 )
-            }
-            val clearBtn = @Composable { mod: Modifier ->
                 PortalButton(
                     "CLEAR",
                     actions.onClearSearch,
-                    modifier = mod,
+                    modifier = Modifier.weight(1f),
                     background = Color.White,
                     contentColor = Portal.Ink,
                     border = Portal.ToggleBorder,
@@ -390,19 +395,6 @@ private fun SearchCard(ui: LibraryUiState, actions: LibraryActions, compact: Boo
                     height = 44.dp,
                     testTag = LibraryTags.SEARCH_CLEAR,
                 )
-            }
-            if (compact) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    field()
-                    searchBtn(Modifier.fillMaxWidth())
-                    clearBtn(Modifier.fillMaxWidth())
-                }
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.weight(1f)) { field() }
-                    searchBtn(Modifier)
-                    clearBtn(Modifier)
-                }
             }
             if (!ui.searchError.isNullOrBlank()) {
                 Text(
@@ -561,7 +553,13 @@ private fun ContinueRow(item: ContinueItem, active: Boolean, actions: LibraryAct
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                item.seriesName,
+                buildString {
+                    append(item.seriesName)
+                    if (item.indexInSeries > 0) {
+                        append(" · ")
+                        append(item.indexInSeries)
+                    }
+                },
                 fontFamily = DmSansFamily,
                 fontSize = 12.sp,
                 color = Portal.Muted,
@@ -599,116 +597,127 @@ private fun IndexCard(
     playingPath: String,
     actions: LibraryActions,
     modifier: Modifier = Modifier,
+    nestedScroll: Boolean = true,
 ) {
     val parents = remember(series) { series.filter { it.parentName == null } }
     val children = remember(series) { series.filter { it.parentName != null }.groupBy { it.parentName } }
     val lessonCount = parents.sumOf { it.lessonCount }
     PanelCard(modifier.fillMaxWidth().testTag(LibraryTags.INDEX_CARD)) {
-        Column {
+        Column(if (nestedScroll) Modifier.fillMaxSize() else Modifier.fillMaxWidth()) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f, fill = false)) {
-                    Text(
-                        if (ui.searched) "Matches" else if (ui.openedSeries != null) ui.openedSeries else "Index",
-                        fontFamily = DmSansFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 15.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = 180.dp),
-                    )
-                    if (ui.openedSeries != null && !ui.searched) {
-                        Text(
-                            "  ← Series",
-                            color = Portal.Crimson,
-                            fontFamily = DmSansFamily,
-                            fontSize = 13.sp,
-                            modifier = Modifier
-                                .testTag(LibraryTags.INDEX_BACK)
-                                .clickable(onClick = actions.onBackToIndex)
-                                .padding(start = 8.dp),
-                        )
+                Text(
+                    if (ui.searched) "Matches" else "Index",
+                    fontFamily = DmSansFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.sp,
+                    maxLines = 1,
+                    color = Portal.Ink,
+                )
+                if (ui.openedSeries != null && !ui.searched) {
+                    Box(
+                        Modifier
+                            .testTag(LibraryTags.INDEX_BACK)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color.White)
+                            .border(1.dp, Portal.ToggleBorder, RoundedCornerShape(999.dp))
+                            .clickable(onClick = actions.onBackToIndex)
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    ) {
+                        Text("← Series", fontFamily = DmSansFamily, fontSize = 12.sp, color = Portal.InkSoft)
                     }
                 }
                 val countLabel = when {
                     ui.searched -> ui.results.summaryLine()
                     ui.openedSeries != null -> {
                         val childCount = children[ui.openedSeries].orEmpty().size
-                        if (childCount > 0) "$childCount series" else {
+                        if (childCount > 0) "${ui.openedSeries} · $childCount series" else {
                             val n = series.firstOrNull { it.name == ui.openedSeries }?.lessonCount ?: openedLessons.size
-                            "$n lessons"
+                            "${ui.openedSeries} · $n lessons"
                         }
                     }
                     else -> "${parents.size} series · $lessonCount lessons"
                 }
-                Text(countLabel, fontFamily = DmSansFamily, fontSize = 12.sp, color = Portal.Muted, maxLines = 1)
+                Text(
+                    countLabel,
+                    fontFamily = DmSansFamily,
+                    fontSize = 12.sp,
+                    color = Portal.Muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
             }
-            if (ui.searching) {
-                Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = Portal.Crimson, modifier = Modifier.size(28.dp))
-                }
-            }
-            LazyColumn(Modifier.fillMaxSize()) {
-                if (ui.searched) {
-                    searchResults(ui, playingPath, actions)
+            val listBody: @Composable () -> Unit = {
+                if (ui.searching) {
+                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = Portal.Crimson, modifier = Modifier.size(28.dp))
+                    }
+                } else if (ui.searched) {
+                    SearchResultsColumn(ui, playingPath, actions)
                 } else if (ui.openedSeries != null) {
                     val kids = children[ui.openedSeries].orEmpty()
                     if (kids.isNotEmpty()) {
-                        items(kids, key = { it.name }) { child ->
+                        kids.forEach { child ->
                             SeriesIndexRow(child, actions, ui.openedSeries == child.name)
                         }
                     } else {
-                        itemsIndexed(openedLessons, key = { _, item -> item.mp3Path }) { _, lesson ->
-                            LessonIndexRow(lesson, playingPath, ui.saLinks, actions)
+                        openedLessons.forEach { lesson ->
+                            LessonIndexRow(lesson, playingPath, openedLessons.size, actions)
                         }
                     }
                 } else {
-                    items(parents, key = { it.name }) { item ->
+                    parents.forEach { item ->
                         SeriesIndexRow(item, actions, false)
                     }
-                    item {
-                        Text(
-                            "Books",
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag(LibraryTags.INDEX_BOOKS)
-                                .clickable(onClick = actions.onOpenBooks)
-                                .padding(16.dp),
-                            fontFamily = DmSansFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Portal.Crimson,
-                        )
-                    }
+                    Text(
+                        "Books",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag(LibraryTags.INDEX_BOOKS)
+                            .clickable(onClick = actions.onOpenBooks)
+                            .padding(16.dp),
+                        fontFamily = DmSansFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Portal.Crimson,
+                    )
                 }
+            }
+            if (nestedScroll) {
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                    listBody()
+                }
+            } else {
+                listBody()
             }
         }
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.searchResults(
+@Composable
+private fun SearchResultsColumn(
     ui: LibraryUiState,
     playingPath: String,
     actions: LibraryActions,
 ) {
+    @Composable
     fun section(label: String) {
-        item("h-$label") {
-            Text(
-                label.uppercase(),
-                modifier = Modifier.fillMaxWidth().background(Portal.SectionHeader).padding(horizontal = 16.dp, vertical = 6.dp),
-                fontFamily = DmSansFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 11.sp,
-                color = Portal.Muted,
-            )
-        }
+        Text(
+            label.uppercase(),
+            modifier = Modifier.fillMaxWidth().background(Portal.SectionHeader).padding(horizontal = 16.dp, vertical = 6.dp),
+            fontFamily = DmSansFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 11.sp,
+            color = Portal.Muted,
+        )
     }
     val results = ui.results
     if (results.series.isNotEmpty()) {
         section("Series")
-        items(results.series, key = { "s-${it.title}" }) { hit ->
+        results.series.forEach { hit ->
             ResultRow(
                 title = "",
                 subtitle = "${hit.lessonCount ?: 0} lessons",
@@ -729,19 +738,19 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchResults(
     }
     if (results.lessons.isNotEmpty()) {
         section("Lessons")
-        items(results.lessons, key = { "l-${it.mp3Path}" }) { hit ->
-            SearchLessonRow(hit, playingPath, ui.saLinks, actions)
+        results.lessons.forEach { hit ->
+            SearchLessonRow(hit, playingPath, actions)
         }
     }
     if (results.books.isNotEmpty()) {
         section("Books")
-        items(results.books, key = { "b-${it.bookId ?: it.title}" }) { hit ->
+        results.books.forEach { hit ->
             ResultRow(hit.title, hit.seriesName ?: hit.bibleText, false, { actions.onOpenBooks() })
         }
     }
     results.keywords.groupBy { it.seriesName.orEmpty() }.forEach { (seriesName, hits) ->
         section(seriesName.ifBlank { "Keywords" })
-        items(hits, key = { "k-${it.mp3Path}-${it.timestampSec}" }) { hit ->
+        hits.forEach { hit ->
             KeywordRow(hit, playingPath, actions)
         }
     }
@@ -760,47 +769,70 @@ private fun SeriesIndexRow(item: SeriesEntity, actions: LibraryActions, active: 
 }
 
 @Composable
-private fun LessonIndexRow(lesson: LessonWithProgress, playingPath: String, saLinks: Boolean, actions: LibraryActions) {
-    val context = LocalContext.current
-    ResultRow(
-        title = lesson.displayTitle,
-        subtitle = lesson.seriesName,
-        active = lesson.mp3Path == playingPath,
-        onClick = {
-            actions.play(lesson.mp3Path, lesson.displayTitle, lesson.seriesName, lesson.bibleText, lesson.sermonPage, preferRead = true)
-        },
-        modifier = Modifier.testTag(LibraryTags.INDEX_LESSON),
-        compact = true,
-        trailing = {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (saLinks && !lesson.sermonPage.isNullOrBlank()) {
-                    Text(
-                        "SA",
-                        color = Portal.Crimson,
-                        fontSize = 11.sp,
-                        modifier = Modifier.clickable {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(lesson.sermonPage)))
-                        },
-                    )
-                }
-                PortalButton(
-                    "Play",
-                    {
-                        actions.play(lesson.mp3Path, lesson.displayTitle, lesson.seriesName, lesson.bibleText, lesson.sermonPage)
-                    },
-                    background = Portal.Ink,
-                    height = 32.dp,
-                    radius = 8.dp,
-                    fontSize = 12.sp,
-                )
+private fun LessonIndexRow(lesson: LessonWithProgress, playingPath: String, total: Int, actions: LibraryActions) {
+    val index = lesson.indexInSeries.takeIf { it > 0 } ?: 1
+    val count = total.coerceAtLeast(1)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(if (lesson.mp3Path == playingPath) Portal.CrimsonSoft else Color.Transparent)
+            .testTag(LibraryTags.INDEX_LESSON)
+            .clickable {
+                actions.play(lesson.mp3Path, lesson.displayTitle, lesson.seriesName, lesson.bibleText, lesson.sermonPage, preferRead = true)
             }
-        },
-    )
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            Modifier
+                .testTag(LibraryTags.INDEX_LESSON_INDEX)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Portal.ErrorWash)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+        ) {
+            Text(
+                "$index/$count",
+                color = Portal.Crimson,
+                fontFamily = DmSansFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.sp,
+            )
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                lesson.displayTitle,
+                fontFamily = DmSansFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp,
+                color = Portal.Ink,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                lesson.seriesName,
+                fontFamily = DmSansFamily,
+                fontSize = 12.sp,
+                color = Portal.Muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        PortalButton(
+            "Play",
+            {
+                actions.play(lesson.mp3Path, lesson.displayTitle, lesson.seriesName, lesson.bibleText, lesson.sermonPage)
+            },
+            background = Portal.ChevronInk,
+            height = 32.dp,
+            radius = 8.dp,
+            fontSize = 12.sp,
+        )
+    }
 }
 
 @Composable
-private fun SearchLessonRow(hit: SearchHit, playingPath: String, saLinks: Boolean, actions: LibraryActions) {
-    val context = LocalContext.current
+private fun SearchLessonRow(hit: SearchHit, playingPath: String, actions: LibraryActions) {
     ResultRow(
         title = "",
         subtitle = listOfNotNull(hit.seriesName, hit.bibleText).joinToString(" · ").ifBlank { null },
@@ -820,28 +852,16 @@ private fun SearchLessonRow(hit: SearchHit, playingPath: String, saLinks: Boolea
         },
         compact = true,
         trailing = {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (saLinks && !hit.sermonPage.isNullOrBlank()) {
-                    Text(
-                        "SA",
-                        color = Portal.Crimson,
-                        fontSize = 11.sp,
-                        modifier = Modifier.clickable {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(hit.sermonPage)))
-                        },
-                    )
-                }
-                PortalButton(
-                    "Play",
-                    {
-                        actions.play(hit.mp3Path.orEmpty(), hit.title, hit.seriesName.orEmpty(), hit.bibleText, hit.sermonPage)
-                    },
-                    background = Portal.Ink,
-                    height = 32.dp,
-                    radius = 8.dp,
-                    fontSize = 12.sp,
-                )
-            }
+            PortalButton(
+                "Play",
+                {
+                    actions.play(hit.mp3Path.orEmpty(), hit.title, hit.seriesName.orEmpty(), hit.bibleText, hit.sermonPage)
+                },
+                background = Portal.Ink,
+                height = 32.dp,
+                radius = 8.dp,
+                fontSize = 12.sp,
+            )
         },
     )
 }

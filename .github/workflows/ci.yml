@@ -46,6 +46,12 @@ jobs:
           echo "24333f8a63b6825ea9c5514f83c2829b004d1fee" > "${ANDROID_HOME}/licenses/android-sdk-license"
           echo "84831b9409646161ce1d23195b8daee9" > "${ANDROID_HOME}/licenses/android-sdk-preview-license"
       - uses: gradle/actions/setup-gradle@v4
+      - name: Enable KVM group perms
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -la /dev/kvm
       - name: Instrumented tests on emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:

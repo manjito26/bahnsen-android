@@ -76,7 +76,8 @@ interface ProgressDao {
                COALESCE(lessons.title, playback_progress.mp3Path) AS title,
                lessons.saTitle AS saTitle, lessons.bibleText AS bibleText,
                playback_progress.positionMs AS positionMs, playback_progress.durationMs AS durationMs,
-               playback_progress.completed AS completed, playback_progress.lastPlayedAt AS lastPlayedAt
+               playback_progress.completed AS completed, playback_progress.lastPlayedAt AS lastPlayedAt,
+               COALESCE(lessons.indexInSeries, 0) AS indexInSeries
         FROM playback_progress
         LEFT JOIN lessons ON lessons.mp3Path = playback_progress.mp3Path
         WHERE playback_progress.lastPlayedAt > 0
@@ -93,7 +94,8 @@ interface ProgressDao {
                COALESCE(lessons.title, playback_progress.mp3Path) AS title,
                lessons.saTitle AS saTitle, lessons.bibleText AS bibleText,
                playback_progress.positionMs AS positionMs, playback_progress.durationMs AS durationMs,
-               playback_progress.completed AS completed, playback_progress.lastPlayedAt AS lastPlayedAt
+               playback_progress.completed AS completed, playback_progress.lastPlayedAt AS lastPlayedAt,
+               COALESCE(lessons.indexInSeries, 0) AS indexInSeries
         FROM playback_progress
         LEFT JOIN lessons ON lessons.mp3Path = playback_progress.mp3Path
         WHERE playback_progress.lastPlayedAt > 0

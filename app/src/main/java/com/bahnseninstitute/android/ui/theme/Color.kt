@@ -35,4 +35,10 @@ object Portal {
     val StageGhostBorder = Color(0xFF3D3D3D)
     val VerseNumber = Color(0xFFB8B0A4)
     val ErrorWash = Color(0xFFF8EAEA)
+    /** High-contrast expand/collapse chevron: dark ink on warm off-white. */
+    val ChevronBg = Color(0xFFF4F4F5)
+    val ChevronInk = Color(0xFF18181B)
+    val CueHighlight = Color(0x33C9A24D)
+    val CueBar = Color(0xFFD4B56A)
+    val SeekThumb = Color(0xFFB42318)
 }

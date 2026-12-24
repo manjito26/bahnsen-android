@@ -14,15 +14,19 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.bahnseninstitute.android.data.local.ContinueItem
+import com.bahnseninstitute.android.data.local.LessonWithProgress
 import com.bahnseninstitute.android.data.local.SeriesEntity
 import com.bahnseninstitute.android.data.remote.PassageDto
 import com.bahnseninstitute.android.data.remote.PassageVerseDto
@@ -44,20 +48,22 @@ class PhoneParityUiTest {
     val compose = createComposeRule()
 
     @Test
-    fun homeFitsPhoneAndExposesEveryHeaderControl() {
+    fun homeFitsPhoneAndExposesSearchPlayerToggle() {
         var clicks = 0
+        var tab = PhoneTab.Search
         compose.setContent {
+            var selected by remember { mutableStateOf(PhoneTab.Search) }
+            tab = selected
             PhoneFrame {
                 LibraryContent(
-                    ui = LibraryUiState(),
+                    ui = LibraryUiState(phoneTab = selected),
                     series = sampleSeries(),
                     history = sampleHistory(),
                     nowPlaying = NowPlaying(),
                     openedLessons = emptyList(),
                     actions = LibraryActions(
                         onShowIndex = { clicks++ },
-                        onToggleViewMode = { clicks++ },
-                        onToggleSaLinks = { clicks++ },
+                        onSelectPhoneTab = { selected = it },
                         onOpenSettings = { clicks++ },
                         onSearch = { clicks++ },
                         onClearSearch = { clicks++ },
@@ -65,19 +71,34 @@ class PhoneParityUiTest {
                 )
             }
         }
-        compose.onNodeWithTag(LibraryTags.HEADER_TITLE).assertIsDisplayed()
-        compose.onNodeWithTag(LibraryTags.HEADER_VERSION).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.HEADER_TAB_PILL).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.HEADER_SEARCH_TAB).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.HEADER_PLAYER_TAB).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.HEADER_LIST).assertIsDisplayed().performClick()
-        compose.onNodeWithTag(LibraryTags.HEADER_SPLIT).assertIsDisplayed().performClick()
-        compose.onNodeWithTag(LibraryTags.HEADER_SA).assertIsDisplayed().performClick()
         compose.onNodeWithTag(LibraryTags.HEADER_SETTINGS).assertIsDisplayed().performClick()
+        compose.onNodeWithTag(LibraryTags.HEADER_SPLIT).assertDoesNotExist()
+        compose.onNode(hasContentDescription("SermonAudio", substring = true)).assertDoesNotExist()
+        compose.onNodeWithTag("library.header.sa").assertDoesNotExist()
         compose.onNodeWithTag(LibraryTags.SEARCH_INPUT).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.SEARCH_SUBMIT).assertIsDisplayed().performClick()
         compose.onNodeWithTag(LibraryTags.SEARCH_CLEAR).assertIsDisplayed().performClick()
         compose.onNodeWithTag(LibraryTags.CONTINUE_CARD).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.INDEX_CARD).assertIsDisplayed()
+        compose.onAllNodesWithTag(LibraryTags.INDEX_SERIES)[0].assertIsDisplayed()
+        assertHeaderButtonsOnScreen(
+            LibraryTags.HEADER_SEARCH_TAB,
+            LibraryTags.HEADER_PLAYER_TAB,
+            LibraryTags.HEADER_LIST,
+            LibraryTags.HEADER_SETTINGS,
+        )
         capture("01-home")
-        assertTrue("header/search buttons must fire", clicks >= 6)
+        compose.onNodeWithTag(LibraryTags.HEADER_PLAYER_TAB).performClick()
+        compose.waitForIdle()
+        assertTrue("header/search buttons must fire", clicks >= 4)
+        assertTrue("PLAYER tab must be selectable", tab == PhoneTab.Player)
+        compose.onNodeWithTag(LibraryTags.HEADER_SEARCH_TAB).performClick()
+        compose.waitForIdle()
+        assertTrue("SEARCH tab must be selectable", tab == PhoneTab.Search)
     }
 
     @Test
@@ -113,81 +134,139 @@ class PhoneParityUiTest {
     }
 
     @Test
-    fun darkPlayerAndBibleDockButtonsWork() {
+    fun dockedMiniPlayerHasPlayOnlyAndOpensPlayerTab() {
+        var openedPlayer = false
+        compose.setContent {
+            PhoneFrame {
+                LibraryContent(
+                    ui = LibraryUiState(phoneTab = PhoneTab.Search),
+                    series = sampleSeries(),
+                    history = sampleHistory().take(2),
+                    nowPlaying = samplePlaying(isPlaying = false),
+                    openedLessons = emptyList(),
+                    actions = LibraryActions(onSelectPhoneTab = { if (it == PhoneTab.Player) openedPlayer = true }),
+                )
+            }
+        }
+        compose.onNodeWithTag(LibraryTags.MINI_DOCK).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.STAGE).assertDoesNotExist()
+        compose.onNodeWithTag(LibraryTags.PLAYER_SEEK).assertDoesNotExist()
+        compose.onNodeWithTag(LibraryTags.PLAYER_SKIP_BACK).assertDoesNotExist()
+        compose.onNodeWithTag(LibraryTags.PLAYER_PLAY).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.INDEX_CARD).assertIsDisplayed()
+        compose.onAllNodesWithTag(LibraryTags.INDEX_SERIES)[0].assertIsDisplayed()
+        assertHeaderButtonsOnScreen(
+            LibraryTags.HEADER_SEARCH_TAB,
+            LibraryTags.HEADER_PLAYER_TAB,
+            LibraryTags.HEADER_LIST,
+            LibraryTags.HEADER_SETTINGS,
+        )
+        compose.onNodeWithTag(LibraryTags.MINI_EXPAND).performClick()
+        assertTrue("tapping mini-player opens PLAYER tab", openedPlayer)
+        capture("06-docked-player")
+    }
+
+    @Test
+    fun expandedPlayerControlsDoNotOverlapSeekbar() {
         var play = 0
-        var download = 0
         var enhance = 0
         var skip = 0
         var read = 0
-        var speed = 0
-        var translation = 0
+        var back = 0
         compose.setContent {
             PhoneFrame(height = 844) {
                 LibraryContent(
-                    ui = LibraryUiState(
-                        stageExpanded = true,
-                        viewMode = LibraryViewMode.Split,
-                        cues = listOf(
-                            SrtCue(1, 0, 2_000, "Those who claim to honor the law"),
-                            SrtCue(2, 2_000, 4_000, "ended up dishonoring God the lawgiver."),
-                        ),
-                        passage = PassageDto(
-                            book = "Luke",
-                            chapter = 16,
-                            verse = 13,
-                            label = "Luke chapter 16",
-                            translation = "NKJV",
-                            verses = listOf(
-                                PassageVerseDto(13, text = "No servant can serve two masters."),
-                                PassageVerseDto(14, text = "Now the Pharisees, who were lovers of money"),
-                            ),
-                        ),
-                        book = "Luke",
-                        chapter = 16,
-                        verse = 13,
-                    ),
+                    ui = playerUi(),
                     series = sampleSeries(),
                     history = sampleHistory().take(1),
-                    nowPlaying = NowPlaying(
-                        mp3Path = "theonomy/1.mp3",
-                        title = "Brief Synopsis of Theonomy Part 1 (1 of 2)",
-                        seriesName = "Brief Synopsis of Theonomy",
-                        hasMedia = true,
-                        isPlaying = true,
-                        positionMs = 1_240_000,
-                        durationMs = 4_375_000,
-                    ),
-                    openedLessons = emptyList(),
+                    nowPlaying = samplePlaying(isPlaying = true),
+                    openedLessons = sampleLessons(),
                     actions = LibraryActions(
                         onPlayPause = { play++ },
-                        onDownloadText = { download++ },
                         onToggleEnhance = { enhance++ },
                         onSeekBack = { skip++ },
                         onSeekForward = { skip++ },
                         onToggleReadMode = { read++ },
-                        onSetSpeed = { speed++ },
-                        onCycleTranslation = { translation++ },
+                        onSelectPhoneTab = { if (it == PhoneTab.Search) back++ },
                     ),
                 )
             }
         }
         compose.onNodeWithTag(LibraryTags.STAGE).assertIsDisplayed()
-        compose.onNodeWithTag(LibraryTags.PLAYER_DOWNLOAD).assertIsDisplayed().performClick()
+        compose.onNodeWithTag(LibraryTags.MINI_DOCK).assertDoesNotExist()
+        compose.onNodeWithTag(LibraryTags.PLAYER_BACK_SEARCH).assertIsDisplayed().performClick()
+        compose.onNodeWithTag(LibraryTags.PLAYER_SKIP_BACK).assertIsDisplayed().performClick()
+        compose.onNodeWithTag(LibraryTags.PLAYER_SKIP_FORWARD).assertIsDisplayed().performClick()
+        compose.onNodeWithTag(LibraryTags.PLAYER_PLAY).assertIsDisplayed().performClick()
+        compose.onNodeWithTag(LibraryTags.PLAYER_ENHANCE).assertIsDisplayed().performClick()
+        compose.onNodeWithTag(LibraryTags.PLAYER_VIEW).assertIsDisplayed().performClick()
+        compose.onNodeWithTag(LibraryTags.PLAYER_FONT_MINUS).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.PLAYER_FONT_PLUS).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.PLAYER_SPEED).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.PLAYER_SEEK).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.BIBLE_MODE).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.BIBLE_DOCK).assertIsDisplayed()
+        assertPlayerControlsClearOfSeekbar()
+        assertNoVerticalOverlap(LibraryTags.PLAYER_CONTROLS, LibraryTags.PLAYER_SEEK)
+        assertNoVerticalOverlap(LibraryTags.PLAYER_SEEK, LibraryTags.PLAYER_SUBTITLE)
+        assertHeaderButtonsOnScreen(
+            LibraryTags.HEADER_SEARCH_TAB,
+            LibraryTags.HEADER_PLAYER_TAB,
+            LibraryTags.HEADER_LIST,
+            LibraryTags.HEADER_SETTINGS,
+        )
+        capture("07-expanded-player")
+        capture("03-player")
+        capture("04-bible")
+        assertTrue(play == 1)
+        assertTrue(enhance == 1)
+        assertTrue(skip == 2)
+        assertTrue(read == 1)
+        assertTrue(back == 1)
+    }
+
+    @Test
+    fun darkPlayerAndBibleDockButtonsWork() {
+        var play = 0
+        var enhance = 0
+        var skip = 0
+        var read = 0
+        var bible = 0
+        compose.setContent {
+            PhoneFrame(height = 844) {
+                LibraryContent(
+                    ui = playerUi(),
+                    series = sampleSeries(),
+                    history = sampleHistory().take(1),
+                    nowPlaying = samplePlaying(isPlaying = true),
+                    openedLessons = sampleLessons(),
+                    actions = LibraryActions(
+                        onPlayPause = { play++ },
+                        onToggleEnhance = { enhance++ },
+                        onSeekBack = { skip++ },
+                        onSeekForward = { skip++ },
+                        onToggleReadMode = { read++ },
+                        onSetBibleExpanded = { bible++ },
+                    ),
+                )
+            }
+        }
+        compose.onNodeWithTag(LibraryTags.STAGE).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.PLAYER_SKIP_BACK).assertIsDisplayed().performClick()
         compose.onAllNodesWithTag(LibraryTags.PLAYER_PLAY)[0].assertIsDisplayed().performClick()
         compose.onNodeWithTag(LibraryTags.PLAYER_SKIP_FORWARD).assertIsDisplayed().performClick()
         compose.onNodeWithTag(LibraryTags.PLAYER_ENHANCE).assertIsDisplayed().performClick()
-        compose.onNodeWithTag(LibraryTags.PLAYER_READ).assertIsDisplayed().performClick()
+        compose.onNodeWithTag(LibraryTags.PLAYER_VIEW).assertIsDisplayed().performClick()
         compose.onNodeWithTag(LibraryTags.BIBLE_MODE).assertIsDisplayed().performClick()
-        capture("03-player")
-        capture("04-bible")
+        assertPlayerControlsClearOfSeekbar()
+        capture("03-player-controls")
         compose.onNodeWithTag(LibraryTags.PLAYER_SPEED).assertIsDisplayed().performClick()
         compose.onNodeWithTag(LibraryTags.BIBLE_TRANSLATION).assertIsDisplayed().performClick()
         assertTrue(play == 1)
-        assertTrue(download == 1)
         assertTrue(enhance == 1)
         assertTrue(skip == 2)
         assertTrue(read == 1)
+        assertTrue(bible == 1)
     }
 
     @Test
@@ -243,6 +322,57 @@ class PhoneParityUiTest {
         assertTrue(removed == 1)
     }
 
+    private fun assertPlayerControlsClearOfSeekbar() {
+        val seek = compose.onNodeWithTag(LibraryTags.PLAYER_SEEK).getUnclippedBoundsInRoot()
+        val controlTags = listOf(
+            LibraryTags.PLAYER_CONTROLS,
+            LibraryTags.PLAYER_SKIP_BACK,
+            LibraryTags.PLAYER_SKIP_FORWARD,
+            LibraryTags.PLAYER_ENHANCE,
+        )
+        controlTags.forEach { tag ->
+            val bounds = compose.onNodeWithTag(tag).getUnclippedBoundsInRoot()
+            val clear = bounds.bottom <= seek.top || seek.bottom <= bounds.top
+            assertTrue(
+                "$tag overlaps seekbar: control=${bounds.top}..${bounds.bottom} seek=${seek.top}..${seek.bottom}",
+                clear,
+            )
+        }
+    }
+
+    private fun assertNoVerticalOverlap(upperTag: String, lowerTag: String) {
+        val upper = compose.onNodeWithTag(upperTag).getUnclippedBoundsInRoot()
+        val lower = compose.onNodeWithTag(lowerTag).getUnclippedBoundsInRoot()
+        assertTrue(
+            "$upperTag (bottom=${upper.bottom}) overlaps $lowerTag (top=${lower.top})",
+            upper.bottom <= lower.top,
+        )
+    }
+
+    private fun assertHeaderButtonsOnScreen(vararg tags: String) {
+        val root = compose.onRoot().getUnclippedBoundsInRoot()
+        val bounds = tags.map { it to compose.onNodeWithTag(it).getUnclippedBoundsInRoot() }
+        bounds.forEach { (tag, box) ->
+            assertTrue("$tag clips off left of root", box.left >= root.left - 1.dp)
+            assertTrue("$tag clips off right of root", box.right <= root.right + 1.dp)
+            assertTrue("$tag clips off top of root", box.top >= root.top - 1.dp)
+            assertTrue("$tag clips off bottom of root", box.bottom <= root.bottom + 1.dp)
+            assertTrue("$tag has empty bounds", box.right > box.left && box.bottom > box.top)
+        }
+        for (i in bounds.indices) {
+            for (j in i + 1 until bounds.size) {
+                assertTrue(
+                    "${bounds[i].first} overlaps ${bounds[j].first}",
+                    !rectsOverlap(bounds[i].second, bounds[j].second),
+                )
+            }
+        }
+    }
+
+    private fun rectsOverlap(a: DpRect, b: DpRect): Boolean {
+        return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+    }
+
     private fun capture(name: String) {
         val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
         val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -268,26 +398,78 @@ private fun PhoneFrame(width: Int = 360, height: Int = 800, content: @androidx.c
     }
 }
 
+private fun playerUi() = LibraryUiState(
+    phoneTab = PhoneTab.Player,
+    stageExpanded = true,
+    readMode = true,
+    cues = listOf(
+        SrtCue(1, 0, 2_000, "What's up, a word of prayer?"),
+        SrtCue(2, 2_000, 4_000, "Our Father, we thank You for who You are,"),
+    ),
+    passage = PassageDto(
+        book = "Revelation",
+        chapter = 1,
+        verse = 1,
+        label = "Revelation chapter 1",
+        translation = "NKJV",
+        verses = listOf(
+            PassageVerseDto(1, text = "The Revelation of Jesus Christ."),
+            PassageVerseDto(2, text = "who bore witness to the word of God"),
+        ),
+    ),
+    book = "Revelation",
+    chapter = 1,
+    verse = 1,
+)
+
+private fun samplePlaying(isPlaying: Boolean = false) = NowPlaying(
+    mp3Path = "revelation/1.mp3",
+    title = "Revelation chapter 1 verse 4-6",
+    seriesName = "Revelation Sermon Series",
+    hasMedia = true,
+    isPlaying = isPlaying,
+    positionMs = 0,
+    durationMs = 3_215_000,
+    lessonIndex = 2,
+)
+
+private fun sampleLessons() = listOf(
+    LessonWithProgress(
+        mp3Path = "revelation/1.mp3",
+        seriesName = "Revelation Sermon Series",
+        indexInSeries = 1,
+        title = "Revelation 1:1-3",
+        saTitle = null,
+        bibleText = null,
+        sermonPage = null,
+        positionMs = 0,
+        durationMs = 2_364_000,
+        completed = false,
+        lastPlayedAt = null,
+    ),
+)
+
 private fun sampleSeries() = listOf(
     SeriesEntity("1 Peter", 42),
     SeriesEntity("A Course on Personal Holiness", 19),
-    SeriesEntity("A Disciple of Christ", 8),
-    SeriesEntity("A Godly Attitude", 4),
-    SeriesEntity("A Short Synopsis of Van Til", 4),
-    SeriesEntity("Aim of Apologetics", 11),
     SeriesEntity("Brief Synopsis of Theonomy", 2),
+    SeriesEntity("Blessings & Curses of Covenant", 6),
+    SeriesEntity("Call to Consecration", 4),
+    SeriesEntity("Calvin's Institutes", 80),
+    SeriesEntity("Revelation Sermon Series", 63),
 )
 
 private fun sampleHistory() = (1..6).map { i ->
     ContinueItem(
         mp3Path = "hist/$i.mp3",
-        seriesName = "What Professors Won't Tell You",
-        title = "$i – Sample lecture $i",
+        seriesName = "Revelation Sermon Series",
+        title = "Revelation chapter 1 verse $i",
         saTitle = null,
         bibleText = null,
-        positionMs = 30_000L * i,
-        durationMs = 3_600_000L,
+        positionMs = 0L,
+        durationMs = 3_216_000L,
         completed = false,
         lastPlayedAt = 1_000L * i,
+        indexInSeries = i,
     )
 }
