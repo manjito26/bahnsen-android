@@ -1,14 +1,22 @@
 package com.bahnseninstitute.android.ui.library
 
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -20,6 +28,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.bahnseninstitute.android.data.local.ContinueItem
@@ -190,12 +199,12 @@ class PhoneParityUiTest {
         }
         compose.onNodeWithTag(LibraryTags.STAGE).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.MINI_DOCK).assertDoesNotExist()
-        compose.onNodeWithTag(LibraryTags.PLAYER_BACK_SEARCH).assertIsDisplayed().performClick()
-        compose.onNodeWithTag(LibraryTags.PLAYER_SKIP_BACK).assertIsDisplayed().performClick()
-        compose.onNodeWithTag(LibraryTags.PLAYER_SKIP_FORWARD).assertIsDisplayed().performClick()
-        compose.onNodeWithTag(LibraryTags.PLAYER_PLAY).assertIsDisplayed().performClick()
-        compose.onNodeWithTag(LibraryTags.PLAYER_ENHANCE).assertIsDisplayed().performClick()
-        compose.onNodeWithTag(LibraryTags.PLAYER_VIEW).assertIsDisplayed().performClick()
+        compose.onNodeWithTag(LibraryTags.PLAYER_BACK_SEARCH).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.PLAYER_SKIP_BACK).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.PLAYER_SKIP_FORWARD).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.PLAYER_PLAY).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.PLAYER_ENHANCE).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.PLAYER_VIEW).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.PLAYER_FONT_MINUS).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.PLAYER_FONT_PLUS).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.PLAYER_SPEED).assertIsDisplayed()
@@ -212,6 +221,12 @@ class PhoneParityUiTest {
             LibraryTags.HEADER_SETTINGS,
         )
         capture("03-player-stage")
+        compose.onNodeWithTag(LibraryTags.PLAYER_BACK_SEARCH).performClick()
+        compose.onNodeWithTag(LibraryTags.PLAYER_SKIP_BACK).performClick()
+        compose.onNodeWithTag(LibraryTags.PLAYER_SKIP_FORWARD).performClick()
+        compose.onNodeWithTag(LibraryTags.PLAYER_PLAY).performClick()
+        compose.onNodeWithTag(LibraryTags.PLAYER_ENHANCE).performClick()
+        compose.onNodeWithTag(LibraryTags.PLAYER_VIEW).performClick()
         assertTrue(play == 1)
         assertTrue(enhance == 1)
         assertTrue(skip == 2)
@@ -276,10 +291,24 @@ class PhoneParityUiTest {
                     actions = LibraryActions(onOpenSettings = { open = true }),
                     settingsSheet = {
                         if (open) {
-                            Button(
-                                onClick = {},
-                                modifier = Modifier.testTag(LibraryTags.SETTINGS_CHECK),
-                            ) { Text("Check for updates") }
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                                Column(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .background(Color.White)
+                                        .padding(24.dp)
+                                        .testTag(LibraryTags.SETTINGS_SHEET),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Text("Settings", fontSize = 20.sp)
+                                    Button(
+                                        onClick = {},
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag(LibraryTags.SETTINGS_CHECK),
+                                    ) { Text("Check for updates") }
+                                }
+                            }
                         }
                     },
                 )
@@ -368,12 +397,37 @@ class PhoneParityUiTest {
 
     private fun capture(name: String) {
         compose.waitForIdle()
+        dismissAnrDialogs()
         val dest = "$SCREENSHOT_DIR/$name.png"
         shell("mkdir -p $SCREENSHOT_DIR")
         Thread.sleep(400)
+        dismissAnrDialogs()
         shell("screencap -p $dest")
         val listing = shell("ls -l $dest")
         assertTrue("screenshot was not written to $dest\n$listing", listing.contains("$name.png"))
+    }
+
+    private fun dismissAnrDialogs() {
+        shell("am force-stop com.google.android.apps.nexuslauncher")
+        shell("am force-stop com.android.launcher3")
+        clickTextIfPresent("Wait")
+        clickTextIfPresent("OK")
+    }
+
+    private fun clickTextIfPresent(text: String) {
+        val root = InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow ?: return
+        try {
+            val matches = root.findAccessibilityNodeInfosByText(text).orEmpty()
+            for (node in matches) {
+                val target = when {
+                    node.isClickable -> node
+                    node.parent?.isClickable == true -> node.parent
+                    else -> null
+                }
+                target?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            }
+        } catch (_: RuntimeException) {
+        }
     }
 
     private fun shell(command: String): String {

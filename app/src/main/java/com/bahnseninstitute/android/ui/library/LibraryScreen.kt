@@ -298,7 +298,7 @@ private fun TopBar(
         }
         ViewToggle(
             label = "List",
-            pressed = showingIndex && ui.phoneTab == PhoneTab.Search,
+            pressed = !phoneLayout && showingIndex,
             onClick = actions.onShowIndex,
             compact = true,
             testTag = LibraryTags.HEADER_LIST,
