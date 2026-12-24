@@ -258,42 +258,6 @@ data class InstitutesBookDto(
 )
 
 @Serializable
-data class BooksListDto(
-    val books: List<BookSummaryDto> = emptyList(),
-)
-
-@Serializable
-data class BookSummaryDto(
-    val id: String,
-    val title: String = "",
-    val author: String? = null,
-    @SerialName("chapter_count") val chapterCount: Int = 0,
-)
-
-@Serializable
-data class BookDetailDto(
-    val id: String? = null,
-    val title: String = "",
-    val chapters: List<BookChapterSummaryDto> = emptyList(),
-)
-
-@Serializable
-data class BookChapterSummaryDto(
-    val n: Int = 0,
-    val title: String = "",
-    @SerialName("paragraph_count") val paragraphCount: Int = 0,
-)
-
-@Serializable
-data class BookChapterDto(
-    @SerialName("book_id") val bookId: String? = null,
-    val chapter: Int = 0,
-    val title: String = "",
-    val label: String? = null,
-    val paragraphs: List<String> = emptyList(),
-)
-
-@Serializable
 data class TtsStatusDto(
     val enabled: Boolean = false,
     @SerialName("piper_available") val piperAvailable: Boolean = false,
@@ -343,22 +307,19 @@ data class SearchResults(
     val lessons: List<SearchHit>,
     val keywords: List<SearchHit> = emptyList(),
     val scripture: List<SearchHit> = emptyList(),
-    val books: List<SearchHit> = emptyList(),
     val phrase: String = "",
     val correctedPhrase: String? = null,
     val scriptureLabel: String? = null,
     val error: String? = null,
 ) {
     fun isEmpty(): Boolean =
-        series.isEmpty() && lessons.isEmpty() && keywords.isEmpty() &&
-            scripture.isEmpty() && books.isEmpty()
+        series.isEmpty() && lessons.isEmpty() && keywords.isEmpty() && scripture.isEmpty()
 
     fun summaryLine(): String {
         if (isEmpty()) return "No matches"
         val parts = mutableListOf<String>()
         if (series.isNotEmpty()) parts += "${series.size} series"
         if (lessons.isNotEmpty()) parts += "${lessons.size} lessons"
-        if (books.isNotEmpty()) parts += "${books.size} books"
         if (scripture.isNotEmpty()) {
             parts += if (!scriptureLabel.isNullOrBlank()) scriptureLabel else "${scripture.size} scripture"
         }
@@ -374,6 +335,6 @@ data class EnhanceStatus(
     val pending: Boolean,
 )
 
-enum class StudyPanel { Bible, Wcf, Institutes, Book }
+enum class StudyPanel { Bible, Wcf, Institutes }
 
 enum class KjvMode { Auto, Manual, Hide }

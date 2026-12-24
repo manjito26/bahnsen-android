@@ -7,7 +7,6 @@ import com.bahnseninstitute.android.BahnsenApplication
 import com.bahnseninstitute.android.data.bible.BibleCanon
 import com.bahnseninstitute.android.data.local.LessonWithProgress
 import com.bahnseninstitute.android.data.local.SeriesEntity
-import com.bahnseninstitute.android.data.remote.BookSummaryDto
 import com.bahnseninstitute.android.data.remote.InstitutesCatalogDto
 import com.bahnseninstitute.android.data.remote.KjvMode
 import com.bahnseninstitute.android.data.remote.PassageDto
@@ -36,7 +35,6 @@ data class LibraryUiState(
     val viewMode: LibraryViewMode = LibraryViewMode.Split,
     val phoneTab: PhoneTab = PhoneTab.Search,
     val settingsOpen: Boolean = false,
-    val booksOpen: Boolean = false,
     val bibleExpanded: Boolean = false,
     val stageExpanded: Boolean = false,
     val readMode: Boolean = true,
@@ -57,9 +55,6 @@ data class LibraryUiState(
     val institutesVersion: String = "beveridge",
     val institutesBook: Int = 1,
     val institutesChapter: Int = 1,
-    val books: List<BookSummaryDto> = emptyList(),
-    val bookChapterText: List<String> = emptyList(),
-    val bookTitle: String? = null,
 )
 
 class LibraryViewModel(application: Application) : AndroidViewModel(application) {
@@ -99,9 +94,6 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             }
             container.studyRepository.institutesCatalog("beveridge").onSuccess { cat ->
                 _ui.value = _ui.value.copy(institutesCatalog = cat)
-            }
-            container.studyRepository.books().onSuccess { books ->
-                _ui.value = _ui.value.copy(books = books)
             }
         }
         viewModelScope.launch {
@@ -227,16 +219,11 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 _ui.value.institutesChapter,
                 _ui.value.institutesVersion,
             )
-            StudyPanel.Book -> setBooksOpen(true)
         }
     }
 
     fun setSettingsOpen(open: Boolean) {
         _ui.value = _ui.value.copy(settingsOpen = open)
-    }
-
-    fun setBooksOpen(open: Boolean) {
-        _ui.value = _ui.value.copy(booksOpen = open)
     }
 
     fun setStageExpanded(open: Boolean) {
@@ -335,20 +322,6 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun openBookChapter(bookId: String, chapter: Int, title: String) {
-        viewModelScope.launch {
-            container.studyRepository.bookChapter(bookId, chapter).onSuccess { ch ->
-                _ui.value = _ui.value.copy(
-                    panel = StudyPanel.Book,
-                    bookChapterText = ch.paragraphs,
-                    bookTitle = ch.label ?: ch.title.ifBlank { title },
-                    booksOpen = false,
-                    kjvMode = KjvMode.Hide,
-                )
-            }
-        }
-    }
-
     fun playPath(
         mp3Path: String,
         title: String,
@@ -436,7 +409,6 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private fun followCaption(positionMs: Long, force: Boolean = false) {
         val state = _ui.value
         if (state.kjvMode != KjvMode.Auto || state.readMode) return
-        if (state.panel != StudyPanel.Bible && state.panel != StudyPanel.Wcf && state.panel != StudyPanel.Institutes) return
         val cues = state.cues
         if (cues.isEmpty()) return
         val idx = com.bahnseninstitute.android.data.srt.SrtParser.currentIndex(cues, positionMs)
@@ -475,7 +447,6 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                         setInstitutes(book, p.chapter ?: 1)
                     }
                 }
-                else -> Unit
             }
         }
     }

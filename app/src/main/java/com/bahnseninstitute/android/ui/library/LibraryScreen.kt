@@ -112,20 +112,6 @@ fun LibraryScreen(
                 }
             }
         },
-        booksSheet = {
-            if (ui.booksOpen) {
-                ModalBottomSheet(
-                    onDismissRequest = { vm.setBooksOpen(false) },
-                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                ) {
-                    BooksSheet(
-                        ui = ui,
-                        actions = libraryActionsFrom(vm),
-                        modifier = Modifier.navigationBarsPadding().imePadding(),
-                    )
-                }
-            }
-        },
         bibleSheet = {
             if (ui.bibleExpanded) {
                 ModalBottomSheet(
@@ -154,7 +140,6 @@ fun LibraryContent(
     modifier: Modifier = Modifier,
     updaterSlot: @Composable () -> Unit = {},
     settingsSheet: @Composable () -> Unit = {},
-    booksSheet: @Composable () -> Unit = {},
     bibleSheet: @Composable () -> Unit = {},
 ) {
     val paper = Brush.verticalGradient(listOf(Portal.PaperTop, Portal.Paper, Portal.PaperBottom))
@@ -242,7 +227,6 @@ fun LibraryContent(
         }
     }
     settingsSheet()
-    booksSheet()
     bibleSheet()
 }
 
@@ -675,17 +659,6 @@ private fun IndexCard(
                     parents.forEach { item ->
                         SeriesIndexRow(item, actions, false)
                     }
-                    Text(
-                        "Books",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag(LibraryTags.INDEX_BOOKS)
-                            .clickable(onClick = actions.onOpenBooks)
-                            .padding(16.dp),
-                        fontFamily = DmSansFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Portal.Crimson,
-                    )
                 }
             }
             if (nestedScroll) {
@@ -742,12 +715,6 @@ private fun SearchResultsColumn(
         section("Lessons")
         results.lessons.forEach { hit ->
             SearchLessonRow(hit, playingPath, actions)
-        }
-    }
-    if (results.books.isNotEmpty()) {
-        section("Books")
-        results.books.forEach { hit ->
-            ResultRow(hit.title, hit.seriesName ?: hit.bibleText, false, { actions.onOpenBooks() })
         }
     }
     results.keywords.groupBy { it.seriesName.orEmpty() }.forEach { (seriesName, hits) ->
@@ -898,33 +865,4 @@ private fun KeywordRow(hit: SearchHit, playingPath: String, actions: LibraryActi
         },
         compact = true,
     )
-}
-
-@Composable
-internal fun BooksSheet(ui: LibraryUiState, actions: LibraryActions, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth().padding(16.dp)) {
-        Text("Bahnsen Books", fontFamily = LiterataFamily, fontWeight = FontWeight.SemiBold, fontSize = 20.sp)
-        Text(
-            "Experimental study texts from the portal /books API.",
-            color = Portal.Muted,
-            fontFamily = DmSansFamily,
-            fontSize = 13.sp,
-            modifier = Modifier.padding(bottom = 12.dp),
-        )
-        ui.books.forEach { book ->
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable { actions.onOpenBookChapter(book.id, 1, book.title) }
-                    .padding(vertical = 10.dp),
-            ) {
-                Text(book.title, fontFamily = DmSansFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                Text(
-                    listOfNotNull(book.author, "${book.chapterCount} chapters").joinToString(" · "),
-                    color = Portal.Muted,
-                    fontSize = 12.sp,
-                )
-            }
-        }
-    }
 }

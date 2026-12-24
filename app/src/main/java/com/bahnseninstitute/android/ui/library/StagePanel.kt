@@ -561,7 +561,6 @@ private fun CompactBibleBar(ui: LibraryUiState, actions: LibraryActions) {
                     actions.onSetInstitutes(ui.institutesBook, it.toInt(), ui.institutesVersion)
                 }
             }
-            StudyPanel.Book -> Unit
         }
         PortalButton(
             "A",
@@ -591,14 +590,8 @@ internal fun BiblePassageSheet(ui: LibraryUiState, actions: LibraryActions, modi
             fontSize = 18.sp,
         )
         Spacer(Modifier.height(8.dp))
-        if (ui.panel == StudyPanel.Book) {
-            ui.bookChapterText.forEach { para ->
-                Text(para, color = Portal.InkSoft, fontFamily = LiterataFamily, fontSize = 15.sp, modifier = Modifier.padding(bottom = 10.dp))
-            }
-        } else {
-            verses.forEach { verse ->
-                VerseLine(verse, verse.verse == currentVerse && ui.panel == StudyPanel.Bible)
-            }
+        verses.forEach { verse ->
+            VerseLine(verse, verse.verse == currentVerse && ui.panel == StudyPanel.Bible)
         }
     }
 }
@@ -609,8 +602,7 @@ private fun PanelPicker(ui: LibraryUiState, actions: LibraryActions) {
     val label = when (ui.panel) {
         StudyPanel.Wcf -> "WCF"
         StudyPanel.Institutes -> "INST"
-        StudyPanel.Book -> "BOOK"
-        else -> ui.translation.uppercase()
+        StudyPanel.Bible -> ui.translation.uppercase()
     }
     Box {
         PortalButton(
@@ -650,14 +642,6 @@ private fun PanelPicker(ui: LibraryUiState, actions: LibraryActions) {
                     open = false
                 },
                 modifier = Modifier.testTag(LibraryTags.BIBLE_PANEL_INST),
-            )
-            DropdownMenuItem(
-                text = { Text("Books") },
-                onClick = {
-                    actions.onSetStudyPanel(StudyPanel.Book)
-                    open = false
-                },
-                modifier = Modifier.testTag(LibraryTags.BIBLE_PANEL_BOOKS),
             )
         }
     }

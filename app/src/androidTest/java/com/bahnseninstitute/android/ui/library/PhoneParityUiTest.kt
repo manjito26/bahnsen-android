@@ -100,6 +100,7 @@ class PhoneParityUiTest {
         compose.onNodeWithTag(LibraryTags.CONTINUE_CARD).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.INDEX_CARD).assertIsDisplayed()
         compose.onAllNodesWithTag(LibraryTags.INDEX_SERIES)[0].assertIsDisplayed()
+        assertNoBooksSection()
         assertHeaderButtonsOnScreen(
             LibraryTags.HEADER_SEARCH_TAB,
             LibraryTags.HEADER_PLAYER_TAB,
@@ -145,6 +146,7 @@ class PhoneParityUiTest {
         compose.onNodeWithTag(LibraryTags.INDEX_CARD).assertIsDisplayed()
         assertNoSermonAudioUi()
         assertNoDownloadOnPhone()
+        assertNoBooksSection()
         compose.onNodeWithTag(LibraryTags.SEARCH_CLEAR).performClick()
         assertTrue(cleared)
     }
@@ -328,11 +330,58 @@ class PhoneParityUiTest {
         assertPlayerControlsClearOfSeekbar()
         compose.onNodeWithTag(LibraryTags.PLAYER_SPEED).assertIsDisplayed().performClick()
         compose.onNodeWithTag(LibraryTags.BIBLE_TRANSLATION).assertIsDisplayed().performClick()
+        compose.onNodeWithTag(LibraryTags.BIBLE_PANEL_WCF).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.BIBLE_PANEL_INST).assertIsDisplayed()
+        assertNoBooksSection()
         assertTrue(play == 1)
         assertTrue(enhance == 1)
         assertTrue(skip == 2)
         assertTrue(read == 1)
         assertTrue(bible == 1)
+    }
+
+    @Test
+    fun indexHasNoBooksSection() {
+        compose.setContent {
+            PhoneFrame {
+                LibraryContent(
+                    ui = LibraryUiState(),
+                    series = sampleSeries(),
+                    history = emptyList(),
+                    nowPlaying = NowPlaying(),
+                    openedLessons = emptyList(),
+                    actions = LibraryActions(),
+                )
+            }
+        }
+        compose.onNodeWithTag(LibraryTags.INDEX_CARD).assertIsDisplayed()
+        compose.onAllNodesWithTag(LibraryTags.INDEX_SERIES)[0].assertIsDisplayed()
+        assertNoBooksSection()
+    }
+
+    @Test
+    fun studyMenuKeepsTranslationsWithoutBooks() {
+        compose.setContent {
+            PhoneFrame {
+                LibraryContent(
+                    ui = playerUi(),
+                    series = sampleSeries(),
+                    history = emptyList(),
+                    nowPlaying = samplePlaying(isPlaying = true),
+                    openedLessons = sampleLessons(),
+                    actions = LibraryActions(),
+                )
+            }
+        }
+        compose.onNodeWithTag(LibraryTags.BIBLE_TRANSLATION).assertIsDisplayed().performClick()
+        compose.onNodeWithTag(LibraryTags.BIBLE_PANEL_WCF).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.BIBLE_PANEL_INST).assertIsDisplayed()
+        compose.onNode(hasText("NKJV")).assertIsDisplayed()
+        compose.onNode(hasText("KJV")).assertIsDisplayed()
+        compose.onNode(hasText("ASV")).assertIsDisplayed()
+        compose.onNode(hasText("WCF")).assertIsDisplayed()
+        compose.onNode(hasText("Institutes")).assertIsDisplayed()
+        assertNoBooksSection()
     }
 
     @Test
@@ -399,6 +448,14 @@ class PhoneParityUiTest {
         compose.onNode(hasText("SermonAudio", substring = true, ignoreCase = true)).assertDoesNotExist()
         compose.onNode(hasText("sermonaudio.com", substring = true, ignoreCase = true)).assertDoesNotExist()
         compose.onNodeWithTag("library.header.sa").assertDoesNotExist()
+    }
+
+    private fun assertNoBooksSection() {
+        compose.onNodeWithTag(LibraryTags.INDEX_BOOKS).assertDoesNotExist()
+        compose.onNodeWithTag(LibraryTags.BIBLE_PANEL_BOOKS).assertDoesNotExist()
+        compose.onNode(hasText("Books")).assertDoesNotExist()
+        compose.onNode(hasText("BOOKS")).assertDoesNotExist()
+        compose.onNode(hasText("Bahnsen Books")).assertDoesNotExist()
     }
 
     private fun assertPlayerControlsClearOfSeekbar() {

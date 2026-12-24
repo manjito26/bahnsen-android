@@ -73,7 +73,6 @@ object SearchParser {
         val lessons = mutableListOf<SearchHit>()
         val keywords = mutableListOf<SearchHit>()
         val scripture = mutableListOf<SearchHit>()
-        val books = mutableListOf<SearchHit>()
 
         fun bucketOf(categoryId: String?, item: SearchItemDto): String {
             val kind = (item.kind ?: item.matchKind ?: item.category ?: item.source ?: categoryId).orEmpty().lowercase()
@@ -81,7 +80,7 @@ object SearchParser {
                 kind.contains("series") -> "series"
                 kind.contains("keyword") || kind == "word" -> "keywords"
                 kind.contains("scripture") || kind.contains("reference") -> "scripture"
-                kind.contains("book") -> "books"
+                kind.contains("book") -> "skip"
                 kind.contains("lesson") -> "lessons"
                 !item.mp3Path.isNullOrBlank() && item.timestamp != null -> "keywords"
                 !item.mp3Path.isNullOrBlank() -> "lessons"
@@ -96,7 +95,7 @@ object SearchParser {
                 "series" -> series += hit
                 "keywords" -> keywords += hit
                 "scripture" -> scripture += hit
-                "books" -> books += hit
+                "skip", "books" -> Unit
                 else -> lessons += hit
             }
         }
@@ -110,8 +109,6 @@ object SearchParser {
             dto.indexMatches.forEach { item ->
                 add(if (item.kind == "lesson" || !item.mp3Path.isNullOrBlank()) "lessons" else "series", item)
             }
-            dto.bookNameMatches.forEach { add("books", it) }
-            dto.bookMatches.forEach { add("books", it) }
             dto.referenceMatches.forEach { add("scripture", it) }
             dto.matches.forEach { add("keywords", it) }
             dto.suggestions.forEach { add(it.category ?: it.kind, it) }
@@ -122,7 +119,6 @@ object SearchParser {
             lessons = lessons.distinctBy { it.mp3Path ?: it.title },
             keywords = keywords.distinctBy { "${it.mp3Path}|${it.timestampSec}|${it.text}" },
             scripture = scripture,
-            books = books.distinctBy { it.bookId ?: it.title },
             phrase = dto.phrase ?: dto.originalPhrase.orEmpty(),
             correctedPhrase = dto.correctedPhrase,
             scriptureLabel = dto.searchReference?.label,
