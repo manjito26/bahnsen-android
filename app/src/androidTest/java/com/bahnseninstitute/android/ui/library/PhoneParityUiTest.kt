@@ -18,6 +18,8 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -34,12 +36,19 @@ import com.bahnseninstitute.android.data.remote.PassageVerseDto
 import com.bahnseninstitute.android.data.remote.SearchHit
 import com.bahnseninstitute.android.data.remote.SearchResults
 import com.bahnseninstitute.android.data.srt.SrtCue
+import com.bahnseninstitute.android.data.update.AppUpdater
+import com.bahnseninstitute.android.data.update.LatestRelease
+import com.bahnseninstitute.android.data.update.UpdateUiState
 import com.bahnseninstitute.android.player.NowPlaying
+import com.bahnseninstitute.android.ui.settings.SettingsUpdateSection
 import com.bahnseninstitute.android.ui.theme.BahnsenTheme
+import com.bahnseninstitute.android.ui.update.UpdateBanner
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 import java.io.FileInputStream
 
 @RunWith(AndroidJUnit4::class)
@@ -100,6 +109,7 @@ class PhoneParityUiTest {
         compose.onNodeWithTag(LibraryTags.CONTINUE_CARD).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.INDEX_CARD).assertIsDisplayed()
         compose.onAllNodesWithTag(LibraryTags.INDEX_SERIES)[0].assertIsDisplayed()
+        assertNoBooksSection()
         assertHeaderButtonsOnScreen(
             LibraryTags.HEADER_SEARCH_TAB,
             LibraryTags.HEADER_PLAYER_TAB,
@@ -145,6 +155,7 @@ class PhoneParityUiTest {
         compose.onNodeWithTag(LibraryTags.INDEX_CARD).assertIsDisplayed()
         assertNoSermonAudioUi()
         assertNoDownloadOnPhone()
+        assertNoBooksSection()
         compose.onNodeWithTag(LibraryTags.SEARCH_CLEAR).performClick()
         assertTrue(cleared)
     }
@@ -328,11 +339,58 @@ class PhoneParityUiTest {
         assertPlayerControlsClearOfSeekbar()
         compose.onNodeWithTag(LibraryTags.PLAYER_SPEED).assertIsDisplayed().performClick()
         compose.onNodeWithTag(LibraryTags.BIBLE_TRANSLATION).assertIsDisplayed().performClick()
+        compose.onNodeWithTag(LibraryTags.BIBLE_PANEL_WCF).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.BIBLE_PANEL_INST).assertIsDisplayed()
+        assertNoBooksSection()
         assertTrue(play == 1)
         assertTrue(enhance == 1)
         assertTrue(skip == 2)
         assertTrue(read == 1)
         assertTrue(bible == 1)
+    }
+
+    @Test
+    fun indexHasNoBooksSection() {
+        compose.setContent {
+            PhoneFrame {
+                LibraryContent(
+                    ui = LibraryUiState(),
+                    series = sampleSeries(),
+                    history = emptyList(),
+                    nowPlaying = NowPlaying(),
+                    openedLessons = emptyList(),
+                    actions = LibraryActions(),
+                )
+            }
+        }
+        compose.onNodeWithTag(LibraryTags.INDEX_CARD).assertIsDisplayed()
+        compose.onAllNodesWithTag(LibraryTags.INDEX_SERIES)[0].assertIsDisplayed()
+        assertNoBooksSection()
+    }
+
+    @Test
+    fun studyMenuKeepsTranslationsWithoutBooks() {
+        compose.setContent {
+            PhoneFrame {
+                LibraryContent(
+                    ui = playerUi(),
+                    series = sampleSeries(),
+                    history = emptyList(),
+                    nowPlaying = samplePlaying(isPlaying = true),
+                    openedLessons = sampleLessons(),
+                    actions = LibraryActions(),
+                )
+            }
+        }
+        compose.onNodeWithTag(LibraryTags.BIBLE_TRANSLATION).assertIsDisplayed().performClick()
+        compose.onNodeWithTag(LibraryTags.BIBLE_PANEL_WCF).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.BIBLE_PANEL_INST).assertIsDisplayed()
+        compose.onAllNodesWithText("NKJV").onFirst().assertIsDisplayed()
+        compose.onAllNodesWithText("KJV").onFirst().assertIsDisplayed()
+        compose.onAllNodesWithText("ASV").onFirst().assertIsDisplayed()
+        compose.onAllNodesWithText("WCF").onFirst().assertIsDisplayed()
+        compose.onAllNodesWithText("Institutes").onFirst().assertIsDisplayed()
+        assertNoBooksSection()
     }
 
     @Test
@@ -362,6 +420,68 @@ class PhoneParityUiTest {
         compose.onNodeWithTag(LibraryTags.SETTINGS_CHECK).assertIsDisplayed()
         assertNoSermonAudioUi()
         capture("04-settings")
+    }
+
+    @Test
+    fun slimMainUpdateBarIsSingleRowWithUpdateNowAndNoThanks() {
+        val updater = FakeAppUpdater(UpdateUiState.Available(sampleRelease()))
+        compose.setContent {
+            PhoneFrame {
+                LibraryContent(
+                    ui = LibraryUiState(),
+                    series = sampleSeries(),
+                    history = emptyList(),
+                    nowPlaying = NowPlaying(),
+                    openedLessons = emptyList(),
+                    actions = LibraryActions(),
+                    updaterSlot = { UpdateBanner(updater) },
+                )
+            }
+        }
+        compose.onNodeWithTag(LibraryTags.UPDATE_BANNER).assertIsDisplayed()
+        compose.onNode(hasText("v0.4.3 available")).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.UPDATE_NOW).assertIsDisplayed().performClick()
+        compose.onNode(hasText("Skip")).assertDoesNotExist()
+        compose.onNode(hasText("Later")).assertDoesNotExist()
+        val bar = compose.onNodeWithTag(LibraryTags.UPDATE_BANNER).getUnclippedBoundsInRoot()
+        assertTrue("update bar must stay slim, height=${bar.bottom - bar.top}", bar.bottom - bar.top <= 48.dp)
+        assertTrue("Update now must start download", updater.downloadClicks == 1)
+        compose.onNodeWithTag(LibraryTags.UPDATE_DISMISS).assertIsDisplayed().performClick()
+        assertTrue("No thanks must dismiss the bar", updater.laterClicks == 1)
+        compose.onNodeWithTag(LibraryTags.UPDATE_BANNER).assertDoesNotExist()
+    }
+
+    @Test
+    fun settingsShowsUpdateNowAndInstallFlow() {
+        val updater = FakeAppUpdater(UpdateUiState.Available(sampleRelease()))
+        compose.setContent {
+            PhoneFrame {
+                SettingsUpdateSection(updater)
+            }
+        }
+        compose.onNodeWithTag(LibraryTags.SETTINGS_CHECK).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.SETTINGS_UPDATE_NOW).assertIsDisplayed().performClick()
+        assertTrue("Settings Update now must download", updater.downloadClicks == 1)
+
+        updater.set(UpdateUiState.Downloading(sampleRelease(), 40, 100))
+        compose.waitForIdle()
+        compose.onNodeWithTag(LibraryTags.SETTINGS_UPDATE_PROGRESS).assertIsDisplayed()
+        compose.onAllNodesWithText("Downloading 40%").onFirst().assertIsDisplayed()
+
+        updater.set(UpdateUiState.Verifying(sampleRelease()))
+        compose.waitForIdle()
+        compose.onNodeWithTag(LibraryTags.SETTINGS_UPDATE_PROGRESS).assertIsDisplayed()
+        compose.onAllNodesWithText("Verifying SHA-256…").onFirst().assertIsDisplayed()
+
+        updater.set(UpdateUiState.ReadyToInstall(sampleRelease(), File("app.apk")))
+        compose.waitForIdle()
+        compose.onNodeWithTag(LibraryTags.SETTINGS_INSTALL).assertIsDisplayed().performClick()
+        assertTrue("Settings Install now must install", updater.installClicks == 1)
+
+        updater.set(UpdateUiState.NeedsInstallPermission(sampleRelease(), File("app.apk")))
+        compose.waitForIdle()
+        compose.onNodeWithTag(LibraryTags.SETTINGS_ALLOW_UNKNOWN).assertIsDisplayed().performClick()
+        assertTrue("Settings Allow unknown apps must call install()", updater.installClicks == 2)
     }
 
     @Test
@@ -399,6 +519,14 @@ class PhoneParityUiTest {
         compose.onNode(hasText("SermonAudio", substring = true, ignoreCase = true)).assertDoesNotExist()
         compose.onNode(hasText("sermonaudio.com", substring = true, ignoreCase = true)).assertDoesNotExist()
         compose.onNodeWithTag("library.header.sa").assertDoesNotExist()
+    }
+
+    private fun assertNoBooksSection() {
+        compose.onNodeWithTag(LibraryTags.INDEX_BOOKS).assertDoesNotExist()
+        compose.onNodeWithTag(LibraryTags.BIBLE_PANEL_BOOKS).assertDoesNotExist()
+        compose.onNode(hasText("Books")).assertDoesNotExist()
+        compose.onNode(hasText("BOOKS")).assertDoesNotExist()
+        compose.onNode(hasText("Bahnsen Books")).assertDoesNotExist()
     }
 
     private fun assertPlayerControlsClearOfSeekbar() {
@@ -495,6 +623,45 @@ class PhoneParityUiTest {
 }
 
 private const val SCREENSHOT_DIR = "/sdcard/Download/bahnsen-screenshots"
+
+private fun sampleRelease() = LatestRelease(
+    versionCode = 7,
+    versionName = "0.4.3",
+    apkUrl = "https://example.com/app.apk",
+    sha256 = "a".repeat(64),
+    sizeBytes = 100,
+)
+
+private class FakeAppUpdater(
+    initial: UpdateUiState,
+) : AppUpdater {
+    override val supported: Boolean = true
+    private val _state = MutableStateFlow(initial)
+    override val state = _state
+    var downloadClicks = 0
+    var installClicks = 0
+    var laterClicks = 0
+
+    fun set(value: UpdateUiState) {
+        _state.value = value
+    }
+
+    override suspend fun check(force: Boolean) = Unit
+    override suspend fun download() {
+        downloadClicks++
+    }
+    override fun install() {
+        installClicks++
+    }
+    override fun later() {
+        laterClicks++
+        _state.value = UpdateUiState.Idle
+    }
+    override fun skip() = Unit
+    override fun dismissMessage() {
+        _state.value = UpdateUiState.Idle
+    }
+}
 
 @androidx.compose.runtime.Composable
 private fun PhoneFrame(content: @androidx.compose.runtime.Composable () -> Unit) {

@@ -1,24 +1,39 @@
 package com.bahnseninstitute.android.ui.update
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bahnseninstitute.android.data.update.AppUpdater
 import com.bahnseninstitute.android.data.update.UpdateUiState
+import com.bahnseninstitute.android.ui.library.LibraryTags
+import com.bahnseninstitute.android.ui.library.PortalButton
+import com.bahnseninstitute.android.ui.theme.DmSansFamily
+import com.bahnseninstitute.android.ui.theme.Portal
 import kotlinx.coroutines.launch
 
 @Composable
@@ -27,62 +42,154 @@ fun UpdateBanner(updater: AppUpdater) {
     val state by updater.state.collectAsStateWithLifecycle(UpdateUiState.Idle)
     val scope = rememberCoroutineScope()
     when (val s = state) {
-        is UpdateUiState.Available -> Banner(s.release.versionName, s.release.releaseNotes) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = { updater.skip() }) { Text("Skip") }
-                TextButton(onClick = { updater.later() }) { Text("Later") }
-                Button(onClick = { scope.launch { updater.download() } }) { Text("Update") }
-            }
-        }
-        is UpdateUiState.Downloading -> Banner("Downloading ${s.release.versionName}", null) {
-            val total = s.total
-            if (total > 0) {
-                LinearProgressIndicator(
-                    progress = { (s.downloaded.toFloat() / total).coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                )
-            } else {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-            }
-        }
-        is UpdateUiState.ReadyToInstall -> Banner("Ready to install ${s.release.versionName}", s.release.releaseNotes) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = { updater.later() }) { Text("Later") }
-                Button(onClick = { updater.install() }) { Text("Install") }
-            }
-        }
-        is UpdateUiState.NeedsInstallPermission -> Banner(
-            "Allow installing updates",
-            "Android needs permission to install APKs from this app.",
-        ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = { updater.later() }) { Text("Later") }
-                Button(onClick = { updater.install() }) { Text("Open settings") }
-            }
-        }
-        is UpdateUiState.Error -> Banner("Update error", s.message) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = { updater.dismissMessage() }) { Text("Dismiss") }
-            }
-        }
-        UpdateUiState.UpToDate -> Banner("You're up to date", null) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = { updater.dismissMessage() }) { Text("OK") }
-            }
-        }
+        is UpdateUiState.Available -> SlimUpdateBar(
+            label = "v${s.release.versionName} available",
+            primary = "Update now",
+            primaryTag = LibraryTags.UPDATE_NOW,
+            onPrimary = { scope.launch { updater.download() } },
+            dismiss = "No thanks",
+            onDismiss = { updater.later() },
+        )
+        is UpdateUiState.Downloading -> SlimProgressBar(
+            label = downloadLabel(s.downloaded, s.total),
+            progress = progressFraction(s.downloaded, s.total),
+        )
+        is UpdateUiState.Verifying -> SlimProgressBar(
+            label = "Verifying SHA-256…",
+            progress = null,
+        )
+        is UpdateUiState.ReadyToInstall -> SlimUpdateBar(
+            label = "v${s.release.versionName} ready",
+            primary = "Install",
+            primaryTag = LibraryTags.UPDATE_NOW,
+            onPrimary = { updater.install() },
+            dismiss = "No thanks",
+            onDismiss = { updater.later() },
+        )
+        is UpdateUiState.NeedsInstallPermission -> SlimUpdateBar(
+            label = "Allow unknown apps",
+            primary = "Allow",
+            primaryTag = LibraryTags.UPDATE_NOW,
+            onPrimary = { updater.install() },
+            dismiss = "No thanks",
+            onDismiss = { updater.later() },
+        )
+        is UpdateUiState.Error -> SlimUpdateBar(
+            label = s.message,
+            primary = null,
+            primaryTag = LibraryTags.UPDATE_NOW,
+            onPrimary = {},
+            dismiss = "Dismiss",
+            onDismiss = { updater.dismissMessage() },
+        )
         else -> Unit
     }
 }
 
 @Composable
-private fun Banner(title: String, notes: String?, actions: @Composable () -> Unit) {
-    Surface(tonalElevation = 2.dp, color = MaterialTheme.colorScheme.secondaryContainer) {
-        Column(Modifier.fillMaxWidth().padding(12.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            if (!notes.isNullOrBlank()) {
-                Text(notes, style = MaterialTheme.typography.bodySmall, maxLines = 6)
+private fun SlimUpdateBar(
+    label: String,
+    primary: String?,
+    primaryTag: String,
+    onPrimary: () -> Unit,
+    dismiss: String,
+    onDismiss: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .testTag(LibraryTags.UPDATE_BANNER)
+            .background(Color.White)
+            .border(1.dp, Portal.Line)
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+            .height(32.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            label,
+            modifier = Modifier.weight(1f),
+            color = Portal.Ink,
+            fontFamily = DmSansFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 12.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (primary != null) {
+            PortalButton(
+                primary,
+                onPrimary,
+                background = Portal.Crimson,
+                height = 28.dp,
+                radius = 999.dp,
+                fontSize = 11.sp,
+                minWidth = 88.dp,
+                testTag = primaryTag,
+            )
+        }
+        Text(
+            dismiss,
+            color = Portal.Muted,
+            fontFamily = DmSansFamily,
+            fontSize = 12.sp,
+            maxLines = 1,
+            modifier = Modifier
+                .testTag(LibraryTags.UPDATE_DISMISS)
+                .clickable(role = Role.Button, onClickLabel = dismiss, onClick = onDismiss)
+                .padding(horizontal = 4.dp, vertical = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun SlimProgressBar(label: String, progress: Float?) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .testTag(LibraryTags.UPDATE_BANNER)
+            .background(Color.White)
+            .border(1.dp, Portal.Line)
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+            .height(32.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            label,
+            color = Portal.Ink,
+            fontFamily = DmSansFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 12.sp,
+            maxLines = 1,
+            modifier = Modifier.widthIn(max = 150.dp),
+        )
+        Box(Modifier.weight(1f).testTag(LibraryTags.UPDATE_PROGRESS)) {
+            if (progress != null) {
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(999.dp)),
+                    color = Portal.Crimson,
+                    trackColor = Portal.Line,
+                )
+            } else {
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(999.dp)),
+                    color = Portal.Crimson,
+                    trackColor = Portal.Line,
+                )
             }
-            actions()
         }
     }
 }
+
+internal fun downloadLabel(downloaded: Long, total: Long): String {
+    val percent = progressPercent(downloaded, total)
+    return if (percent != null) "Downloading $percent%" else "Downloading…"
+}
+
+internal fun progressPercent(downloaded: Long, total: Long): Int? =
+    if (total > 0) ((downloaded * 100) / total).toInt().coerceIn(0, 100) else null
+
+internal fun progressFraction(downloaded: Long, total: Long): Float? =
+    if (total > 0) (downloaded.toFloat() / total).coerceIn(0f, 1f) else null

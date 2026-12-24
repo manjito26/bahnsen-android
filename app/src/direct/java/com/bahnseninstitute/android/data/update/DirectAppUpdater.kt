@@ -84,9 +84,11 @@ class DirectAppUpdater(
         val dir = File(context.filesDir, "updates").apply { mkdirs() }
         cleanupOld(dir, keep = null)
         val apk = File(dir, "bahnsen-${release.versionName}.apk")
+        _state.value = UpdateUiState.Downloading(release, 0L, release.sizeBytes)
         try {
             withContext(Dispatchers.IO) {
                 downloadResumable(release, apk)
+                _state.value = UpdateUiState.Verifying(release)
                 if (!UpdateVerifier.matchesSha256(apk, release.sha256)) {
                     apk.delete()
                     throw IllegalStateException("SHA-256 mismatch; the download was discarded.")

@@ -1,9 +1,6 @@
 package com.bahnseninstitute.android.data.repo
 
 import com.bahnseninstitute.android.data.remote.BahnsenApi
-import com.bahnseninstitute.android.data.remote.BookChapterDto
-import com.bahnseninstitute.android.data.remote.BookDetailDto
-import com.bahnseninstitute.android.data.remote.BookSummaryDto
 import com.bahnseninstitute.android.data.remote.InstitutesCatalogDto
 import com.bahnseninstitute.android.data.remote.InstitutesVersionsDto
 import com.bahnseninstitute.android.data.remote.ParsePassageDto
@@ -54,13 +51,6 @@ class StudyRepository(private val api: BahnsenApi) {
 
     suspend fun parseInstitutes(text: String, version: String): Result<ParsePassageDto> =
         io { api.parseInstitutes(text, version) }
-
-    suspend fun books(): Result<List<BookSummaryDto>> = io { api.listBooks().books }
-
-    suspend fun book(id: String): Result<BookDetailDto> = io { api.book(id) }
-
-    suspend fun bookChapter(id: String, chapter: Int): Result<BookChapterDto> =
-        io { api.bookChapter(id, chapter) }
 
     suspend fun ttsStatus(): Result<TtsStatusDto> = io { api.ttsStatus() }
 

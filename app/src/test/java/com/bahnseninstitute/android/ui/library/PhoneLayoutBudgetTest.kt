@@ -30,6 +30,18 @@ class PhoneLayoutBudgetTest {
     }
 
     @Test
+    fun slimUpdateBarFits360dp() {
+        val pad = 20
+        val label = 148
+        val updateNow = 88
+        val noThanks = 72
+        val gaps = 8 * 2
+        val used = pad + label + updateNow + noThanks + gaps
+        assertThat(used).isAtMost(360)
+        assertThat(360 - used).isAtLeast(0)
+    }
+
+    @Test
     fun playerTabChromeLeavesTranscriptAndBibleBar() {
         val header = 56
         val row1 = 34

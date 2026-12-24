@@ -202,23 +202,6 @@ class BahnsenApi(
         return PassageParser.parseParseResponse(postJson(pathUrl("institutes", "parse"), payload))
     }
 
-    fun listBooks(): BooksListDto =
-        CatalogParser.json.decodeFromString(BooksListDto.serializer(), execute(request("books")))
-
-    fun book(bookId: String): BookDetailDto =
-        CatalogParser.json.decodeFromString(
-            BookDetailDto.serializer(),
-            execute(Request.Builder().url(pathUrl("books", bookId)).get().build()),
-        )
-
-    fun bookChapter(bookId: String, chapter: Int): BookChapterDto {
-        val url = pathUrl("books", "$bookId/chapter/$chapter")
-        return CatalogParser.json.decodeFromString(
-            BookChapterDto.serializer(),
-            execute(Request.Builder().url(url).get().build()),
-        )
-    }
-
     fun ttsStatus(): TtsStatusDto =
         CatalogParser.json.decodeFromString(TtsStatusDto.serializer(), execute(request("tts", "status")))
 

@@ -63,6 +63,14 @@ object LibraryTags {
     const val BIBLE_PANEL_BOOKS = "library.bible.books"
     const val SETTINGS_SHEET = "library.settings"
     const val SETTINGS_CHECK = "library.settings.check"
+    const val SETTINGS_UPDATE_NOW = "library.settings.updateNow"
+    const val SETTINGS_INSTALL = "library.settings.install"
+    const val SETTINGS_ALLOW_UNKNOWN = "library.settings.allowUnknown"
+    const val SETTINGS_UPDATE_PROGRESS = "library.settings.updateProgress"
+    const val UPDATE_BANNER = "library.update.banner"
+    const val UPDATE_NOW = "library.update.now"
+    const val UPDATE_DISMISS = "library.update.dismiss"
+    const val UPDATE_PROGRESS = "library.update.progress"
 }
 
 object PortalBreakpoints {
@@ -81,8 +89,6 @@ data class LibraryActions(
     val onOpenSettings: () -> Unit = {},
     val onSetBibleExpanded: (Boolean) -> Unit = {},
     val onCloseSettings: () -> Unit = {},
-    val onOpenBooks: () -> Unit = {},
-    val onCloseBooks: () -> Unit = {},
     val onOpenSeries: (String) -> Unit = {},
     val onBackToIndex: () -> Unit = {},
     val onPlayPath: (
@@ -109,7 +115,6 @@ data class LibraryActions(
     val onSetVerse: (Int) -> Unit = {},
     val onSetWcf: (Int, Int) -> Unit = { _, _ -> },
     val onSetInstitutes: (Int, Int, String?) -> Unit = { _, _, _ -> },
-    val onOpenBookChapter: (String, Int, String) -> Unit = { _, _, _ -> },
     val onPlayPause: () -> Unit = {},
     val onSeekBack: () -> Unit = {},
     val onSeekForward: () -> Unit = {},
@@ -145,8 +150,6 @@ fun libraryActionsFrom(vm: LibraryViewModel): LibraryActions {
         onOpenSettings = { vm.setSettingsOpen(true) },
         onSetBibleExpanded = vm::setBibleExpanded,
         onCloseSettings = { vm.setSettingsOpen(false) },
-        onOpenBooks = { vm.setBooksOpen(true) },
-        onCloseBooks = { vm.setBooksOpen(false) },
         onOpenSeries = { vm.openSeries(it) },
         onBackToIndex = vm::backToIndex,
         onPlayPath = { path, title, series, bible, sermon, start, highlight, read ->
@@ -168,7 +171,6 @@ fun libraryActionsFrom(vm: LibraryViewModel): LibraryActions {
         onSetInstitutes = { book, ch, version ->
             vm.setInstitutes(book, ch, version ?: vm.ui.value.institutesVersion)
         },
-        onOpenBookChapter = { id, n, title -> vm.openBookChapter(id, n, title) },
         onPlayPause = { player.playPause() },
         onSeekBack = { player.seekBack() },
         onSeekForward = { player.seekForward() },

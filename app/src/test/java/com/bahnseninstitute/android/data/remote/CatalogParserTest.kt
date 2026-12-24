@@ -85,4 +85,22 @@ class SearchParserTest {
         assertThat(results.lessons).hasSize(1)
         assertThat(results.lessons[0].mp3Path).endsWith("1.mp3")
     }
+
+    @Test
+    fun dropsPortalBookMatchesFromResults() {
+        val raw = """
+            {"book_matches":[{"kind":"book","title":"By This Standard","book_id":"bts","chapter_count":20}],
+             "book_name_matches":[{"kind":"book","title":"Always Ready","book_id":"ar"}],
+             "categories":[
+               {"id":"series","label":"Series","items":[{"kind":"series","name":"Covenant Theology","count":16}]},
+               {"id":"books","label":"Books","items":[{"kind":"book","title":"By This Standard","book_id":"bts"}]}
+             ]}
+        """.trimIndent()
+        val results = SearchParser.parse(raw)
+        assertThat(results.series).hasSize(1)
+        assertThat(results.lessons).isEmpty()
+        assertThat(results.keywords).isEmpty()
+        assertThat(results.summaryLine()).isEqualTo("1 series")
+        assertThat(results.summaryLine()).doesNotContain("book")
+    }
 }

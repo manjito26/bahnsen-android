@@ -37,7 +37,6 @@ Base URL: `https://portal.ascensionkirk.com/bahnsen`
 - `GET /kjv`, `POST /kjv/parse`, `GET /sermon_meta`
 - `GET /wcf`, `/wcf/catalog`, `POST /wcf/parse`
 - `GET /institutes`, `/institutes/versions`, `/institutes/catalog`, `POST /institutes/parse`
-- `GET /books`, `/books/{id}`, `/books/{id}/chapter/{n}`
 - `GET /download_txt/<path>`
 - `GET /tts/status`
 
@@ -49,19 +48,19 @@ Requirements: JDK 17+, Android SDK 35.
 ./gradlew testDirectDebugUnitTest assembleDirectDebug assemblePlayDebug
 ```
 
-Version is `0.4.1` / `versionCode 5` by default, overridable at build time:
+Version is `0.4.2` / `versionCode 6` by default, overridable at build time:
 
 ```bash
-./gradlew :app:assembleDirectRelease -PversionName=0.4.1 -PversionCode=5
+./gradlew :app:assembleDirectRelease -PversionName=0.4.2 -PversionCode=6
 ```
 
-The [release workflow](.github/workflows/release.yml) passes `-PversionName="${TAG#v}"` so a git tag `v0.4.1` stamps the APK `versionName` to match `latest.json`.
+The [release workflow](.github/workflows/release.yml) passes `-PversionName="${TAG#v}"` so a git tag `v0.4.2` stamps the APK `versionName` to match `latest.json`.
 
 CI runs JVM unit tests on every PR. A separate `emulator-test` job enables `/dev/kvm` on `ubuntu-latest`, then `reactivecircus/android-emulator-runner@v2` runs `connectedDirectDebugAndroidTest` on API 34 and uploads phone-layout screenshots.
 
 ## GitHub Releases & secrets
 
-Tag `v0.4.1`. The release workflow builds a signed `direct` APK and uploads:
+Tag `v0.4.2`. The release workflow builds a signed `direct` APK and uploads:
 
 - `bahnsen-android-direct-v<version>.apk`
 - `latest.json` (`versionCode`, `versionName`, `apkUrl`, `sha256`, `sizeBytes`, `minSdk`, `releaseNotes`)
@@ -70,7 +69,7 @@ Repository secrets: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PA
 
 The in-app updater (`direct` flavor) reads GitHub Releases `latest.json`, verifies SHA-256, and installs via `PackageInstaller` / FileProvider.
 
-## App features (v0.4.1)
+## App features (v0.4.2)
 
 - Phone chrome matches the live portal: `B` logo, **SEARCH | PLAYER** pill toggle, List, Settings (no SermonAudio brand, button, or link)
 - SEARCH tab: full-width search field, 50/50 Search / CLEAR, Continue Listening, scrolling Index, slim NOW PLAYING mini-bar (Play/Pause only)
@@ -80,11 +79,10 @@ The in-app updater (`direct` flavor) reads GitHub Releases `latest.json`, verifi
 - Continue Listening (last 40 lectures, `Series · #` subtitles, resume clocks, per-row remove, Clear)
 - Dark player stage: −5s / +5s, red Play/Pause, Enhance, 75–150% speed, crimson seek thumb
 - Caption stage (Literata cascade, gold current line, tap-to-seek) and full scrolling Read transcript
-- Built-in Bible dock: NKJV/KJV/ASV/WCF/Institutes/Books, book/chapter/verse, `A` opens the passage sheet
+- Built-in Bible dock: NKJV/KJV/ASV/WCF/Institutes, book/chapter/verse, `A` opens the passage sheet
 - WCF and Calvin’s Institutes panels from `/sermon_meta` + parse endpoints
-- Bahnsen Books (`/books`) study sheet
 - Background audio, lock-screen / Bluetooth controls, per-lecture resume
-- `direct` in-app APK updater as described above
+- `direct` in-app APK updater: slim home bar (`vX.Y.Z available` · **Update now** · **No thanks**) and Settings **Update now** / progress / Install / Allow unknown apps after **Check for updates**
 
 ## License
 
