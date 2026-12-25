@@ -32,12 +32,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bahnseninstitute.android.AppContainer
 import com.bahnseninstitute.android.BuildConfig
+import com.bahnseninstitute.android.R
 import com.bahnseninstitute.android.data.offline.AutoCacheLimit
 import com.bahnseninstitute.android.data.offline.formatLectureCount
 import com.bahnseninstitute.android.data.offline.formatStorage
@@ -59,9 +61,8 @@ fun SettingsScreen(container: AppContainer, modifier: Modifier = Modifier) {
             .verticalScroll(rememberScrollState()),
     ) {
         TopAppBar(title = { Text("Settings") })
-        ListItem(
-            headlineContent = { Text("Version") },
-            supportingContent = { Text("${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})") },
+        SettingsAboutHeader(
+            versionLabel = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
         )
         ListItem(
             headlineContent = { Text("Distribution") },
@@ -78,6 +79,19 @@ fun SettingsScreen(container: AppContainer, modifier: Modifier = Modifier) {
         }
         SettingsOfflineStorageSection(container)
     }
+}
+
+@Composable
+internal fun SettingsAboutHeader(
+    versionLabel: String,
+    modifier: Modifier = Modifier,
+    appName: String = stringResource(R.string.app_name),
+) {
+    ListItem(
+        headlineContent = { Text(appName) },
+        supportingContent = { Text(versionLabel) },
+        modifier = modifier.testTag(LibraryTags.SETTINGS_ABOUT),
+    )
 }
 
 @Composable

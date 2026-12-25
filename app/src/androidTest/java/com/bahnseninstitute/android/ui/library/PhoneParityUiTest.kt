@@ -50,6 +50,7 @@ import com.bahnseninstitute.android.data.update.AppUpdater
 import com.bahnseninstitute.android.data.update.LatestRelease
 import com.bahnseninstitute.android.data.update.UpdateUiState
 import com.bahnseninstitute.android.player.NowPlaying
+import com.bahnseninstitute.android.ui.settings.SettingsAboutHeader
 import com.bahnseninstitute.android.ui.settings.SettingsOfflineStorageCard
 import com.bahnseninstitute.android.ui.settings.SettingsUpdateSection
 import com.bahnseninstitute.android.ui.theme.BahnsenTheme
@@ -422,6 +423,9 @@ class PhoneParityUiTest {
             }
         }
         compose.onNodeWithTag(LibraryTags.HEADER_SPLIT).assertExists()
+        compose.onNodeWithTag(LibraryTags.HEADER_TITLE).assertExists()
+        compose.onNode(hasText("Bahnsen Collection")).assertExists()
+        compose.onNode(hasText("Bahnsen Library")).assertDoesNotExist()
         compose.onNodeWithTag(LibraryTags.PLAYER_DOWNLOAD).assertExists()
         compose.onNodeWithTag(LibraryTags.PLAYER_CONTROLS).assertExists()
         compose.onNodeWithTag(LibraryTags.PLAYER_ENHANCE).assertDoesNotExist()
@@ -691,6 +695,19 @@ class PhoneParityUiTest {
         compose.onNodeWithTag(LibraryTags.OFFLINE_FILTER).assertIsDisplayed()
         assertNoSermonAudioUi()
         assertNoDownloadOnPhone()
+    }
+
+    @Test
+    fun settingsShowsBahnsenCollectionAboutHeader() {
+        compose.setContent {
+            PhoneFrame {
+                SettingsAboutHeader(versionLabel = "Version 0.5.3 (11)")
+            }
+        }
+        compose.onNodeWithTag(LibraryTags.SETTINGS_ABOUT).assertIsDisplayed()
+        compose.onNode(hasText("Bahnsen Collection")).assertIsDisplayed()
+        compose.onNode(hasText("Version 0.5.3 (11)")).assertIsDisplayed()
+        compose.onNode(hasText("Bahnsen Library")).assertDoesNotExist()
     }
 
     @Test

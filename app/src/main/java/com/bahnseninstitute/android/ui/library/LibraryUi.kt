@@ -52,6 +52,7 @@ object LibraryTags {
     const val OFFLINE_STATUS = "library.offline.status"
     const val OFFLINE_ROW = "library.offline.row"
     const val PLAYER_SAVE_OFFLINE = "library.player.saveOffline"
+    const val SETTINGS_ABOUT = "library.settings.about"
     const val SETTINGS_OFFLINE = "library.settings.offline"
     const val SETTINGS_OFFLINE_USAGE = "library.settings.offline.usage"
     const val SETTINGS_OFFLINE_AUTO = "library.settings.offline.autoCache"
