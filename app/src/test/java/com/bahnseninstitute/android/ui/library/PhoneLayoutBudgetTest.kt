@@ -76,11 +76,15 @@ class PhoneLayoutBudgetTest {
         val controls = pad + skip + skip + enhance + speed + gaps
         assertThat(controls).isLessThan(360)
 
-        val rendered = 78
+        val original = 64
+        val rendered = 70
+        val pillPad = 8
+        val pill = original + rendered + pillPad
         val font = 30 * 2
         val view = 44
         val subtitleGaps = 8 * 4
-        val subtitleRow = pad + rendered + font + view + subtitleGaps
+        val subtitleRow = pad + pill + font + view + subtitleGaps
+        assertThat(pill).isLessThan(160)
         assertThat(subtitleRow).isLessThan(360)
     }
 }

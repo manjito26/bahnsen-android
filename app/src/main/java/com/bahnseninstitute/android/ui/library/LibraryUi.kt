@@ -69,6 +69,8 @@ object LibraryTags {
     const val PLAYER_PLAY = "library.player.play"
     const val PLAYER_SKIP_FORWARD = "library.player.skipForward"
     const val PLAYER_ENHANCE = "library.player.enhance"
+    const val PLAYER_AUDIO_PILL = "library.player.audioPill"
+    const val PLAYER_ORIGINAL = "library.player.original"
     const val PLAYER_RENDERED = "library.player.rendered"
     const val PLAYER_SPEED = "library.player.speed"
     const val PLAYER_SEEK = "library.player.seek"
