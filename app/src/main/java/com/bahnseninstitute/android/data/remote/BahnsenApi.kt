@@ -231,8 +231,13 @@ class BahnsenApi(
         CatalogParser.json.decodeFromString(TtsStatusDto.serializer(), execute(request("tts", "status")))
 
     fun ping(): Boolean = try {
-        execute(request("ping"))
-        true
+        val pingClient = client.newBuilder()
+            .connectTimeout(3, TimeUnit.SECONDS)
+            .readTimeout(4, TimeUnit.SECONDS)
+            .writeTimeout(3, TimeUnit.SECONDS)
+            .callTimeout(4, TimeUnit.SECONDS)
+            .build()
+        pingClient.newCall(request("ping")).execute().use { it.isSuccessful }
     } catch (_: Throwable) {
         false
     }
