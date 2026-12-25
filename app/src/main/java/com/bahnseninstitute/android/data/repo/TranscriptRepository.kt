@@ -2,6 +2,7 @@ package com.bahnseninstitute.android.data.repo
 
 import com.bahnseninstitute.android.data.local.AppDatabase
 import com.bahnseninstitute.android.data.local.TranscriptCacheEntity
+import com.bahnseninstitute.android.data.local.TranscriptDao
 import com.bahnseninstitute.android.data.remote.BahnsenApi
 import com.bahnseninstitute.android.data.remote.HttpException
 import com.bahnseninstitute.android.data.srt.SrtCue
@@ -11,10 +12,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class TranscriptRepository(
-    private val db: AppDatabase,
+    private val transcriptDao: TranscriptDao,
     private val api: BahnsenApi,
     private val offlineRepository: OfflineRepository? = null,
 ) {
+    constructor(
+        db: AppDatabase,
+        api: BahnsenApi,
+        offlineRepository: OfflineRepository? = null,
+    ) : this(db.transcriptDao(), api, offlineRepository)
+
     suspend fun cuesFor(
         mp3Path: String,
         fallbackUrls: List<String> = emptyList(),
@@ -22,21 +29,21 @@ class TranscriptRepository(
     ): Result<List<SrtCue>> =
         withContext(Dispatchers.IO) {
             val preferred = TranscriptCachePolicy.preferredUrl(fallbackUrls)
-            val cached = db.transcriptDao().get(mp3Path)
+            val cached = transcriptDao.get(mp3Path)
             if (TranscriptCachePolicy.isFresh(cached, preferred, force)) {
                 return@withContext Result.success(SrtParser.parse(cached!!.srtText))
             }
             try {
-                val fetched = api.fetchTranscript(mp3Path, fallbackUrls)
-                db.transcriptDao().upsert(
+                val fetched = api.fetchTranscriptWithSource(mp3Path, fallbackUrls)
+                transcriptDao.upsert(
                     TranscriptCacheEntity(
                         mp3Path = mp3Path,
-                        srtText = fetched,
+                        srtText = fetched.srtText,
                         fetchedAt = System.currentTimeMillis(),
-                        sourceUrl = preferred.orEmpty(),
+                        sourceUrl = fetched.actualUrl,
                     ),
                 )
-                Result.success(SrtParser.parse(fetched))
+                Result.success(SrtParser.parse(fetched.srtText))
             } catch (e: HttpException) {
                 staleCues(mp3Path, cached)
                     ?: if (e.code == 404) Result.success(emptyList()) else Result.failure(e)

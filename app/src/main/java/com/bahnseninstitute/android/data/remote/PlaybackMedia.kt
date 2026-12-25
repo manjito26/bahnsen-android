@@ -198,13 +198,26 @@ object PlaybackFallback {
     ): List<String> = audioChain(resolution, preferRendered, portalMediaUrl)
         .filterNot { isHls(it) }
 
+    const val AUDIO_RENDERED = "rendered"
+    const val AUDIO_ORIGINAL = "original"
+
     fun audioVersionOf(url: String): String {
         val path = url.substringBefore('#').substringBefore('?').lowercase()
-        return when {
-            "/v2/" in path -> "v2"
-            "/v1/" in path -> "v1"
-            else -> "portal"
-        }
+        return if (isRenderedAudioPath(path)) AUDIO_RENDERED else AUDIO_ORIGINAL
+    }
+
+    /** Treats legacy `"v2"` rows from older app versions as rendered audio. */
+    fun isRenderedVersion(version: String): Boolean {
+        val normalized = version.trim().lowercase()
+        return normalized == AUDIO_RENDERED || normalized == "v2"
+    }
+
+    fun matchesRequestedVersion(storedVersion: String, useRendered: Boolean): Boolean =
+        isRenderedVersion(storedVersion) == useRendered
+
+    private fun isRenderedAudioPath(path: String): Boolean {
+        if ("/v2/transcripts/" in path) return false
+        return "/v2/" in path || "/rendered/" in path
     }
 
     fun distinctNormalized(urls: List<String?>): List<String> {

@@ -63,16 +63,20 @@ class BahnsenApi(
         }
     }
 
-    fun fetchTranscript(mp3Path: String, fallbackUrls: List<String> = emptyList()): String {
-        val srtPath = srtPathFor(mp3Path)
-        val urls = fallbackUrls.filter { it.isNotBlank() }.ifEmpty {
-            lastPlayback?.takeIf { it.mp3Path == mp3Path }?.let {
-                PlaybackFallback.transcriptChain(it, audioUrl(srtPath).toString())
-            }.orEmpty()
-        }.ifEmpty {
-            listOf(audioUrl(srtPath).toString())
-        }
-        return fetchFirstSuccessful(urls)
+    fun fetchTranscript(mp3Path: String, fallbackUrls: List<String> = emptyList()): String =
+        fetchTranscriptWithSource(mp3Path, fallbackUrls).srtText
+
+    /**
+     * Walks [fallbackUrls] in order and returns the SRT plus the exact URL that
+     * actually returned HTTP 200 with a non-empty body — never the preferred URL
+     * when that preferred URL 404'd.
+     */
+    fun fetchTranscriptWithSource(
+        mp3Path: String,
+        fallbackUrls: List<String> = emptyList(),
+    ): FetchedTranscript {
+        val fetched = fetchFirstSuccessfulWithSource(transcriptUrlsFor(mp3Path, fallbackUrls))
+        return FetchedTranscript(srtText = fetched.body, actualUrl = fetched.url)
     }
 
     fun fetchLectureText(mp3Path: String): String {
@@ -250,13 +254,21 @@ class BahnsenApi(
         return execute(Request.Builder().url(url).post(body).build())
     }
 
-    internal fun fetchFirstSuccessful(urls: List<String>, requireNonBlank: Boolean = true): String {
+    internal fun fetchFirstSuccessful(urls: List<String>, requireNonBlank: Boolean = true): String =
+        fetchFirstSuccessfulWithSource(urls, requireNonBlank).body
+
+    internal fun fetchFirstSuccessfulWithSource(
+        urls: List<String>,
+        requireNonBlank: Boolean = true,
+    ): FetchedContent {
         var lastError: Throwable? = null
         for (raw in PlaybackFallback.distinctNormalized(urls)) {
             val httpUrl = MediaUrlNormalizer.toHttpUrl(raw) ?: continue
             try {
                 val body = execute(Request.Builder().url(httpUrl).get().build())
-                if (!requireNonBlank || body.isNotBlank()) return body
+                if (!requireNonBlank || body.isNotBlank()) {
+                    return FetchedContent(body = body, url = httpUrl.toString())
+                }
             } catch (t: Throwable) {
                 t.rethrowIfCancellation()
                 lastError = t
@@ -326,6 +338,17 @@ class BahnsenApi(
         throw lastError ?: IOException("No source returned content")
     }
 
+    private fun transcriptUrlsFor(mp3Path: String, fallbackUrls: List<String>): List<String> {
+        val srtPath = srtPathFor(mp3Path)
+        return fallbackUrls.filter { it.isNotBlank() }.ifEmpty {
+            lastPlayback?.takeIf { it.mp3Path == mp3Path }?.let {
+                PlaybackFallback.transcriptChain(it, audioUrl(srtPath).toString())
+            }.orEmpty()
+        }.ifEmpty {
+            listOf(audioUrl(srtPath).toString())
+        }
+    }
+
     private fun srtPathFor(mp3Path: String): String =
         mp3Path.replace(Regex("\\.mp3$", RegexOption.IGNORE_CASE), ".srt")
 
@@ -367,4 +390,14 @@ data class MediaDownloadResult(
     val url: String,
     val bytes: Long,
     val version: String,
+)
+
+data class FetchedContent(
+    val body: String,
+    val url: String,
+)
+
+data class FetchedTranscript(
+    val srtText: String,
+    val actualUrl: String,
 )

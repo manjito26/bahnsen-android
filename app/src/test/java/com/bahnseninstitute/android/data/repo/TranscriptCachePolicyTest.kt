@@ -51,6 +51,13 @@ class TranscriptCachePolicyTest {
     }
 
     @Test
+    fun cachedFallbackUrlIsNotFreshWhenPreferredIsDifferent() {
+        val cached = entry(sourceUrl = v2Transcripts)
+        assertThat(TranscriptCachePolicy.isFresh(cached, v2Audio)).isFalse()
+        assertThat(TranscriptCachePolicy.isFresh(cached, v2Transcripts)).isTrue()
+    }
+
+    @Test
     fun renderedAndOriginalPreferredUrlsDifferSoCuesReload() {
         val renderedPreferred = TranscriptCachePolicy.preferredUrl(listOf(v2Audio, v2Transcripts, v1))
         val originalPreferred = TranscriptCachePolicy.preferredUrl(listOf(v2Transcripts, v1))

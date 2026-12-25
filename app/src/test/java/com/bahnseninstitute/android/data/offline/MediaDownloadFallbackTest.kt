@@ -59,7 +59,7 @@ class MediaDownloadFallbackTest {
         assertThat(dest.exists()).isTrue()
         assertThat(dest.readText()).isEqualTo("ID3PORTAL")
         assertThat(result.bytes).isEqualTo(dest.length())
-        assertThat(result.version).isEqualTo("portal")
+        assertThat(result.version).isEqualTo("original")
         assertThat(File(dir, "audio.mp3.part").exists()).isFalse()
         val paths = (0 until server.requestCount).map { server.takeRequest().path }
         assertThat(paths[0]).contains("/v2/")

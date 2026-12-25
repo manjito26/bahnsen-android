@@ -98,6 +98,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private val emptyLessons = MutableStateFlow(emptyList<LessonWithProgress>())
     private var suggestJob: Job? = null
     private var cueFollowJob: Job? = null
+    private var transcriptJob: Job? = null
     private var lastFollowedCue = -1
     private var lastMetaPath: String? = null
     private var lastTranscriptKey: String? = null
@@ -458,7 +459,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun loadTranscript(path: String, fallbackUrls: List<String> = emptyList()) {
-        viewModelScope.launch {
+        transcriptJob?.cancel()
+        transcriptJob = viewModelScope.launch {
             container.transcriptRepository.cuesFor(path, fallbackUrls).onSuccess {
                 _ui.value = _ui.value.copy(cues = it)
             }
@@ -561,7 +563,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun transcriptKey(np: NowPlaying): String =
-        np.transcriptFallback.firstOrNull().orEmpty()
+        "${np.mp3Path}|${np.renderedAudioEnabled}|${np.transcriptFallback.firstOrNull().orEmpty()}"
 
     private fun reloadPassage(verse: Int? = _ui.value.verse, end: Int? = null) {
         val state = _ui.value

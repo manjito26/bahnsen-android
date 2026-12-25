@@ -21,7 +21,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         MetaEntity::class,
         OfflineMediaEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -66,9 +66,22 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v0.5.2: drop poisoned transcript rows that stored a preferred
+         * `v2/audio/...srt` URL even when that URL 404'd and the body came from
+         * `v2/transcripts`. Network cache only — progress and offline downloads stay.
+         */
+        const val TRANSCRIPT_CACHE_INVALIDATION_SQL = "DELETE FROM transcript_cache"
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(TRANSCRIPT_CACHE_INVALIDATION_SQL)
+            }
+        }
+
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "bahnsen.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .fallbackToDestructiveMigration()
                 .build()
     }

@@ -171,9 +171,12 @@ class PlaybackFallbackTest {
         assertThat(chain[1]).contains("/v1/")
         assertThat(chain[2]).contains("/bahnsen/audio/")
         assertThat(chain.none { PlaybackFallback.isHls(it) }).isTrue()
-        assertThat(PlaybackFallback.audioVersionOf(chain[0])).isEqualTo("v2")
-        assertThat(PlaybackFallback.audioVersionOf(chain[1])).isEqualTo("v1")
-        assertThat(PlaybackFallback.audioVersionOf(chain[2])).isEqualTo("portal")
+        assertThat(PlaybackFallback.audioVersionOf(chain[0])).isEqualTo("rendered")
+        assertThat(PlaybackFallback.audioVersionOf(chain[1])).isEqualTo("original")
+        assertThat(PlaybackFallback.audioVersionOf(chain[2])).isEqualTo("original")
+        assertThat(PlaybackFallback.matchesRequestedVersion("rendered", useRendered = true)).isTrue()
+        assertThat(PlaybackFallback.matchesRequestedVersion("v2", useRendered = true)).isTrue()
+        assertThat(PlaybackFallback.matchesRequestedVersion("original", useRendered = true)).isFalse()
     }
 
     @Test

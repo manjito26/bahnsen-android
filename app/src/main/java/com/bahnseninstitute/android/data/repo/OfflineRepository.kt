@@ -47,7 +47,7 @@ class OfflineRepository(
 
     suspend fun get(mp3Path: String): OfflineMediaEntity? = dao.get(mp3Path)
 
-    suspend fun localAudioFile(mp3Path: String): File? = withContext(Dispatchers.IO) {
+    suspend fun localMedia(mp3Path: String): OfflineMediaEntity? = withContext(Dispatchers.IO) {
         pruneExpired()
         val entry = dao.get(mp3Path) ?: return@withContext null
         val file = File(entry.audioPath)
@@ -55,8 +55,19 @@ class OfflineRepository(
             return@withContext null
         }
         touch(entry)
-        file
+        entry
     }
+
+    suspend fun localAudioFile(mp3Path: String, preferRendered: Boolean? = null): File? =
+        withContext(Dispatchers.IO) {
+            val entry = localMedia(mp3Path) ?: return@withContext null
+            if (preferRendered != null &&
+                !PlaybackFallback.matchesRequestedVersion(entry.audioVersion, preferRendered)
+            ) {
+                return@withContext null
+            }
+            File(entry.audioPath)
+        }
 
     suspend fun localSrtText(mp3Path: String): String? = withContext(Dispatchers.IO) {
         val entry = dao.get(mp3Path) ?: return@withContext null
@@ -209,11 +220,11 @@ class OfflineRepository(
                 preferRendered = useRendered,
             )
             runCatchingNonCancellation {
-                val text = api.fetchFirstSuccessful(srtUrls)
-                if (text.isNotBlank()) {
-                    srtDest.writeText(text, Charsets.UTF_8)
+                val fetched = api.fetchTranscriptWithSource(mp3Path, srtUrls)
+                if (fetched.srtText.isNotBlank()) {
+                    srtDest.writeText(fetched.srtText, Charsets.UTF_8)
                     srtPath = srtDest.absolutePath
-                    transcriptCache?.invoke(mp3Path, text, srtUrls.firstOrNull().orEmpty())
+                    transcriptCache?.invoke(mp3Path, fetched.srtText, fetched.actualUrl)
                 }
             }
             val doneAt = clock.now()

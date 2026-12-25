@@ -50,6 +50,22 @@ class BahnsenApiFallbackTest {
     }
 
     @Test
+    fun fetchTranscriptWithSourceRecordsTheUrlThatActuallyReturned200() {
+        server.enqueue(MockResponse().setResponseCode(404).setBody("no rendered srt"))
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody("1\n00:00:00,000 --> 00:00:02,000\nOriginal srt\n"),
+        )
+        val origin = server.url("/").toString().trimEnd('/')
+        val rendered = "$origin/file/bahnsen-institute-media/v2/audio/Zephaniah/a.srt"
+        val original = "$origin/file/bahnsen-institute-media/v2/transcripts/Zephaniah/a.srt"
+        val fetched = api.fetchTranscriptWithSource("Zephaniah/a.mp3", listOf(rendered, original))
+        assertThat(fetched.srtText).contains("Original srt")
+        assertThat(fetched.actualUrl).isEqualTo(original)
+        assertThat(fetched.actualUrl).isNotEqualTo(rendered)
+        assertThat(server.requestCount).isEqualTo(2)
+    }
+
+    @Test
     fun fetchTranscriptWalksV2ThenV1ThenPortalOn404() {
         server.enqueue(MockResponse().setResponseCode(404).setBody("no v2"))
         server.enqueue(MockResponse().setResponseCode(404).setBody("no v1"))
