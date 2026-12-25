@@ -72,6 +72,22 @@ class OfflineRepositoryTest {
     }
 
     @Test
+    fun localAudioFileHonorsRequestedRenderedVersion() = runBlocking {
+        val file = File(root, "ready.mp3").apply { writeText("AUDIO") }
+        dao.upsert(
+            media(
+                "a.mp3",
+                pinned = false,
+                audio = file.absolutePath,
+                version = "rendered",
+            ),
+        )
+        assertThat(repo.localAudioFile("a.mp3", preferRendered = true)!!.readText()).isEqualTo("AUDIO")
+        assertThat(repo.localAudioFile("a.mp3", preferRendered = false)).isNull()
+        assertThat(repo.localMedia("a.mp3")!!.audioVersion).isEqualTo("rendered")
+    }
+
+    @Test
     fun ttlEvictsUnpinnedButLeavesPinnedDownloads() = runBlocking {
         val pinnedFile = File(root, "pin.mp3").apply { writeText("PIN") }
         val autoFile = File(root, "auto.mp3").apply { writeText("AUTO") }
@@ -137,7 +153,7 @@ class OfflineRepositoryTest {
         assertThat(dao.get("keep.mp3")).isNotNull()
         assertThat(dao.get("new.mp3")!!.playable).isTrue()
         assertThat(dao.get("new.mp3")!!.pinned).isFalse()
-        assertThat(dao.get("new.mp3")!!.audioVersion).isAnyOf("v1", "portal")
+        assertThat(dao.get("new.mp3")!!.audioVersion).isEqualTo("original")
     }
 
     @Test
@@ -173,6 +189,7 @@ class OfflineRepositoryTest {
         expiresAt: Long? = if (pinned) null else cachedAt + OfflineCachePolicy.TTL_MS,
         size: Long = File(audio).length(),
         lastAccess: Long = cachedAt,
+        version: String = "original",
     ) = OfflineMediaEntity(
         mp3Path = path,
         title = path,
@@ -183,7 +200,7 @@ class OfflineRepositoryTest {
         sizeBytes = size,
         audioPath = audio,
         srtPath = null,
-        audioVersion = "v1",
+        audioVersion = version,
         pending = false,
         downloadPercent = 100,
         lastAccessAt = lastAccess,

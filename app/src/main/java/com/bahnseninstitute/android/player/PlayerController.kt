@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 data class NowPlaying(
     val mp3Path: String = "",
@@ -306,61 +307,86 @@ class PlayerController(
                 val storedSpeed = playbackPrefs().getFloat("speed", 1f)
                 val speed = nearestSpeed(storedSpeed)
 
-                if (!enhanceOn) {
-                    val local = withContext(Dispatchers.IO) {
-                        offlineRepository.localAudioFile(request.mp3Path)
+                val resolution = lastResolution?.takeIf { it.mp3Path == request.mp3Path }
+                    ?: withContext(Dispatchers.IO) {
+                        runCatching { api.resolvePlayback(request.mp3Path) }.getOrNull()
                     }
-                    if (local != null) {
-                        sourceWalker.reset(emptyList())
-                        lastMeta = request.copy(
-                            enhance = false,
-                            startAtMs = startAt,
+                if (resolution != null) lastResolution = resolution
+                val useRendered = PlaybackSourcePolicy.useRendered(preferRendered, resolution)
+                enhanceOn = requestedEnhance && !useRendered
+
+                val local = if (!enhanceOn) {
+                    withContext(Dispatchers.IO) { offlineRepository.localMedia(request.mp3Path) }
+                } else {
+                    null
+                }
+                val playLocal = PlaybackSourcePolicy.shouldPlayLocal(
+                    enhanceOn = enhanceOn,
+                    resolution = resolution,
+                    localVersion = local?.audioVersion,
+                    useRendered = useRendered,
+                )
+                if (playLocal && local != null) {
+                    val localFile = File(local.audioPath)
+                    sourceWalker.reset(emptyList())
+                    lastMeta = request.copy(
+                        enhance = false,
+                        startAtMs = startAt,
+                        preferRendered = preferRendered,
+                    )
+                    val c = awaitController()
+                    applyMediaItem(
+                        request,
+                        Uri.fromFile(localFile).toString(),
+                        MimeTypes.AUDIO_MPEG,
+                        startAt,
+                        usingStream = false,
+                        c,
+                    )
+                    c.playbackParameters = PlaybackParameters(speed, 1.0f)
+                    c.prepare()
+                    c.play()
+                    val transcriptFallback = if (resolution != null && resolution.hasAudio) {
+                        transcriptUrls(resolution, request.mp3Path, useRendered)
+                    } else {
+                        emptyList()
+                    }
+                    _nowPlaying.value = _nowPlaying.value.copy(
+                        mp3Path = request.mp3Path,
+                        title = request.title,
+                        seriesName = request.seriesName,
+                        bibleText = request.bibleText,
+                        sermonPage = request.sermonPage,
+                        lessonIndex = request.lessonIndex,
+                        hasMedia = true,
+                        error = null,
+                        speed = speed,
+                        enhanceEnabled = false,
+                        enhancePending = false,
+                        enhanceAvailable = _enhance.value?.e3Available == true,
+                        enhanceLatencySec = latency,
+                        highlightAtMs = request.highlightAtMs,
+                        usingStream = false,
+                        positionMs = startAt,
+                        v2AudioAvailable = PlaybackSourcePolicy.v2AudioAvailable(
+                            resolution,
+                            local.audioVersion,
+                        ),
+                        renderedAudioEnabled = PlaybackSourcePolicy.renderedAudioEnabled(
+                            resolution = resolution,
                             preferRendered = preferRendered,
-                        )
-                        val c = awaitController()
-                        applyMediaItem(
-                            request,
-                            Uri.fromFile(local).toString(),
-                            MimeTypes.AUDIO_MPEG,
-                            startAt,
-                            usingStream = false,
-                            c,
-                        )
-                        c.playbackParameters = PlaybackParameters(speed, 1.0f)
-                        c.prepare()
-                        c.play()
-                        _nowPlaying.value = _nowPlaying.value.copy(
-                            mp3Path = request.mp3Path,
-                            title = request.title,
-                            seriesName = request.seriesName,
-                            bibleText = request.bibleText,
-                            sermonPage = request.sermonPage,
-                            lessonIndex = request.lessonIndex,
-                            hasMedia = true,
-                            error = null,
-                            speed = speed,
-                            enhanceEnabled = false,
-                            enhancePending = false,
-                            enhanceAvailable = _enhance.value?.e3Available == true,
-                            enhanceLatencySec = latency,
-                            highlightAtMs = request.highlightAtMs,
-                            usingStream = false,
-                            positionMs = startAt,
-                            v2AudioAvailable = lastResolution?.hasRenderedAudio == true,
-                            renderedAudioEnabled = preferRendered && lastResolution?.hasRenderedAudio == true,
-                            transcriptFallback = lastResolution?.let {
-                                transcriptUrls(it, request.mp3Path, preferRendered)
-                            }.orEmpty(),
-                        )
-                        return@launch
-                    }
+                            localVersion = local.audioVersion,
+                            playingLocal = true,
+                        ),
+                        transcriptFallback = transcriptFallback,
+                    )
+                    return@launch
                 }
 
-                val resolution = lastResolution?.takeIf { it.mp3Path == request.mp3Path }
-                    ?: withContext(Dispatchers.IO) { api.resolvePlayback(request.mp3Path) }
-                lastResolution = resolution
-                val useRendered = preferRendered && resolution.hasRenderedAudio
-                enhanceOn = requestedEnhance && !useRendered
+                if (resolution == null) {
+                    _userMessage.value = "Unable to start playback."
+                    return@launch
+                }
                 if (enhanceOn) {
                     runCatching {
                         withContext(Dispatchers.IO) { api.enhanceLatency("e3", recalibrate = true) }
