@@ -55,6 +55,7 @@ object LibraryTags {
     const val SETTINGS_OFFLINE = "library.settings.offline"
     const val SETTINGS_OFFLINE_USAGE = "library.settings.offline.usage"
     const val SETTINGS_OFFLINE_AUTO = "library.settings.offline.autoCache"
+    const val SETTINGS_OFFLINE_KEEP = "library.settings.offline.keepIndefinitely"
     const val SETTINGS_OFFLINE_LIMIT = "library.settings.offline.limit"
     const val SETTINGS_OFFLINE_CLEAR_CACHE = "library.settings.offline.clearCache"
     const val SETTINGS_OFFLINE_CLEAR_ALL = "library.settings.offline.clearAll"

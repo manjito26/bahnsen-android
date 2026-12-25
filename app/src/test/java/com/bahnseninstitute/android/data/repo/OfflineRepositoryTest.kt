@@ -88,6 +88,12 @@ class OfflineRepositoryTest {
     }
 
     @Test
+    fun keepIndefinitelyDefaultsToFalse() {
+        assertThat(settings.keepIndefinitely).isFalse()
+        assertThat(MemoryOfflinePreferences().keepIndefinitely).isFalse()
+    }
+
+    @Test
     fun ttlEvictsUnpinnedButLeavesPinnedDownloads() = runBlocking {
         val pinnedFile = File(root, "pin.mp3").apply { writeText("PIN") }
         val autoFile = File(root, "auto.mp3").apply { writeText("AUTO") }
@@ -114,6 +120,36 @@ class OfflineRepositoryTest {
         assertThat(pinnedFile.exists()).isTrue()
         assertThat(dao.get("auto.mp3")).isNull()
         assertThat(autoFile.exists()).isFalse()
+    }
+
+    @Test
+    fun keepIndefinitelySkipsTtlEvictionForUnpinned() = runBlocking {
+        settings.keepIndefinitely = true
+        val pinnedFile = File(root, "pin.mp3").apply { writeText("PIN") }
+        val autoFile = File(root, "auto.mp3").apply { writeText("AUTO") }
+        dao.upsert(
+            media(
+                "pin.mp3",
+                pinned = true,
+                audio = pinnedFile.absolutePath,
+                cachedAt = clock.now() - OfflineCachePolicy.TTL_MS * 3,
+                expiresAt = null,
+            ),
+        )
+        dao.upsert(
+            media(
+                "auto.mp3",
+                pinned = false,
+                audio = autoFile.absolutePath,
+                cachedAt = clock.now() - OfflineCachePolicy.TTL_MS - 5,
+                expiresAt = clock.now() - 5,
+            ),
+        )
+        repo.pruneExpired()
+        assertThat(dao.get("pin.mp3")).isNotNull()
+        assertThat(pinnedFile.exists()).isTrue()
+        assertThat(dao.get("auto.mp3")).isNotNull()
+        assertThat(autoFile.exists()).isTrue()
     }
 
     @Test

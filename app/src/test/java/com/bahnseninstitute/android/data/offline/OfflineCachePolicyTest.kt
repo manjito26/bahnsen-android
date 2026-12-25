@@ -26,8 +26,26 @@ class OfflineCachePolicyTest {
         )
         assertThat(OfflineCachePolicy.isExpired(fresh, now)).isFalse()
         assertThat(OfflineCachePolicy.isExpired(stale, now)).isTrue()
+        assertThat(OfflineCachePolicy.isExpired(stale, now, keepIndefinitely = false)).isTrue()
         assertThat(OfflineCachePolicy.expiredUnpinned(listOf(fresh, stale), now).map { it.mp3Path })
             .containsExactly("stale")
+    }
+
+    @Test
+    fun keepIndefinitelySkipsTtlForUnpinned() {
+        val stale = entry(
+            "stale",
+            pinned = false,
+            cachedAt = now - OfflineCachePolicy.TTL_MS - 1,
+            expiresAt = now - 1,
+        )
+        assertThat(OfflineCachePolicy.isExpired(stale, now, keepIndefinitely = true)).isFalse()
+        assertThat(OfflineCachePolicy.expiredUnpinned(listOf(stale), now, keepIndefinitely = true))
+            .isEmpty()
+        assertThat(
+            OfflineCachePolicy.readyEntries(listOf(stale), now, keepIndefinitely = true)
+                .map { it.mp3Path },
+        ).containsExactly("stale")
     }
 
     @Test
@@ -52,6 +70,18 @@ class OfflineCachePolicyTest {
         val victims = OfflineCachePolicy.lruVictims(listOf(pinned, unpinned), limitBytes = 100)
         assertThat(victims.map { it.mp3Path }).containsExactly("auto")
         assertThat(victims.none { it.pinned }).isTrue()
+    }
+
+    @Test
+    fun keepIndefinitelyDoesNotBypassLruLimit() {
+        val old = entry("old", pinned = false, size = 300, lastAccess = 10)
+        val young = entry("young", pinned = false, size = 300, lastAccess = 30)
+        val victims = OfflineCachePolicy.lruVictims(
+            listOf(old, young),
+            limitBytes = 400,
+        )
+        assertThat(victims.map { it.mp3Path }).containsExactly("old")
+        assertThat(OfflineCachePolicy.isExpired(old, now, keepIndefinitely = true)).isFalse()
     }
 
     @Test

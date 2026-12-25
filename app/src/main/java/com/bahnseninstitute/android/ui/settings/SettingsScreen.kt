@@ -85,6 +85,7 @@ internal fun SettingsOfflineStorageSection(container: AppContainer, modifier: Mo
     val items by container.offlineRepository.observeAll().collectAsStateWithLifecycle(emptyList())
     val settings = container.offlineSettings
     var autoCache by remember { mutableStateOf(settings.autoCacheEnabled) }
+    var keepIndefinitely by remember { mutableStateOf(settings.keepIndefinitely) }
     var limit by remember { mutableStateOf(settings.autoCacheLimit) }
     val scope = rememberCoroutineScope()
     val ready = items.count { it.playable }
@@ -92,10 +93,15 @@ internal fun SettingsOfflineStorageSection(container: AppContainer, modifier: Mo
     SettingsOfflineStorageCard(
         usageLabel = "${formatLectureCount(ready)} · ${formatStorage(bytes)}",
         autoCache = autoCache,
+        keepIndefinitely = keepIndefinitely,
         limit = limit,
         onAutoCacheChange = {
             autoCache = it
             settings.autoCacheEnabled = it
+        },
+        onKeepIndefinitelyChange = {
+            keepIndefinitely = it
+            settings.keepIndefinitely = it
         },
         onLimitChange = {
             limit = it
@@ -111,8 +117,10 @@ internal fun SettingsOfflineStorageSection(container: AppContainer, modifier: Mo
 internal fun SettingsOfflineStorageCard(
     usageLabel: String,
     autoCache: Boolean,
+    keepIndefinitely: Boolean,
     limit: AutoCacheLimit,
     onAutoCacheChange: (Boolean) -> Unit,
+    onKeepIndefinitelyChange: (Boolean) -> Unit,
     onLimitChange: (AutoCacheLimit) -> Unit,
     onClearAutoCache: () -> Unit,
     onClearAll: () -> Unit,
@@ -161,6 +169,39 @@ internal fun SettingsOfflineStorageCard(
                 checked = autoCache,
                 onCheckedChange = onAutoCacheChange,
                 modifier = Modifier.testTag(LibraryTags.SETTINGS_OFFLINE_AUTO),
+            )
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "Keep cached lectures indefinitely",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Portal.Ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    if (keepIndefinitely) {
+                        "Cached lectures never expire automatically"
+                    } else {
+                        "Cached lectures expire after 7 days"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Portal.Muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Switch(
+                checked = keepIndefinitely,
+                onCheckedChange = onKeepIndefinitelyChange,
+                modifier = Modifier.testTag(LibraryTags.SETTINGS_OFFLINE_KEEP),
             )
         }
         Text(
