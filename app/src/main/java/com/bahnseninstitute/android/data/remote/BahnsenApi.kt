@@ -53,7 +53,10 @@ class BahnsenApi(
             .build()
         return try {
             val body = execute(Request.Builder().url(url).get().build())
-            PlaybackParser.parse(body, mp3Path).also { lastPlayback = it }
+            PlaybackFallback.completeLibraryMedia(
+                PlaybackParser.parse(body, mp3Path),
+                baseUrl.toString(),
+            ).also { lastPlayback = it }
         } catch (notFound: HttpException) {
             if (notFound.code == 404) {
                 PlaybackParser.unavailable(mp3Path).also { lastPlayback = it }

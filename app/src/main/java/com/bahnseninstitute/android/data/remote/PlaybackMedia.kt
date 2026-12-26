@@ -92,6 +92,143 @@ object MediaUrlNormalizer {
 }
 
 object PlaybackFallback {
+    const val DEFAULT_B2_BASE_URL = "https://f005.backblazeb2.com/file/bahnsen-institute-media/"
+
+    /**
+     * Collection `/playback` currently returns `mode: stream` + `media_backend: b2`
+     * without `audio_fallback` / `rendered_audio_fallback` / `transcript_fallback`.
+     * Fill the same B2-then-library URL lists the portal used to emit so rendered
+     * vs original audio and transcripts keep working.
+     */
+    fun completeLibraryMedia(
+        resolution: PlaybackResolution,
+        libraryBaseUrl: String? = null,
+    ): PlaybackResolution {
+        if (resolution.mode == PlaybackMode.UNAVAILABLE) return resolution
+        val mp3Path = resolution.mp3Path
+        if (mp3Path.isBlank()) return resolution
+        val mp3Segments = splitPath(mp3Path)
+        if (mp3Segments.isEmpty()) return resolution
+        val srtPath = resolution.srtPath?.takeIf { it.isNotBlank() } ?: srtPathFor(mp3Path)
+        val srtSegments = splitPath(srtPath)
+        val libraryBase = libraryBaseUrl?.let { MediaUrlNormalizer.normalize(it) }
+
+        val inferredB2 = inferB2Base(
+            listOf(
+                resolution.b2BaseUrl,
+                resolution.renderedSrtUrl,
+                resolution.v2AudioSrtUrl,
+                resolution.v2AudioUrl,
+                resolution.renderedAudioUrl,
+                resolution.v1AudioUrl,
+                resolution.audioUrl,
+                resolution.v2SrtUrl,
+                resolution.srtUrl,
+                resolution.v1SrtUrl,
+            ) + resolution.audioFallback + resolution.renderedAudioFallback + resolution.transcriptFallback,
+        )
+        val useB2 = resolution.mediaBackend.equals("b2", ignoreCase = true) || inferredB2 != null
+        val b2Base = when {
+            !useB2 -> null
+            else -> inferredB2 ?: DEFAULT_B2_BASE_URL
+        }
+
+        val v1Audio = firstUrl(
+            resolution.v1AudioUrl,
+            b2Base?.let { appendSegments(it, listOf("v1") + mp3Segments) },
+        )
+        val v2Audio = if (resolution.hasRenderedAudio) {
+            firstUrl(
+                resolution.v2AudioUrl,
+                resolution.renderedAudioUrl,
+                b2Base?.let { appendSegments(it, listOf("v2", "audio") + mp3Segments) },
+            )
+        } else {
+            firstUrl(resolution.v2AudioUrl, resolution.renderedAudioUrl)
+        }
+        val portalAudio = firstUrl(
+            resolution.portalAudioUrl,
+            libraryBase?.let { appendSegments(it, listOf("audio") + mp3Segments) },
+        )
+        val audioUrl = firstUrl(resolution.audioUrl, v1Audio, portalAudio)
+        val localAudio = firstUrl(
+            resolution.localAudioUrl,
+            portalAudio?.let { if ('?' in it) it else "$it?source=local" },
+        )
+        val hlsUrl = firstUrl(
+            resolution.hlsUrl,
+            libraryBase?.let { appendSegments(it, listOf("audio") + hlsSegments(mp3Path)) },
+        )
+        val v1Srt = firstUrl(
+            resolution.v1SrtUrl,
+            b2Base?.let { appendSegments(it, listOf("v1") + srtSegments) },
+        )
+        val v2Srt = firstUrl(
+            resolution.v2SrtUrl,
+            resolution.srtUrl,
+            b2Base?.takeIf { resolution.v2Transcript }?.let {
+                appendSegments(it, listOf("v2", "transcripts") + srtSegments)
+            },
+        )
+        val renderedSrt = firstUrl(
+            resolution.renderedSrtUrl,
+            resolution.v2AudioSrtUrl,
+            b2Base?.takeIf { resolution.hasRenderedAudio }?.let {
+                appendSegments(it, listOf("v2", "audio") + srtSegments)
+            },
+        )
+        val portalSrt = firstUrl(
+            resolution.portalSrtUrl,
+            libraryBase?.let { appendSegments(it, listOf("audio") + srtSegments) },
+        )
+        val localSrt = firstUrl(
+            resolution.localSrtUrl,
+            portalSrt?.let { if ('?' in it) it else "$it?source=local" },
+        )
+
+        val filled = resolution.copy(
+            b2BaseUrl = firstUrl(resolution.b2BaseUrl, b2Base),
+            audioUrl = audioUrl,
+            v1AudioUrl = v1Audio,
+            v2AudioUrl = v2Audio,
+            renderedAudioUrl = firstUrl(resolution.renderedAudioUrl, v2Audio),
+            localAudioUrl = localAudio,
+            portalAudioUrl = portalAudio,
+            hlsUrl = hlsUrl,
+            srtPath = srtPath,
+            srtUrl = firstUrl(resolution.srtUrl, v2Srt, v1Srt, portalSrt),
+            v2SrtUrl = v2Srt,
+            v1SrtUrl = v1Srt,
+            localSrtUrl = localSrt,
+            portalSrtUrl = portalSrt,
+            renderedSrtUrl = renderedSrt,
+            v2AudioSrtUrl = firstUrl(resolution.v2AudioSrtUrl, renderedSrt),
+        )
+
+        val audioFallback = filled.audioFallback.ifEmpty {
+            distinctNormalized(listOfNotNull(filled.v1AudioUrl, filled.audioUrl, filled.portalAudioUrl))
+        }
+        val renderedAudioFallback = filled.renderedAudioFallback.ifEmpty {
+            if (filled.hasRenderedAudio) {
+                distinctNormalized(
+                    listOfNotNull(filled.v2AudioUrl, filled.renderedAudioUrl, filled.v1AudioUrl, filled.portalAudioUrl),
+                )
+            } else {
+                audioFallback
+            }
+        }
+        val transcriptFallback = filled.transcriptFallback.ifEmpty {
+            distinctNormalized(
+                listOfNotNull(filled.v2SrtUrl, filled.srtUrl, filled.v1SrtUrl, filled.portalSrtUrl),
+            )
+        }
+        return filled.copy(
+            audioFallback = audioFallback,
+            renderedAudioFallback = renderedAudioFallback,
+            transcriptFallback = transcriptFallback,
+        )
+    }
+
     fun audioChain(
         resolution: PlaybackResolution,
         preferRendered: Boolean,
@@ -228,6 +365,47 @@ object PlaybackFallback {
         }
         return seen.toList()
     }
+
+    internal fun inferB2Base(urls: List<String?>): String? {
+        for (raw in urls) {
+            val normalized = MediaUrlNormalizer.normalize(raw) ?: continue
+            for (marker in B2_PATH_MARKERS) {
+                val index = normalized.indexOf(marker)
+                if (index > 0) {
+                    return MediaUrlNormalizer.normalize(normalized.substring(0, index) + "/")
+                }
+            }
+        }
+        return null
+    }
+
+    internal fun appendSegments(base: String, segments: List<String>): String? {
+        val url = MediaUrlNormalizer.normalize(base)?.toHttpUrlOrNull() ?: return null
+        val builder = url.newBuilder()
+        for (segment in segments) {
+            if (segment.isNotEmpty()) builder.addPathSegment(segment)
+        }
+        return builder.build().toString()
+    }
+
+    private fun firstUrl(vararg values: String?): String? =
+        values.firstNotNullOfOrNull { MediaUrlNormalizer.normalize(it) }
+
+    private fun splitPath(relative: String): List<String> =
+        relative.split('/').filter { it.isNotEmpty() }
+
+    private fun srtPathFor(mp3Path: String): String =
+        mp3Path.replace(Regex("\\.mp3$", RegexOption.IGNORE_CASE), ".srt")
+
+    private fun hlsSegments(mp3Path: String): List<String> {
+        val parts = splitPath(mp3Path).toMutableList()
+        if (parts.isEmpty()) return emptyList()
+        parts[parts.lastIndex] = parts.last().replace(Regex("\\.mp3$", RegexOption.IGNORE_CASE), "")
+        parts += "index.m3u8"
+        return parts
+    }
+
+    private val B2_PATH_MARKERS = listOf("/v2/audio/", "/v2/transcripts/", "/v1/")
 }
 
 /** Walks ordered media URLs after a source/HTTP failure, preserving caller-supplied order. */

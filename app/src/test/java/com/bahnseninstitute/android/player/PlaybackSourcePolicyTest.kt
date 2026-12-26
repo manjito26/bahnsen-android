@@ -8,7 +8,7 @@ import org.junit.Test
 
 class PlaybackSourcePolicyTest {
     private val resolution = PlaybackParser.parse(LIVE_PLAYBACK_V2, "1 Peter/1_Peter_11_1_of_42.mp3")
-    private val portalSrt = "https://portal.ascensionkirk.com/bahnsen/audio/1%20Peter/1_Peter_11_1_of_42.srt"
+    private val portalSrt = "https://www.bahnseninstitute.com/collection/audio/1%20Peter/1_Peter_11_1_of_42.srt"
 
     @Test
     fun onlineDoesNotPlayMismatchedLocalAutoCache() {

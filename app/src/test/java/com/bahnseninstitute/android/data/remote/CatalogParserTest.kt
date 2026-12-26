@@ -92,11 +92,11 @@ class PlaybackParserTest {
         assertThat(result.v2SrtUrl).contains("/v2/transcripts/1%20Peter/")
         assertThat(result.audioFallback).hasSize(2)
         assertThat(result.audioFallback[0]).contains("/v1/1%20Peter/")
-        assertThat(result.audioFallback[1]).contains("/bahnsen/audio/1%20Peter/")
+        assertThat(result.audioFallback[1]).contains("/collection/audio/1%20Peter/")
         assertThat(result.transcriptFallback).hasSize(3)
         assertThat(result.transcriptFallback[0]).contains("/v2/transcripts/")
         assertThat(result.transcriptFallback[1]).contains("/v1/1%20Peter/")
-        assertThat(result.transcriptFallback[2]).contains("/bahnsen/audio/")
+        assertThat(result.transcriptFallback[2]).contains("/collection/audio/")
     }
 
     @Test
@@ -112,7 +112,29 @@ class PlaybackParserTest {
         assertThat(result.renderedAudioFallback).hasSize(3)
         assertThat(result.renderedAudioFallback[0]).contains("/v2/")
         assertThat(result.renderedAudioFallback[1]).contains("/v1/")
-        assertThat(result.renderedAudioFallback[2]).contains("/bahnsen/audio/")
+        assertThat(result.renderedAudioFallback[2]).contains("/collection/audio/")
+    }
+
+    @Test
+    fun parsesLiveCollectionStreamPayload() {
+        val result = PlaybackParser.parse(LIVE_PLAYBACK_COLLECTION_STREAM, "1 Peter/1_Peter_11_1_of_42.mp3")
+        assertThat(result.mode).isEqualTo(PlaybackMode.STREAM)
+        assertThat(result.hasAudio).isTrue()
+        assertThat(result.mediaBackend).isEqualTo("b2")
+        assertThat(result.v2Audio).isTrue()
+        assertThat(result.renderedAudio).isTrue()
+        assertThat(result.hasRenderedAudio).isTrue()
+        assertThat(result.audioSource).isEqualTo("v1")
+        assertThat(result.audioVersions).containsExactly("original", "rendered").inOrder()
+        assertThat(result.renderedSrtUrl).isEqualTo(
+            "https://f005.backblazeb2.com/file/bahnsen-institute-media/v2/audio/1%20Peter/1_Peter_11_1_of_42.srt",
+        )
+        assertThat(result.v2AudioSrtUrl).isEqualTo(result.renderedSrtUrl)
+        assertThat(result.audioFallback).isEmpty()
+        assertThat(result.renderedAudioFallback).isEmpty()
+        assertThat(result.transcriptFallback).isEmpty()
+        assertThat(result.v1AudioUrl).isNull()
+        assertThat(result.v2AudioUrl).isNull()
     }
 
     @Test
@@ -184,29 +206,29 @@ internal const val LIVE_PLAYBACK_V1 = """
   "v1_audio_url": "https://f005.backblazeb2.com/file/bahnsen-institute-media/v1/1%20Peter/1_Peter_11_1_of_42.mp3",
   "v2_audio_url": null,
   "rendered_audio_url": null,
-  "local_audio_url": "https://portal.ascensionkirk.com/bahnsen/audio/1%20Peter/1_Peter_11_1_of_42.mp3?source=local",
-  "portal_audio_url": "https://portal.ascensionkirk.com/bahnsen/audio/1%20Peter/1_Peter_11_1_of_42.mp3",
-  "hls_url": "https://portal.ascensionkirk.com/bahnsen/audio/1%20Peter/1_Peter_11_1_of_42/index.m3u8",
+  "local_audio_url": "https://www.bahnseninstitute.com/collection/audio/1%20Peter/1_Peter_11_1_of_42.mp3?source=local",
+  "portal_audio_url": "https://www.bahnseninstitute.com/collection/audio/1%20Peter/1_Peter_11_1_of_42.mp3",
+  "hls_url": "https://www.bahnseninstitute.com/collection/audio/1%20Peter/1_Peter_11_1_of_42/index.m3u8",
   "srt_path": "1 Peter/1_Peter_11_1_of_42.srt",
   "transcript_source": "v2",
   "v2_transcript": true,
   "srt_url": "https://f005.backblazeb2.com/file/bahnsen-institute-media/v2/transcripts/1%20Peter/1_Peter_11_1_of_42.srt",
   "v2_srt_url": "https://f005.backblazeb2.com/file/bahnsen-institute-media/v2/transcripts/1%20Peter/1_Peter_11_1_of_42.srt",
   "v1_srt_url": "https://f005.backblazeb2.com/file/bahnsen-institute-media/v1/1%20Peter/1_Peter_11_1_of_42.srt",
-  "local_srt_url": "https://portal.ascensionkirk.com/bahnsen/audio/1%20Peter/1_Peter_11_1_of_42.srt?source=local",
-  "portal_srt_url": "https://portal.ascensionkirk.com/bahnsen/audio/1%20Peter/1_Peter_11_1_of_42.srt",
+  "local_srt_url": "https://www.bahnseninstitute.com/collection/audio/1%20Peter/1_Peter_11_1_of_42.srt?source=local",
+  "portal_srt_url": "https://www.bahnseninstitute.com/collection/audio/1%20Peter/1_Peter_11_1_of_42.srt",
   "audio_fallback": [
     "https://f005.backblazeb2.com/file/bahnsen-institute-media/v1/1%20Peter/1_Peter_11_1_of_42.mp3",
-    "https://portal.ascensionkirk.com/bahnsen/audio/1%20Peter/1_Peter_11_1_of_42.mp3"
+    "https://www.bahnseninstitute.com/collection/audio/1%20Peter/1_Peter_11_1_of_42.mp3"
   ],
   "rendered_audio_fallback": [
     "https://f005.backblazeb2.com/file/bahnsen-institute-media/v1/1%20Peter/1_Peter_11_1_of_42.mp3",
-    "https://portal.ascensionkirk.com/bahnsen/audio/1%20Peter/1_Peter_11_1_of_42.mp3"
+    "https://www.bahnseninstitute.com/collection/audio/1%20Peter/1_Peter_11_1_of_42.mp3"
   ],
   "transcript_fallback": [
     "https://f005.backblazeb2.com/file/bahnsen-institute-media/v2/transcripts/1%20Peter/1_Peter_11_1_of_42.srt",
     "https://f005.backblazeb2.com/file/bahnsen-institute-media/v1/1%20Peter/1_Peter_11_1_of_42.srt",
-    "https://portal.ascensionkirk.com/bahnsen/audio/1%20Peter/1_Peter_11_1_of_42.srt"
+    "https://www.bahnseninstitute.com/collection/audio/1%20Peter/1_Peter_11_1_of_42.srt"
   ]
 }
 """
@@ -226,30 +248,49 @@ internal const val LIVE_PLAYBACK_V2 = """
   "v1_audio_url": "https://f005.backblazeb2.com/file/bahnsen-institute-media/v1/1%20Peter/1_Peter_11_1_of_42.mp3",
   "v2_audio_url": "https://f005.backblazeb2.com/file/bahnsen-institute-media/v2/audio/1%20Peter/1_Peter_11_1_of_42.mp3",
   "rendered_audio_url": "https://f005.backblazeb2.com/file/bahnsen-institute-media/v2/audio/1%20Peter/1_Peter_11_1_of_42.mp3",
-  "local_audio_url": "https://portal.ascensionkirk.com/bahnsen/audio/1%20Peter/1_Peter_11_1_of_42.mp3?source=local",
-  "portal_audio_url": "https://portal.ascensionkirk.com/bahnsen/audio/1%20Peter/1_Peter_11_1_of_42.mp3",
-  "hls_url": "https://portal.ascensionkirk.com/bahnsen/audio/1%20Peter/1_Peter_11_1_of_42/index.m3u8",
+  "local_audio_url": "https://www.bahnseninstitute.com/collection/audio/1%20Peter/1_Peter_11_1_of_42.mp3?source=local",
+  "portal_audio_url": "https://www.bahnseninstitute.com/collection/audio/1%20Peter/1_Peter_11_1_of_42.mp3",
+  "hls_url": "https://www.bahnseninstitute.com/collection/audio/1%20Peter/1_Peter_11_1_of_42/index.m3u8",
   "srt_path": "1 Peter/1_Peter_11_1_of_42.srt",
   "transcript_source": "v2",
   "v2_transcript": true,
   "srt_url": "https://f005.backblazeb2.com/file/bahnsen-institute-media/v2/transcripts/1%20Peter/1_Peter_11_1_of_42.srt",
   "v2_srt_url": "https://f005.backblazeb2.com/file/bahnsen-institute-media/v2/transcripts/1%20Peter/1_Peter_11_1_of_42.srt",
   "v1_srt_url": "https://f005.backblazeb2.com/file/bahnsen-institute-media/v1/1%20Peter/1_Peter_11_1_of_42.srt",
-  "local_srt_url": "https://portal.ascensionkirk.com/bahnsen/audio/1%20Peter/1_Peter_11_1_of_42.srt?source=local",
-  "portal_srt_url": "https://portal.ascensionkirk.com/bahnsen/audio/1%20Peter/1_Peter_11_1_of_42.srt",
+  "local_srt_url": "https://www.bahnseninstitute.com/collection/audio/1%20Peter/1_Peter_11_1_of_42.srt?source=local",
+  "portal_srt_url": "https://www.bahnseninstitute.com/collection/audio/1%20Peter/1_Peter_11_1_of_42.srt",
   "audio_fallback": [
     "https://f005.backblazeb2.com/file/bahnsen-institute-media/v1/1%20Peter/1_Peter_11_1_of_42.mp3",
-    "https://portal.ascensionkirk.com/bahnsen/audio/1%20Peter/1_Peter_11_1_of_42.mp3"
+    "https://www.bahnseninstitute.com/collection/audio/1%20Peter/1_Peter_11_1_of_42.mp3"
   ],
   "rendered_audio_fallback": [
     "https://f005.backblazeb2.com/file/bahnsen-institute-media/v2/audio/1%20Peter/1_Peter_11_1_of_42.mp3",
     "https://f005.backblazeb2.com/file/bahnsen-institute-media/v1/1%20Peter/1_Peter_11_1_of_42.mp3",
-    "https://portal.ascensionkirk.com/bahnsen/audio/1%20Peter/1_Peter_11_1_of_42.mp3"
+    "https://www.bahnseninstitute.com/collection/audio/1%20Peter/1_Peter_11_1_of_42.mp3"
   ],
   "transcript_fallback": [
     "https://f005.backblazeb2.com/file/bahnsen-institute-media/v2/transcripts/1%20Peter/1_Peter_11_1_of_42.srt",
     "https://f005.backblazeb2.com/file/bahnsen-institute-media/v1/1%20Peter/1_Peter_11_1_of_42.srt",
-    "https://portal.ascensionkirk.com/bahnsen/audio/1%20Peter/1_Peter_11_1_of_42.srt"
+    "https://www.bahnseninstitute.com/collection/audio/1%20Peter/1_Peter_11_1_of_42.srt"
   ]
+}
+"""
+
+/** Exact live shape from `GET /collection/playback?file=1 Peter/1_Peter_11_1_of_42.mp3`. */
+internal const val LIVE_PLAYBACK_COLLECTION_STREAM = """
+{
+  "audio_source": "v1",
+  "audio_versions": ["original", "rendered"],
+  "media_backend": "b2",
+  "mode": "stream",
+  "mp3_path": "1 Peter/1_Peter_11_1_of_42.mp3",
+  "path": "1 Peter/1_Peter_11_1_of_42.mp3",
+  "rendered_audio": true,
+  "rendered_srt": true,
+  "rendered_srt_url": "https://f005.backblazeb2.com/file/bahnsen-institute-media/v2/audio/1%20Peter/1_Peter_11_1_of_42.srt",
+  "transcript_source": "v2",
+  "v2_audio": true,
+  "v2_audio_srt_url": "https://f005.backblazeb2.com/file/bahnsen-institute-media/v2/audio/1%20Peter/1_Peter_11_1_of_42.srt",
+  "v2_transcript": true
 }
 """

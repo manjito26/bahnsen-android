@@ -51,6 +51,7 @@ import com.bahnseninstitute.android.data.update.LatestRelease
 import com.bahnseninstitute.android.data.update.UpdateUiState
 import com.bahnseninstitute.android.player.NowPlaying
 import com.bahnseninstitute.android.ui.settings.SettingsAboutHeader
+import com.bahnseninstitute.android.ui.settings.SettingsLibraryHostItem
 import com.bahnseninstitute.android.ui.settings.SettingsOfflineStorageCard
 import com.bahnseninstitute.android.ui.settings.SettingsUpdateSection
 import com.bahnseninstitute.android.ui.theme.BahnsenTheme
@@ -701,13 +702,26 @@ class PhoneParityUiTest {
     fun settingsShowsBahnsenCollectionAboutHeader() {
         compose.setContent {
             PhoneFrame {
-                SettingsAboutHeader(versionLabel = "Version 0.5.3 (11)")
+                SettingsAboutHeader(versionLabel = "Version 0.5.4 (12)")
             }
         }
         compose.onNodeWithTag(LibraryTags.SETTINGS_ABOUT).assertIsDisplayed()
         compose.onNode(hasText("Bahnsen Collection")).assertIsDisplayed()
-        compose.onNode(hasText("Version 0.5.3 (11)")).assertIsDisplayed()
+        compose.onNode(hasText("Version 0.5.4 (12)")).assertIsDisplayed()
         compose.onNode(hasText("Bahnsen Library")).assertDoesNotExist()
+    }
+
+    @Test
+    fun settingsShowsCollectionLibraryHost() {
+        compose.setContent {
+            PhoneFrame {
+                SettingsLibraryHostItem()
+            }
+        }
+        compose.onNodeWithTag(LibraryTags.SETTINGS_LIBRARY).assertIsDisplayed()
+        compose.onNode(hasText("Library")).assertIsDisplayed()
+        compose.onNode(hasText("www.bahnseninstitute.com/collection")).assertIsDisplayed()
+        compose.onNode(hasText("portal.ascensionkirk.com/bahnsen")).assertDoesNotExist()
     }
 
     @Test
