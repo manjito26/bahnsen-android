@@ -26,6 +26,10 @@ import com.bahnseninstitute.android.data.remote.PlaybackResolution
 import com.bahnseninstitute.android.data.remote.SourceFallbackWalker
 import com.bahnseninstitute.android.data.repo.OfflineRepository
 import com.bahnseninstitute.android.data.repo.ProgressRepository
+import com.bahnseninstitute.android.data.repo.TranscriptCachePolicy
+import com.bahnseninstitute.android.data.repo.TranscriptRepository
+import com.bahnseninstitute.android.data.srt.SrtCue
+import com.bahnseninstitute.android.data.srt.TranscriptPositionMatcher
 import com.bahnseninstitute.android.util.rethrowIfCancellation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +41,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
 data class NowPlaying(
@@ -77,6 +82,7 @@ class PlayerController(
     private val api: BahnsenApi,
     private val progressRepository: ProgressRepository,
     private val offlineRepository: OfflineRepository,
+    private val transcriptRepository: TranscriptRepository,
 ) {
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -198,23 +204,39 @@ class PlayerController(
         val next = !_nowPlaying.value.renderedAudioEnabled
         playbackPrefs().edit().putBoolean(PREF_RENDERED, next).apply()
         val req = lastMeta
+        val np = _nowPlaying.value
         if (req == null) {
-            _nowPlaying.value = _nowPlaying.value.copy(
+            _nowPlaying.value = np.copy(
                 renderedAudioEnabled = next,
-                enhanceEnabled = if (next) false else _nowPlaying.value.enhanceEnabled,
-                enhancePending = if (next) false else _nowPlaying.value.enhancePending,
+                enhanceEnabled = if (next) false else np.enhanceEnabled,
+                enhancePending = if (next) false else np.enhancePending,
             )
             _userMessage.value = "Play a lecture first to switch audio."
             return
         }
-        playInternal(
-            req.copy(
-                startAtMs = _nowPlaying.value.positionMs,
+        val wasPlaying = controller?.isPlaying ?: np.isPlaying
+        val positionMs = np.positionMs
+        val durationMs = np.durationMs
+        val sourceUrls = np.transcriptFallback
+        val mp3Path = np.mp3Path
+        scope.launch {
+            val mappedStart = mapRenderedTogglePosition(
+                mp3Path = mp3Path,
+                sourceUrls = sourceUrls,
                 preferRendered = next,
-                enhance = if (next) false else _nowPlaying.value.enhanceEnabled,
-                preserveEnhance = true,
-            ),
-        )
+                positionMs = positionMs,
+                durationMs = durationMs,
+            )
+            playInternal(
+                req.copy(
+                    startAtMs = mappedStart,
+                    preferRendered = next,
+                    enhance = if (next) false else np.enhanceEnabled,
+                    preserveEnhance = true,
+                    playWhenReady = wasPlaying,
+                ),
+            )
+        }
     }
 
     fun shareLectureText() {
@@ -345,7 +367,7 @@ class PlayerController(
                     )
                     c.playbackParameters = PlaybackParameters(speed, 1.0f)
                     c.prepare()
-                    c.play()
+                    applyPlayWhenReady(c, request.playWhenReady)
                     val transcriptFallback = if (resolution != null && resolution.hasAudio) {
                         transcriptUrls(resolution, request.mp3Path, useRendered)
                     } else {
@@ -435,7 +457,7 @@ class PlayerController(
                 applyMediaItem(request, uri, mime, startAt, usingStream, c)
                 c.playbackParameters = PlaybackParameters(speed, 1.0f)
                 c.prepare()
-                c.play()
+                applyPlayWhenReady(c, request.playWhenReady)
                 _nowPlaying.value = _nowPlaying.value.copy(
                     mp3Path = request.mp3Path,
                     title = request.title,
@@ -608,6 +630,59 @@ class PlayerController(
         )
     }
 
+    private suspend fun mapRenderedTogglePosition(
+        mp3Path: String,
+        sourceUrls: List<String>,
+        preferRendered: Boolean,
+        positionMs: Long,
+        durationMs: Long,
+    ): Long {
+        val resolution = lastResolution?.takeIf { it.mp3Path == mp3Path }
+        val mapped = withTimeoutOrNull(CUE_MATCH_TIMEOUT_MS) {
+            withContext(Dispatchers.IO) {
+                val sourceCues = loadCues(mp3Path, sourceUrls)
+                val targetUrls = if (resolution != null) {
+                    transcriptUrls(resolution, mp3Path, preferRendered)
+                } else {
+                    emptyList()
+                }
+                val targetCues = loadCues(mp3Path, targetUrls).let { loaded ->
+                    // Room holds one SRT per lecture. If the target fetch failed, cuesFor
+                    // may return the source transcript as stale — treat that as missing.
+                    val sourcePreferred = TranscriptCachePolicy.preferredUrl(sourceUrls)
+                    val targetPreferred = TranscriptCachePolicy.preferredUrl(targetUrls)
+                    if (sourcePreferred != null &&
+                        targetPreferred != null &&
+                        sourcePreferred != targetPreferred &&
+                        loaded == sourceCues
+                    ) {
+                        emptyList()
+                    } else {
+                        loaded
+                    }
+                }
+                TranscriptPositionMatcher.mapPositionMs(
+                    sourceCues = sourceCues,
+                    sourcePositionMs = positionMs,
+                    targetCues = targetCues,
+                    sourceDurationMs = durationMs.takeIf { it > 0L },
+                )
+            }
+        }
+        return mapped ?: positionMs.coerceAtLeast(0L)
+    }
+
+    private suspend fun loadCues(mp3Path: String, urls: List<String>): List<SrtCue> {
+        if (mp3Path.isBlank() || urls.isEmpty()) return emptyList()
+        return runCatching { transcriptRepository.cuesFor(mp3Path, urls).getOrNull() }
+            .getOrNull()
+            .orEmpty()
+    }
+
+    private fun applyPlayWhenReady(c: MediaController, playWhenReady: Boolean) {
+        if (playWhenReady) c.play() else c.pause()
+    }
+
     private data class LessonPlayRequest(
         val mp3Path: String,
         val title: String,
@@ -620,11 +695,13 @@ class PlayerController(
         val enhance: Boolean? = null,
         val preserveEnhance: Boolean = false,
         val preferRendered: Boolean? = null,
+        val playWhenReady: Boolean = true,
     )
 
     companion object {
         const val SKIP_MS = 5_000L
         private const val PREF_RENDERED = "prefer_rendered"
+        private const val CUE_MATCH_TIMEOUT_MS = 2_000L
         val SPEED_PRESETS = listOf(0.75f, 0.8f, 1.0f, 1.25f, 1.5f)
 
         fun nearestSpeed(value: Float): Float =

@@ -143,15 +143,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 followCaption(np.captionPositionMs)
             }
         }
+        applyConnectivity(connectivity.online.value)
         connectivity.start()
         viewModelScope.launch {
-            connectivity.online.collect { online ->
-                val wasOffline = _ui.value.networkOffline
-                _ui.value = _ui.value.copy(
-                    networkOffline = !online,
-                    offlineFilter = if (!online) true else if (wasOffline) false else _ui.value.offlineFilter,
-                )
-            }
+            connectivity.online.collect { applyConnectivity(it) }
         }
         viewModelScope.launch {
             container.offlineRepository.observeAll().collect { items ->
@@ -173,6 +168,14 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     override fun onCleared() {
         connectivity.stop()
         super.onCleared()
+    }
+
+    private fun applyConnectivity(online: Boolean) {
+        val wasOffline = _ui.value.networkOffline
+        _ui.value = _ui.value.copy(
+            networkOffline = !online,
+            offlineFilter = if (!online) true else if (wasOffline) false else _ui.value.offlineFilter,
+        )
     }
 
     fun lessonsFor(name: String?): StateFlow<List<LessonWithProgress>> {

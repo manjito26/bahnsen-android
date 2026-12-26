@@ -32,12 +32,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bahnseninstitute.android.AppContainer
 import com.bahnseninstitute.android.BuildConfig
+import com.bahnseninstitute.android.R
 import com.bahnseninstitute.android.data.offline.AutoCacheLimit
 import com.bahnseninstitute.android.data.offline.formatLectureCount
 import com.bahnseninstitute.android.data.offline.formatStorage
@@ -59,9 +61,8 @@ fun SettingsScreen(container: AppContainer, modifier: Modifier = Modifier) {
             .verticalScroll(rememberScrollState()),
     ) {
         TopAppBar(title = { Text("Settings") })
-        ListItem(
-            headlineContent = { Text("Version") },
-            supportingContent = { Text("${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})") },
+        SettingsAboutHeader(
+            versionLabel = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
         )
         ListItem(
             headlineContent = { Text("Distribution") },
@@ -81,10 +82,24 @@ fun SettingsScreen(container: AppContainer, modifier: Modifier = Modifier) {
 }
 
 @Composable
+internal fun SettingsAboutHeader(
+    versionLabel: String,
+    modifier: Modifier = Modifier,
+    appName: String = stringResource(R.string.app_name),
+) {
+    ListItem(
+        headlineContent = { Text(appName) },
+        supportingContent = { Text(versionLabel) },
+        modifier = modifier.testTag(LibraryTags.SETTINGS_ABOUT),
+    )
+}
+
+@Composable
 internal fun SettingsOfflineStorageSection(container: AppContainer, modifier: Modifier = Modifier) {
     val items by container.offlineRepository.observeAll().collectAsStateWithLifecycle(emptyList())
     val settings = container.offlineSettings
     var autoCache by remember { mutableStateOf(settings.autoCacheEnabled) }
+    var keepIndefinitely by remember { mutableStateOf(settings.keepIndefinitely) }
     var limit by remember { mutableStateOf(settings.autoCacheLimit) }
     val scope = rememberCoroutineScope()
     val ready = items.count { it.playable }
@@ -92,10 +107,15 @@ internal fun SettingsOfflineStorageSection(container: AppContainer, modifier: Mo
     SettingsOfflineStorageCard(
         usageLabel = "${formatLectureCount(ready)} · ${formatStorage(bytes)}",
         autoCache = autoCache,
+        keepIndefinitely = keepIndefinitely,
         limit = limit,
         onAutoCacheChange = {
             autoCache = it
             settings.autoCacheEnabled = it
+        },
+        onKeepIndefinitelyChange = {
+            keepIndefinitely = it
+            settings.keepIndefinitely = it
         },
         onLimitChange = {
             limit = it
@@ -111,8 +131,10 @@ internal fun SettingsOfflineStorageSection(container: AppContainer, modifier: Mo
 internal fun SettingsOfflineStorageCard(
     usageLabel: String,
     autoCache: Boolean,
+    keepIndefinitely: Boolean,
     limit: AutoCacheLimit,
     onAutoCacheChange: (Boolean) -> Unit,
+    onKeepIndefinitelyChange: (Boolean) -> Unit,
     onLimitChange: (AutoCacheLimit) -> Unit,
     onClearAutoCache: () -> Unit,
     onClearAll: () -> Unit,
@@ -161,6 +183,39 @@ internal fun SettingsOfflineStorageCard(
                 checked = autoCache,
                 onCheckedChange = onAutoCacheChange,
                 modifier = Modifier.testTag(LibraryTags.SETTINGS_OFFLINE_AUTO),
+            )
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "Keep cached lectures indefinitely",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Portal.Ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    if (keepIndefinitely) {
+                        "Cached lectures never expire automatically"
+                    } else {
+                        "Cached lectures expire after 7 days"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Portal.Muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Switch(
+                checked = keepIndefinitely,
+                onCheckedChange = onKeepIndefinitelyChange,
+                modifier = Modifier.testTag(LibraryTags.SETTINGS_OFFLINE_KEEP),
             )
         }
         Text(

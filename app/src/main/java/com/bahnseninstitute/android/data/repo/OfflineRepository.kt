@@ -155,7 +155,11 @@ class OfflineRepository(
 
     suspend fun pruneExpired() = withContext(Dispatchers.IO) {
         val now = clock.now()
-        OfflineCachePolicy.expiredUnpinned(dao.getAll(), now).forEach { deleteEntry(it) }
+        OfflineCachePolicy.expiredUnpinned(
+            dao.getAll(),
+            now,
+            keepIndefinitely = settings.keepIndefinitely,
+        ).forEach { deleteEntry(it) }
     }
 
     private suspend fun downloadInternal(

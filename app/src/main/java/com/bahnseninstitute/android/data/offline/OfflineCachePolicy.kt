@@ -3,8 +3,9 @@ package com.bahnseninstitute.android.data.offline
 import com.bahnseninstitute.android.data.local.OfflineMediaEntity
 
 /**
- * Portal-matching cache rules: 7-day TTL for auto-cached lectures, pinned downloads
- * never expire, LRU eviction of unpinned items when the auto-cache byte limit is hit.
+ * Portal-matching cache rules: 7-day TTL for auto-cached lectures (unless the user
+ * opts into keep-indefinitely), pinned downloads never expire, LRU eviction of
+ * unpinned items when the auto-cache byte limit is hit.
  */
 object OfflineCachePolicy {
     const val TTL_MS = 7L * 24 * 60 * 60 * 1000
@@ -13,8 +14,12 @@ object OfflineCachePolicy {
     fun expiresAt(pinned: Boolean, cachedAt: Long): Long? =
         if (pinned) null else cachedAt + TTL_MS
 
-    fun isExpired(entry: OfflineMediaEntity, now: Long): Boolean =
-        !entry.pinned && (entry.expiresAt ?: Long.MAX_VALUE) <= now
+    fun isExpired(
+        entry: OfflineMediaEntity,
+        now: Long,
+        keepIndefinitely: Boolean = false,
+    ): Boolean =
+        !keepIndefinitely && !entry.pinned && (entry.expiresAt ?: Long.MAX_VALUE) <= now
 
     fun isLocallyPlayable(
         entry: OfflineMediaEntity?,
@@ -25,8 +30,12 @@ object OfflineCachePolicy {
         return audioExists && audioSizeBytes > 0L
     }
 
-    fun expiredUnpinned(entries: List<OfflineMediaEntity>, now: Long): List<OfflineMediaEntity> =
-        entries.filter { isExpired(it, now) }
+    fun expiredUnpinned(
+        entries: List<OfflineMediaEntity>,
+        now: Long,
+        keepIndefinitely: Boolean = false,
+    ): List<OfflineMediaEntity> =
+        entries.filter { isExpired(it, now, keepIndefinitely) }
 
     /**
      * Oldest-accessed unpinned items that must be deleted so [usedBytes] + [incomingBytes]
@@ -50,9 +59,13 @@ object OfflineCachePolicy {
         return victims
     }
 
-    fun readyEntries(entries: List<OfflineMediaEntity>, now: Long): List<OfflineMediaEntity> =
+    fun readyEntries(
+        entries: List<OfflineMediaEntity>,
+        now: Long,
+        keepIndefinitely: Boolean = false,
+    ): List<OfflineMediaEntity> =
         entries
-            .filter { it.playable && !isExpired(it, now) }
+            .filter { it.playable && !isExpired(it, now, keepIndefinitely) }
             .sortedByDescending { it.lastAccessAt }
 }
 

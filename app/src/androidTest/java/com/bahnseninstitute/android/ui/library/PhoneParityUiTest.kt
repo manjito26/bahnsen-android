@@ -17,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
@@ -48,6 +50,7 @@ import com.bahnseninstitute.android.data.update.AppUpdater
 import com.bahnseninstitute.android.data.update.LatestRelease
 import com.bahnseninstitute.android.data.update.UpdateUiState
 import com.bahnseninstitute.android.player.NowPlaying
+import com.bahnseninstitute.android.ui.settings.SettingsAboutHeader
 import com.bahnseninstitute.android.ui.settings.SettingsOfflineStorageCard
 import com.bahnseninstitute.android.ui.settings.SettingsUpdateSection
 import com.bahnseninstitute.android.ui.theme.BahnsenTheme
@@ -420,6 +423,9 @@ class PhoneParityUiTest {
             }
         }
         compose.onNodeWithTag(LibraryTags.HEADER_SPLIT).assertExists()
+        compose.onNodeWithTag(LibraryTags.HEADER_TITLE).assertExists()
+        compose.onNode(hasText("Bahnsen Collection")).assertExists()
+        compose.onNode(hasText("Bahnsen Library")).assertDoesNotExist()
         compose.onNodeWithTag(LibraryTags.PLAYER_DOWNLOAD).assertExists()
         compose.onNodeWithTag(LibraryTags.PLAYER_CONTROLS).assertExists()
         compose.onNodeWithTag(LibraryTags.PLAYER_ENHANCE).assertDoesNotExist()
@@ -692,18 +698,34 @@ class PhoneParityUiTest {
     }
 
     @Test
+    fun settingsShowsBahnsenCollectionAboutHeader() {
+        compose.setContent {
+            PhoneFrame {
+                SettingsAboutHeader(versionLabel = "Version 0.5.3 (11)")
+            }
+        }
+        compose.onNodeWithTag(LibraryTags.SETTINGS_ABOUT).assertIsDisplayed()
+        compose.onNode(hasText("Bahnsen Collection")).assertIsDisplayed()
+        compose.onNode(hasText("Version 0.5.3 (11)")).assertIsDisplayed()
+        compose.onNode(hasText("Bahnsen Library")).assertDoesNotExist()
+    }
+
+    @Test
     fun settingsShowsOfflineStorageSection() {
-        var auto = true
         var clearedCache = 0
         var clearedAll = 0
         compose.setContent {
+            var auto by remember { mutableStateOf(true) }
+            var keep by remember { mutableStateOf(false) }
             PhoneFrame {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     SettingsOfflineStorageCard(
                         usageLabel = "3 lectures · 128 MB",
                         autoCache = auto,
+                        keepIndefinitely = keep,
                         limit = AutoCacheLimit.GB_1,
                         onAutoCacheChange = { auto = it },
+                        onKeepIndefinitelyChange = { keep = it },
                         onLimitChange = {},
                         onClearAutoCache = { clearedCache++ },
                         onClearAll = { clearedAll++ },
@@ -715,6 +737,13 @@ class PhoneParityUiTest {
         compose.onNodeWithTag(LibraryTags.SETTINGS_OFFLINE_USAGE).performScrollTo().assertIsDisplayed()
         compose.onNode(hasText("3 lectures · 128 MB")).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.SETTINGS_OFFLINE_AUTO).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.SETTINGS_OFFLINE_KEEP).performScrollTo().assertIsDisplayed().assertIsOff()
+        compose.onNode(hasText("Keep cached lectures indefinitely")).performScrollTo().assertIsDisplayed()
+        compose.onNode(hasText("Cached lectures expire after 7 days")).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.SETTINGS_OFFLINE_KEEP).performClick().assertIsOn()
+        compose.onNode(hasText("Cached lectures never expire automatically")).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.SETTINGS_OFFLINE_KEEP).performClick().assertIsOff()
+        compose.onNode(hasText("Cached lectures expire after 7 days")).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.SETTINGS_OFFLINE_LIMIT).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.SETTINGS_OFFLINE_CLEAR_CACHE).performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithTag(LibraryTags.SETTINGS_OFFLINE_CLEAR_ALL).performScrollTo().assertIsDisplayed().performClick()

@@ -25,6 +25,12 @@ class AppContainer(context: Context) {
     val transcriptRepository = TranscriptRepository(database, api, offlineRepository)
     val searchRepository = SearchRepository(api)
     val studyRepository = StudyRepository(api)
-    val playerController = PlayerController(appContext, api, progressRepository, offlineRepository)
+    val playerController = PlayerController(
+        appContext,
+        api,
+        progressRepository,
+        offlineRepository,
+        transcriptRepository,
+    )
     val appUpdater: AppUpdater = createAppUpdater(appContext)
 }
