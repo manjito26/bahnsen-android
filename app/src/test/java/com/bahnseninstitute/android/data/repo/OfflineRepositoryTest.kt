@@ -42,7 +42,7 @@ class OfflineRepositoryTest {
                 .connectTimeout(2, TimeUnit.SECONDS)
                 .readTimeout(2, TimeUnit.SECONDS)
                 .build(),
-            baseUrl = server.url("/bahnsen/"),
+            baseUrl = server.url("/collection/"),
         )
         repo = OfflineRepository(dao, api, settings, root, clock, preferRendered = { true })
     }
@@ -254,10 +254,10 @@ private fun playbackJson(server: MockWebServer): String {
           "rendered_audio": true,
           "v2_audio_url": "$origin/file/v2/1%20Peter/a.mp3",
           "v1_audio_url": "$origin/file/v1/1%20Peter/a.mp3",
-          "portal_audio_url": "$origin/bahnsen/audio/1%20Peter/a.mp3",
-          "audio_fallback": ["$origin/file/v1/1%20Peter/a.mp3", "$origin/bahnsen/audio/1%20Peter/a.mp3"],
-          "rendered_audio_fallback": ["$origin/file/v2/1%20Peter/a.mp3", "$origin/file/v1/1%20Peter/a.mp3", "$origin/bahnsen/audio/1%20Peter/a.mp3"],
-          "transcript_fallback": ["$origin/file/v2/transcripts/1%20Peter/a.srt", "$origin/bahnsen/audio/1%20Peter/a.srt"],
+          "portal_audio_url": "$origin/collection/audio/1%20Peter/a.mp3",
+          "audio_fallback": ["$origin/file/v1/1%20Peter/a.mp3", "$origin/collection/audio/1%20Peter/a.mp3"],
+          "rendered_audio_fallback": ["$origin/file/v2/1%20Peter/a.mp3", "$origin/file/v1/1%20Peter/a.mp3", "$origin/collection/audio/1%20Peter/a.mp3"],
+          "transcript_fallback": ["$origin/file/v2/transcripts/1%20Peter/a.srt", "$origin/collection/audio/1%20Peter/a.srt"],
           "srt_path": "1 Peter/a.srt"
         }
     """.trimIndent()

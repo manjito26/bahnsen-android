@@ -28,7 +28,7 @@ class TranscriptRepositoryTest {
                 .connectTimeout(2, TimeUnit.SECONDS)
                 .readTimeout(2, TimeUnit.SECONDS)
                 .build(),
-            baseUrl = server.url("/bahnsen/"),
+            baseUrl = server.url("/collection/"),
         )
         dao = FakeTranscriptDao()
         repo = TranscriptRepository(dao, api)

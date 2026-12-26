@@ -24,10 +24,10 @@ class MediaUrlNormalizerTest {
 
     @Test
     fun preservesQueryAndFragment() {
-        val raw = "https://portal.ascensionkirk.com/bahnsen/audio/1 Peter/file.mp3?source=local#cue"
+        val raw = "https://www.bahnseninstitute.com/collection/audio/1 Peter/file.mp3?source=local#cue"
         val normalized = MediaUrlNormalizer.normalize(raw)
         assertThat(normalized).isEqualTo(
-            "https://portal.ascensionkirk.com/bahnsen/audio/1%20Peter/file.mp3?source=local#cue",
+            "https://www.bahnseninstitute.com/collection/audio/1%20Peter/file.mp3?source=local#cue",
         )
     }
 
@@ -55,7 +55,7 @@ class PlaybackFallbackTest {
         assertThat(chain).hasSize(3)
         assertThat(chain[0]).contains("/v1/1%20Peter/")
         assertThat(chain[0]).endsWith(".mp3")
-        assertThat(chain[1]).isEqualTo("https://portal.ascensionkirk.com/bahnsen/audio/1%20Peter/1_Peter_11_1_of_42.mp3")
+        assertThat(chain[1]).isEqualTo("https://www.bahnseninstitute.com/collection/audio/1%20Peter/1_Peter_11_1_of_42.mp3")
         assertThat(chain[2]).endsWith("/index.m3u8")
         assertThat(PlaybackFallback.isHls(chain[2])).isTrue()
         assertThat(chain.distinct()).hasSize(3)
@@ -78,7 +78,7 @@ class PlaybackFallbackTest {
         assertThat(chain).hasSize(4)
         assertThat(chain[0]).contains("/v2/audio/1%20Peter/")
         assertThat(chain[1]).contains("/v1/1%20Peter/")
-        assertThat(chain[2]).contains("/bahnsen/audio/1%20Peter/")
+        assertThat(chain[2]).contains("/collection/audio/1%20Peter/")
         assertThat(chain[2]).endsWith(".mp3")
         assertThat(chain[3]).endsWith("/index.m3u8")
     }
@@ -97,18 +97,18 @@ class PlaybackFallbackTest {
         val resolution = PlaybackParser.parse(LIVE_PLAYBACK_V1, "1 Peter/1_Peter_11_1_of_42.mp3")
         val chain = PlaybackFallback.transcriptChain(
             resolution,
-            "https://portal.ascensionkirk.com/bahnsen/audio/1%20Peter/1_Peter_11_1_of_42.srt",
+            "https://www.bahnseninstitute.com/collection/audio/1%20Peter/1_Peter_11_1_of_42.srt",
         )
         assertThat(chain).hasSize(3)
         assertThat(chain[0]).contains("/v2/transcripts/")
         assertThat(chain[1]).contains("/v1/1%20Peter/")
-        assertThat(chain[2]).isEqualTo("https://portal.ascensionkirk.com/bahnsen/audio/1%20Peter/1_Peter_11_1_of_42.srt")
+        assertThat(chain[2]).isEqualTo("https://www.bahnseninstitute.com/collection/audio/1%20Peter/1_Peter_11_1_of_42.srt")
     }
 
     @Test
     fun renderedTranscriptPrefersV2AudioAlignedSrtBeforeTranscriptFallback() {
         val resolution = PlaybackParser.parse(LIVE_PLAYBACK_V2, "1 Peter/1_Peter_11_1_of_42.mp3")
-        val portal = "https://portal.ascensionkirk.com/bahnsen/audio/1%20Peter/1_Peter_11_1_of_42.srt"
+        val portal = "https://www.bahnseninstitute.com/collection/audio/1%20Peter/1_Peter_11_1_of_42.srt"
         val rendered = PlaybackFallback.transcriptChain(resolution, portal, preferRendered = true)
         val original = PlaybackFallback.transcriptChain(resolution, portal, preferRendered = false)
         assertThat(rendered[0]).contains("/v2/audio/1%20Peter/")
@@ -148,9 +148,9 @@ class PlaybackFallbackTest {
         val chain = PlaybackFallback.audioChain(
             resolution,
             preferRendered = true,
-            portalMediaUrl = "https://portal.ascensionkirk.com/bahnsen/audio/Law/1/index.m3u8",
+            portalMediaUrl = "https://www.bahnseninstitute.com/collection/audio/Law/1/index.m3u8",
         )
-        assertThat(chain).containsExactly("https://portal.ascensionkirk.com/bahnsen/audio/Law/1/index.m3u8")
+        assertThat(chain).containsExactly("https://www.bahnseninstitute.com/collection/audio/Law/1/index.m3u8")
     }
 
     @Test
@@ -169,7 +169,7 @@ class PlaybackFallbackTest {
         assertThat(chain).hasSize(3)
         assertThat(chain[0]).contains("/v2/")
         assertThat(chain[1]).contains("/v1/")
-        assertThat(chain[2]).contains("/bahnsen/audio/")
+        assertThat(chain[2]).contains("/collection/audio/")
         assertThat(chain.none { PlaybackFallback.isHls(it) }).isTrue()
         assertThat(PlaybackFallback.audioVersionOf(chain[0])).isEqualTo("rendered")
         assertThat(PlaybackFallback.audioVersionOf(chain[1])).isEqualTo("original")
@@ -201,12 +201,73 @@ class PlaybackFallbackTest {
         val resolution = PlaybackParser.parse(LIVE_PLAYBACK_V1, "1 Peter/1_Peter_11_1_of_42.mp3")
         val chain = PlaybackFallback.txtChain(
             resolution,
-            downloadTxtUrl = "https://portal.ascensionkirk.com/bahnsen/download_txt/1%20Peter/1_Peter_11_1_of_42.txt",
-            portalTxtUrl = "https://portal.ascensionkirk.com/bahnsen/audio/1%20Peter/1_Peter_11_1_of_42.txt",
+            downloadTxtUrl = "https://www.bahnseninstitute.com/collection/download_txt/1%20Peter/1_Peter_11_1_of_42.txt",
+            portalTxtUrl = "https://www.bahnseninstitute.com/collection/audio/1%20Peter/1_Peter_11_1_of_42.txt",
         )
         assertThat(chain.first()).contains("/download_txt/")
         assertThat(chain.any { it.contains("/v1/1%20Peter/") && it.substringBefore('?').endsWith(".txt") }).isTrue()
         assertThat(chain.last().substringBefore('?')).endsWith(".txt")
         assertThat(chain.none { it.substringBefore('?').endsWith(".mp3") }).isTrue()
+    }
+
+    @Test
+    fun liveCollectionStreamFillsB2ThenLibraryFallbacks() {
+        val parsed = PlaybackParser.parse(LIVE_PLAYBACK_COLLECTION_STREAM, "1 Peter/1_Peter_11_1_of_42.mp3")
+        val resolution = PlaybackFallback.completeLibraryMedia(
+            parsed,
+            "https://www.bahnseninstitute.com/collection/",
+        )
+        assertThat(resolution.mode).isEqualTo(PlaybackMode.STREAM)
+        assertThat(resolution.mediaBackend).isEqualTo("b2")
+        assertThat(resolution.b2BaseUrl).isEqualTo(PlaybackFallback.DEFAULT_B2_BASE_URL)
+        assertThat(resolution.v1AudioUrl).isEqualTo(
+            "https://f005.backblazeb2.com/file/bahnsen-institute-media/v1/1%20Peter/1_Peter_11_1_of_42.mp3",
+        )
+        assertThat(resolution.v2AudioUrl).isEqualTo(
+            "https://f005.backblazeb2.com/file/bahnsen-institute-media/v2/audio/1%20Peter/1_Peter_11_1_of_42.mp3",
+        )
+        assertThat(resolution.portalAudioUrl).isEqualTo(
+            "https://www.bahnseninstitute.com/collection/audio/1%20Peter/1_Peter_11_1_of_42.mp3",
+        )
+        assertThat(resolution.hlsUrl).isEqualTo(
+            "https://www.bahnseninstitute.com/collection/audio/1%20Peter/1_Peter_11_1_of_42/index.m3u8",
+        )
+        assertThat(resolution.renderedSrtUrl).endsWith("/v2/audio/1%20Peter/1_Peter_11_1_of_42.srt")
+
+        val original = PlaybackFallback.audioChain(resolution, preferRendered = false)
+        assertThat(original[0]).contains("/v1/1%20Peter/")
+        assertThat(original[1]).isEqualTo(resolution.portalAudioUrl)
+        assertThat(original.last()).isEqualTo(resolution.hlsUrl)
+        assertThat(original.none { it.contains("/v2/audio/") && it.endsWith(".mp3") }).isTrue()
+
+        val rendered = PlaybackFallback.audioChain(resolution, preferRendered = true)
+        assertThat(rendered[0]).contains("/v2/audio/1%20Peter/")
+        assertThat(rendered[1]).contains("/v1/1%20Peter/")
+        assertThat(rendered[2]).isEqualTo(resolution.portalAudioUrl)
+        assertThat(rendered.last()).isEqualTo(resolution.hlsUrl)
+
+        val librarySrt = "https://www.bahnseninstitute.com/collection/audio/1%20Peter/1_Peter_11_1_of_42.srt"
+        val renderedSrt = PlaybackFallback.transcriptChain(resolution, librarySrt, preferRendered = true)
+        val originalSrt = PlaybackFallback.transcriptChain(resolution, librarySrt, preferRendered = false)
+        assertThat(renderedSrt[0]).isEqualTo(resolution.renderedSrtUrl)
+        assertThat(renderedSrt).contains(
+            "https://f005.backblazeb2.com/file/bahnsen-institute-media/v2/transcripts/1%20Peter/1_Peter_11_1_of_42.srt",
+        )
+        assertThat(originalSrt[0]).contains("/v2/transcripts/")
+        assertThat(originalSrt).contains(librarySrt)
+        assertThat(originalSrt.none { it.contains("/v2/audio/") }).isTrue()
+    }
+
+    @Test
+    fun completeLibraryMediaDoesNotOverwriteProvidedFallbackLists() {
+        val parsed = PlaybackParser.parse(LIVE_PLAYBACK_V2, "1 Peter/1_Peter_11_1_of_42.mp3")
+        val completed = PlaybackFallback.completeLibraryMedia(
+            parsed,
+            "https://www.bahnseninstitute.com/collection/",
+        )
+        assertThat(completed.audioFallback).isEqualTo(parsed.audioFallback)
+        assertThat(completed.renderedAudioFallback).isEqualTo(parsed.renderedAudioFallback)
+        assertThat(completed.transcriptFallback).isEqualTo(parsed.transcriptFallback)
+        assertThat(completed.v2AudioUrl).isEqualTo(parsed.v2AudioUrl)
     }
 }

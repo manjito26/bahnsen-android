@@ -1,8 +1,8 @@
 # Bahnsen Library for Android
 
-Android client for the public [Bahnsen Institute lecture library](https://portal.ascensionkirk.com/bahnsen) (`Bahnsen Library V5.1`). Catalog browsing, search, background audio, synced caption stage, Enhance, built-in Bible / WCF / Institutes panels, and a GitHub Releases updater.
+Android client for the public [Bahnsen Institute lecture library](https://www.bahnseninstitute.com/collection) (`Bahnsen Collection`). Catalog browsing, search, background audio, synced caption stage, Enhance, built-in Bible / WCF / Institutes panels, and a GitHub Releases updater.
 
-Visual and feature parity target: the live web portal at `https://portal.ascensionkirk.com/bahnsen/`.
+Visual and feature parity target: the live web library at `https://www.bahnseninstitute.com/collection/`.
 
 ## Architecture
 
@@ -25,7 +25,7 @@ Playback is always resolved through the backend. `GET /playback?file=<mp3_path>`
 
 ### Backend (public, no auth)
 
-Base URL: `https://portal.ascensionkirk.com/bahnsen`
+Base URL: `https://www.bahnseninstitute.com/collection`
 
 - `GET /catalog` and `GET /catalog?summary=1` — series list + counts
 - `GET /catalog/series?name=` — lessons for one series (`bible_text`, `sermon_page`)
@@ -48,10 +48,10 @@ Requirements: JDK 17+, Android SDK 35.
 ./gradlew testDirectDebugUnitTest assembleDirectDebug assemblePlayDebug
 ```
 
-Version is `0.5.0` / `versionCode 8` by default, overridable at build time:
+Version is `0.5.4` / `versionCode 12` by default, overridable at build time:
 
 ```bash
-./gradlew :app:assembleDirectRelease -PversionName=0.5.0 -PversionCode=8
+./gradlew :app:assembleDirectRelease -PversionName=0.5.4 -PversionCode=12
 ```
 
 The [release workflow](.github/workflows/release.yml) passes `-PversionName="${TAG#v}"` so a git tag `v0.5.0` stamps the APK `versionName` to match `latest.json`.

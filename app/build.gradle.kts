@@ -9,8 +9,8 @@ plugins {
 fun propOr(name: String, fallback: String): String =
     (project.findProperty(name) as String?)?.removePrefix("v")?.takeIf { it.isNotBlank() } ?: fallback
 
-val appVersionName = propOr("versionName", "0.5.3")
-val appVersionCode = propOr("versionCode", "11").toInt()
+val appVersionName = propOr("versionName", "0.5.4")
+val appVersionCode = propOr("versionCode", "12").toInt()
 
 android {
     namespace = "com.bahnseninstitute.android"
@@ -26,7 +26,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
 
-        buildConfigField("String", "API_BASE_URL", "\"https://portal.ascensionkirk.com/bahnsen/\"")
+        buildConfigField("String", "API_BASE_URL", "\"https://www.bahnseninstitute.com/collection/\"")
         buildConfigField("String", "GITHUB_OWNER", "\"manjito26\"")
         buildConfigField("String", "GITHUB_REPO", "\"bahnsen-android\"")
         buildConfigField("int", "MIN_SDK", "$minSdk")

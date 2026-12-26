@@ -30,7 +30,7 @@ class MediaDownloadFallbackTest {
                 .connectTimeout(2, TimeUnit.SECONDS)
                 .readTimeout(2, TimeUnit.SECONDS)
                 .build(),
-            baseUrl = server.url("/bahnsen/"),
+            baseUrl = server.url("/collection/"),
         )
         dir = createTempDirectory("offline-dl").toFile()
     }
@@ -52,7 +52,7 @@ class MediaDownloadFallbackTest {
             listOf(
                 "$origin/file/bahnsen-institute-media/v2/1%20Peter/a.mp3",
                 "$origin/file/bahnsen-institute-media/v1/1%20Peter/a.mp3",
-                "$origin/bahnsen/audio/1%20Peter/a.mp3",
+                "$origin/collection/audio/1%20Peter/a.mp3",
             ),
             dest,
         )
@@ -64,7 +64,7 @@ class MediaDownloadFallbackTest {
         val paths = (0 until server.requestCount).map { server.takeRequest().path }
         assertThat(paths[0]).contains("/v2/")
         assertThat(paths[1]).contains("/v1/")
-        assertThat(paths[2]).contains("/bahnsen/audio/")
+        assertThat(paths[2]).contains("/collection/audio/")
     }
 
     @Test

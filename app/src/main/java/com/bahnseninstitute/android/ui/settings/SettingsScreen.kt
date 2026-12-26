@@ -70,15 +70,27 @@ fun SettingsScreen(container: AppContainer, modifier: Modifier = Modifier) {
                 Text(if (BuildConfig.IN_APP_UPDATES) "Direct APK / Obtainium" else "Play Store")
             },
         )
-        ListItem(
-            headlineContent = { Text("Library") },
-            supportingContent = { Text("portal.ascensionkirk.com/bahnsen") },
-        )
+        SettingsLibraryHostItem()
         if (container.appUpdater.supported) {
             SettingsUpdateSection(container.appUpdater)
         }
         SettingsOfflineStorageSection(container)
     }
+}
+
+internal fun libraryHostLabel(baseUrl: String): String =
+    baseUrl.removePrefix("https://").removePrefix("http://").trimEnd('/')
+
+@Composable
+internal fun SettingsLibraryHostItem(
+    hostLabel: String = libraryHostLabel(BuildConfig.API_BASE_URL),
+    modifier: Modifier = Modifier,
+) {
+    ListItem(
+        headlineContent = { Text("Library") },
+        supportingContent = { Text(hostLabel) },
+        modifier = modifier.testTag(LibraryTags.SETTINGS_LIBRARY),
+    )
 }
 
 @Composable
