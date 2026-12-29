@@ -1,5 +1,6 @@
 package com.bahnseninstitute.android.ui.settings
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,6 +9,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -100,6 +104,14 @@ internal fun SettingsAboutHeader(
     appName: String = stringResource(R.string.app_name),
 ) {
     ListItem(
+        leadingContent = {
+            Image(
+                painterResource(R.drawable.logo_shield_gold),
+                contentDescription = "The Bahnsen Institute",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(width = 28.dp, height = 38.dp),
+            )
+        },
         headlineContent = { Text(appName) },
         supportingContent = { Text(versionLabel) },
         modifier = modifier.testTag(LibraryTags.SETTINGS_ABOUT),

@@ -6,24 +6,24 @@ import org.junit.Test
 class PhoneLayoutBudgetTest {
     @Test
     fun headerSearchPlayerToggleFits360dpWithoutSermonAudio() {
-        val logo = 32
+        // ≤400dp wraps: brand lockup on row 1, nav on row 2.
         val tabPill = 150
-        val list = 44
+        val list = 52
         val settings = 34
-        val gaps = 8 * 4
-        val pad = 20
-        val used = logo + tabPill + list + settings + gaps + pad
+        val gaps = 6 * 3
+        val pad = 12
+        val used = tabPill + list + settings + gaps + pad
         assertThat(used).isLessThan(360)
         assertThat(360 - used).isGreaterThan(0)
     }
 
     @Test
     fun searchTabLeavesRoomForIndexAboveSlimMiniPlayer() {
-        val header = 56
-        val search = 16 + 28 + 10 + 44 + 10 + 44 + 16
+        val header = 89
+        val search = 12 + 22 + 9 + 40 + 9 + 40 + 12
         val continueHead = 40
         val continueMax = 220
-        val miniPlayer = 54
+        val miniPlayer = 55
         val used = header + search + continueHead + continueMax + miniPlayer
         assertThat(used).isLessThan(800)
         assertThat(800 - used).isGreaterThan(80)
@@ -43,7 +43,7 @@ class PhoneLayoutBudgetTest {
 
     @Test
     fun playerTabChromeLeavesTranscriptAndBibleBar() {
-        val header = 56
+        val header = 58
         val row1 = 34
         val row2 = 34
         val seek = 28

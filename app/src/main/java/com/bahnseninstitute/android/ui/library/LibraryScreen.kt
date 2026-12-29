@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -47,7 +49,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -67,6 +68,7 @@ import com.bahnseninstitute.android.data.offline.formatLectureCount
 import com.bahnseninstitute.android.data.remote.SearchHit
 import com.bahnseninstitute.android.player.NowPlaying
 import com.bahnseninstitute.android.ui.settings.SettingsScreen
+import com.bahnseninstitute.android.ui.theme.ApplySystemBars
 import com.bahnseninstitute.android.ui.theme.DmSansFamily
 import com.bahnseninstitute.android.ui.theme.LiterataFamily
 import com.bahnseninstitute.android.ui.theme.Portal
@@ -145,13 +147,11 @@ fun LibraryContent(
     settingsSheet: @Composable () -> Unit = {},
     bibleSheet: @Composable () -> Unit = {},
 ) {
-    val paper = Brush.verticalGradient(listOf(Portal.PaperTop, Portal.Paper, Portal.PaperBottom))
+    val paper = Brush.verticalGradient(listOf(Portal.PaperTop, Portal.PaperMid, Portal.PaperBottom))
     BoxWithConstraints(
         modifier
             .fillMaxSize()
             .background(paper)
-            .statusBarsPadding()
-            .navigationBarsPadding()
             .imePadding()
             .testTag(LibraryTags.ROOT),
     ) {
@@ -161,13 +161,16 @@ fun LibraryContent(
         val phoneLayout = !wide
         val showPlayerTab = phoneLayout && ui.phoneTab == PhoneTab.Player
         val showMiniDock = phoneLayout && ui.phoneTab == PhoneTab.Search && nowPlaying.hasMedia
+        val wrapHeader = phoneLayout && availableWidth <= PortalBreakpoints.NarrowHeader
+        ApplySystemBars(lightNavigationIcons = !showPlayerTab && !showMiniDock)
 
         Column(Modifier.fillMaxSize()) {
             TopBar(
                 ui = ui,
                 actions = actions,
                 phoneLayout = phoneLayout,
-                compactHeader = availableWidth < PortalBreakpoints.NarrowHeader,
+                compactHeader = wrapHeader,
+                modifier = Modifier.statusBarsPadding(),
             )
             if (ui.networkOffline) {
                 OfflineBanner(ui)
@@ -178,7 +181,7 @@ fun LibraryContent(
                     nowPlaying = nowPlaying,
                     ui = ui,
                     actions = actions,
-                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    modifier = Modifier.fillMaxWidth().weight(1f).navigationBarsPadding(),
                     flush = true,
                     isWide = false,
                 )
@@ -228,7 +231,9 @@ fun LibraryContent(
                 }
             }
             if (showMiniDock) {
-                MiniPlayerDock(nowPlaying, actions)
+                MiniPlayerDock(nowPlaying, actions, modifier = Modifier.navigationBarsPadding())
+            } else if (!showPlayerTab) {
+                Spacer(Modifier.navigationBarsPadding())
             }
         }
     }
@@ -267,58 +272,23 @@ private fun TopBar(
     actions: LibraryActions,
     phoneLayout: Boolean,
     compactHeader: Boolean,
+    modifier: Modifier = Modifier,
 ) {
     val showingIndex = !ui.searched && ui.openedSeries == null
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(56.dp)
-            .background(Portal.Paper.copy(alpha = 0.92f))
-            .padding(horizontal = 10.dp)
-            .testTag(LibraryTags.HEADER),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Image(
-            painterResource(R.drawable.bahnsen_logo),
-            contentDescription = "The Bahnsen Institute",
-            modifier = Modifier.size(width = 32.dp, height = 34.dp).clip(RoundedCornerShape(4.dp)),
-        )
+    val nav: @Composable () -> Unit = {
         if (phoneLayout) {
             SearchPlayerToggle(
                 selected = ui.phoneTab,
                 onSelect = actions.onSelectPhoneTab,
             )
-            Spacer(Modifier.weight(1f))
-        } else {
-            Text(
-                stringResource(R.string.app_name),
-                fontFamily = LiterataFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 20.sp,
-                color = Portal.Ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).testTag(LibraryTags.HEADER_TITLE),
-            )
-            Text(
-                "V5.1",
-                fontFamily = DmSansFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 11.sp,
-                letterSpacing = 0.8.sp,
-                color = Portal.Muted,
-                maxLines = 1,
-                modifier = Modifier.testTag(LibraryTags.HEADER_VERSION),
-            )
-            Spacer(Modifier.width(4.dp))
         }
         ViewToggle(
             label = if (ui.networkOffline) "Offline" else "List",
-            pressed = showingIndex && ui.phoneTab == PhoneTab.Search,
+            pressed = showingIndex && (!phoneLayout || ui.phoneTab == PhoneTab.Search),
             onClick = actions.onShowIndex,
             danger = ui.networkOffline,
             compact = true,
+            dark = true,
             testTag = LibraryTags.HEADER_LIST,
         )
         if (!phoneLayout) {
@@ -326,7 +296,8 @@ private fun TopBar(
                 label = "Split View",
                 pressed = ui.viewMode == LibraryViewMode.Split,
                 onClick = actions.onToggleViewMode,
-                compact = compactHeader,
+                compact = true,
+                dark = true,
                 testTag = LibraryTags.HEADER_SPLIT,
             )
         }
@@ -334,40 +305,182 @@ private fun TopBar(
             onClick = actions.onOpenSettings,
             testTag = LibraryTags.HEADER_SETTINGS,
             contentDescription = "Settings",
+            containerColor = Portal.HeaderNavBg,
+            borderColor = Portal.HeaderNavBorder,
         ) {
             Icon(
                 Icons.Outlined.Settings,
                 contentDescription = null,
-                tint = Portal.InkSoft,
+                tint = Portal.HeaderNavText,
                 modifier = Modifier.size(18.dp),
             )
+        }
+    }
+    Column(
+        modifier
+            .fillMaxWidth()
+            .background(Portal.HeaderSolid)
+            .testTag(LibraryTags.HEADER),
+    ) {
+        Column(
+            Modifier
+                .padding(horizontal = if (phoneLayout) 6.dp else 16.dp)
+                .padding(vertical = if (compactHeader) 6.dp else 0.dp),
+        ) {
+        if (compactHeader) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                BrandLockup(
+                    showVersion = true,
+                    logoHeight = 36.dp,
+                    titleSize = 16.sp,
+                    subtitleSize = 10.sp,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(top = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+            ) { nav() }
+        } else {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(if (phoneLayout) 58.dp else 66.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(if (phoneLayout) 6.dp else 12.dp),
+            ) {
+                BrandLockup(
+                    showVersion = !phoneLayout,
+                    logoHeight = if (phoneLayout) 36.dp else 44.dp,
+                    titleSize = if (phoneLayout) 15.sp else 18.sp,
+                    subtitleSize = if (phoneLayout) 9.sp else 11.5.sp,
+                    modifier = Modifier.weight(1f),
+                )
+                nav()
+            }
+        }
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Portal.HeaderBorder))
+    }
+}
+
+@Composable
+private fun BrandLockup(
+    showVersion: Boolean,
+    logoHeight: Dp,
+    titleSize: androidx.compose.ui.unit.TextUnit,
+    subtitleSize: androidx.compose.ui.unit.TextUnit,
+    modifier: Modifier = Modifier,
+) {
+    val logoWidth = logoHeight * (240f / 326f)
+    Row(
+        modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Image(
+            painterResource(R.drawable.logo_shield_gold),
+            contentDescription = "The Bahnsen Institute",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(width = logoWidth, height = logoHeight),
+        )
+        Column(Modifier.weight(1f, fill = false)) {
+            Text(
+                "The Bahnsen Institute",
+                fontFamily = LiterataFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = titleSize,
+                letterSpacing = (-0.16).sp,
+                lineHeight = titleSize * 1.1f,
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag(LibraryTags.HEADER_TITLE),
+            )
+            Text(
+                "GREG BAHNSEN COLLECTION",
+                fontFamily = DmSansFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = subtitleSize,
+                letterSpacing = 1.1.sp,
+                lineHeight = subtitleSize * 1.1f,
+                color = Portal.BrandSub,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+        if (showVersion) {
+            VersionBadge()
         }
     }
 }
 
 @Composable
+private fun VersionBadge() {
+    Box(
+        Modifier
+            .testTag(LibraryTags.HEADER_VERSION)
+            .clip(RoundedCornerShape(999.dp))
+            .background(Portal.VersionFill)
+            .border(1.dp, Portal.VersionBorder, RoundedCornerShape(999.dp))
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            "V5.3",
+            fontFamily = DmSansFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 10.5.sp,
+            letterSpacing = 0.9.sp,
+            color = Portal.VersionText,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
 private fun SearchCard(ui: LibraryUiState, actions: LibraryActions) {
-    PanelCard(Modifier.fillMaxWidth().testTag(LibraryTags.SEARCH_CARD)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val focused = ui.query.isNotEmpty()
+    PanelCard(Modifier.fillMaxWidth().testTag(LibraryTags.SEARCH_CARD), radius = 12.dp) {
+        Box {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(Color(0x1FC8A24B), Color.Transparent),
+                            center = androidx.compose.ui.geometry.Offset(0f, 0f),
+                            radius = 420f,
+                        ),
+                    ),
+            )
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text(
                 "Search · Listen · Read",
                 fontFamily = LiterataFamily,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 17.sp,
+                fontSize = 18.sp,
+                letterSpacing = (-0.3).sp,
                 color = Portal.Ink,
             )
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .height(44.dp)
+                    .height(40.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .border(
                         1.dp,
-                        if (ui.query.isNotEmpty()) Portal.Crimson.copy(alpha = 0.35f) else Portal.Line,
+                        if (focused) Portal.Amber else Portal.ToggleBorder,
                         RoundedCornerShape(10.dp),
                     )
-                    .background(Color.White)
-                    .padding(horizontal = 14.dp)
+                    .background(Portal.InputFill)
+                    .padding(horizontal = 13.dp)
                     .testTag(LibraryTags.SEARCH_INPUT),
                 contentAlignment = Alignment.CenterStart,
             ) {
@@ -386,7 +499,7 @@ private fun SearchCard(ui: LibraryUiState, actions: LibraryActions) {
                     onValueChange = actions.onQueryChange,
                     singleLine = true,
                     textStyle = TextStyle(color = Portal.Ink, fontFamily = DmSansFamily, fontSize = 15.sp),
-                    cursorBrush = SolidColor(Portal.Crimson),
+                    cursorBrush = SolidColor(Portal.Amber),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { actions.onSearch() }),
                     enabled = ui.searchEnabled,
@@ -398,9 +511,10 @@ private fun SearchCard(ui: LibraryUiState, actions: LibraryActions) {
                     "Search",
                     actions.onSearch,
                     modifier = Modifier.weight(1f),
-                    background = Portal.ChevronInk,
-                    height = 44.dp,
-                    radius = 12.dp,
+                    background = Portal.Ink,
+                    height = 40.dp,
+                    radius = 10.dp,
+                    fontSize = 16.sp,
                     enabled = ui.searchEnabled,
                     testTag = LibraryTags.SEARCH_SUBMIT,
                 )
@@ -409,10 +523,11 @@ private fun SearchCard(ui: LibraryUiState, actions: LibraryActions) {
                     actions.onClearSearch,
                     modifier = Modifier.weight(1f),
                     background = Color.White,
-                    contentColor = Portal.Ink,
+                    contentColor = Portal.InkSoft,
                     border = Portal.ToggleBorder,
                     radius = 999.dp,
-                    height = 44.dp,
+                    height = 40.dp,
+                    fontSize = 12.5.sp,
                     testTag = LibraryTags.SEARCH_CLEAR,
                 )
             }
@@ -438,6 +553,7 @@ private fun SearchCard(ui: LibraryUiState, actions: LibraryActions) {
             if (!ui.searched && !suggestions.isEmpty()) {
                 Spacer(Modifier.height(8.dp))
                 SuggestList(suggestions, actions)
+            }
             }
         }
     }
@@ -509,11 +625,14 @@ private fun ContinueCard(items: List<ContinueItem>, playingPath: String, actions
     PanelCard(Modifier.fillMaxWidth().testTag(LibraryTags.CONTINUE_CARD)) {
         Column {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .background(Portal.PanelHead)
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Continue Listening", fontFamily = DmSansFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Portal.Ink)
+                Text("Continue Listening", fontFamily = DmSansFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Portal.Ink)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "${items.size} lecture${if (items.size == 1) "" else "s"}",
@@ -562,7 +681,7 @@ private fun ContinueRow(item: ContinueItem, active: Boolean, actions: LibraryAct
     Row(
         Modifier
             .fillMaxWidth()
-            .background(if (active) Portal.CrimsonSoft else Color.Transparent)
+            .background(if (active) Portal.RowActive else Color.Transparent)
             .testTag(LibraryTags.CONTINUE_ROW)
             .clickable {
                 actions.play(item.mp3Path, item.displayTitle, item.seriesName, item.bibleText, startAtMs = item.positionMs)
@@ -571,6 +690,11 @@ private fun ContinueRow(item: ContinueItem, active: Boolean, actions: LibraryAct
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        Box(
+            Modifier
+                .size(width = 3.dp, height = 36.dp)
+                .background(if (active) Portal.Amber else Color.Transparent),
+        )
         Column(Modifier.weight(1f)) {
             Text(
                 item.displayTitle,
@@ -634,7 +758,10 @@ private fun IndexCard(
     PanelCard(modifier.fillMaxWidth().testTag(LibraryTags.INDEX_CARD)) {
         Column(if (nestedScroll) Modifier.fillMaxSize() else Modifier.fillMaxWidth()) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .background(Portal.PanelHead)
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -645,8 +772,8 @@ private fun IndexCard(
                         else -> "Index"
                     },
                     fontFamily = DmSansFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
                     maxLines = 1,
                     color = Portal.Ink,
                 )
@@ -727,6 +854,7 @@ private fun IndexCard(
                     parents.forEach { item ->
                         SeriesIndexRow(item, actions, false)
                     }
+                    MoreToComeBadge()
                 }
             }
             if (nestedScroll) {
@@ -794,6 +922,29 @@ private fun SearchResultsColumn(
 }
 
 @Composable
+private fun MoreToComeBadge() {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            "MORE TO COME",
+            color = Color.White,
+            fontFamily = DmSansFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 11.sp,
+            letterSpacing = 0.9.sp,
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(Portal.Crimson)
+                .padding(horizontal = 11.dp, vertical = 5.dp),
+        )
+    }
+}
+
+@Composable
 private fun SeriesIndexRow(item: SeriesEntity, actions: LibraryActions, active: Boolean) {
     ResultRow(
         title = item.name,
@@ -847,7 +998,7 @@ private fun OfflineLectureRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .background(if (entry.mp3Path == playingPath) Portal.CrimsonSoft else Color.Transparent)
+            .background(if (entry.mp3Path == playingPath) Portal.RowActive else Color.Transparent)
             .testTag(LibraryTags.OFFLINE_ROW)
             .clickable(enabled = playable) {
                 actions.play(entry.mp3Path, entry.title, entry.seriesName, preferRead = true)
@@ -856,6 +1007,9 @@ private fun OfflineLectureRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        if (entry.mp3Path == playingPath) {
+            Box(Modifier.size(width = 3.dp, height = 40.dp).background(Portal.Amber))
+        }
         Column(Modifier.weight(1f)) {
             Text(
                 entry.title,
@@ -889,8 +1043,8 @@ private fun OfflineLectureRow(
         PortalButton(
             "Play",
             { actions.play(entry.mp3Path, entry.title, entry.seriesName) },
-            background = Portal.ChevronInk,
-            height = 32.dp,
+            background = Portal.Ink,
+            height = 34.dp,
             radius = 8.dp,
             fontSize = 12.sp,
             enabled = playable,
@@ -911,7 +1065,7 @@ private fun LessonIndexRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .background(if (lesson.mp3Path == playingPath) Portal.CrimsonSoft else Color.Transparent)
+            .background(if (lesson.mp3Path == playingPath) Portal.RowActive else Color.Transparent)
             .testTag(LibraryTags.INDEX_LESSON)
             .clickable {
                 actions.play(lesson.mp3Path, lesson.displayTitle, lesson.seriesName, lesson.bibleText, lesson.sermonPage, preferRead = true)
@@ -920,11 +1074,14 @@ private fun LessonIndexRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        if (lesson.mp3Path == playingPath) {
+            Box(Modifier.size(width = 3.dp, height = 40.dp).background(Portal.Amber))
+        }
         Box(
             Modifier
                 .testTag(LibraryTags.INDEX_LESSON_INDEX)
-                .clip(RoundedCornerShape(8.dp))
-                .background(Portal.ErrorWash)
+                .clip(RoundedCornerShape(999.dp))
+                .background(Portal.PartBadgeBg)
                 .padding(horizontal = 8.dp, vertical = 4.dp),
         ) {
             Text(
@@ -960,8 +1117,8 @@ private fun LessonIndexRow(
             {
                 actions.play(lesson.mp3Path, lesson.displayTitle, lesson.seriesName, lesson.bibleText, lesson.sermonPage)
             },
-            background = Portal.ChevronInk,
-            height = 32.dp,
+            background = Portal.Ink,
+            height = 34.dp,
             radius = 8.dp,
             fontSize = 12.sp,
         )
@@ -995,7 +1152,7 @@ private fun SearchLessonRow(hit: SearchHit, playingPath: String, actions: Librar
                     actions.play(hit.mp3Path.orEmpty(), hit.title, hit.seriesName.orEmpty(), hit.bibleText, hit.sermonPage)
                 },
                 background = Portal.Ink,
-                height = 32.dp,
+                height = 34.dp,
                 radius = 8.dp,
                 fontSize = 12.sp,
             )

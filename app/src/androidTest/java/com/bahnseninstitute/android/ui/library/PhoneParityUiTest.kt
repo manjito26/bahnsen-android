@@ -109,6 +109,8 @@ class PhoneParityUiTest {
             }
         }
         compose.onNodeWithTag(LibraryTags.HEADER_TAB_PILL).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.HEADER_TITLE).assertIsDisplayed()
+        compose.onNode(hasText("The Bahnsen Institute")).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.HEADER_SEARCH_TAB).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.HEADER_PLAYER_TAB).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.HEADER_LIST).assertIsDisplayed().performClick()
@@ -161,7 +163,7 @@ class PhoneParityUiTest {
         assertTrue("LibraryUiState defaults to Read mode", LibraryUiState().readMode)
         compose.onNodeWithTag(LibraryTags.STAGE).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.STAGE_READ).assertIsDisplayed()
-        compose.onNode(hasText("Read transcript")).assertIsDisplayed()
+        compose.onNode(hasText("Search or select a series to play.")).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.STAGE_CAPTION).assertDoesNotExist()
         compose.onNode(hasText("Caption stage")).assertDoesNotExist()
         compose.onNodeWithTag(LibraryTags.PLAYER_VIEW).assertIsDisplayed()
@@ -425,7 +427,9 @@ class PhoneParityUiTest {
         }
         compose.onNodeWithTag(LibraryTags.HEADER_SPLIT).assertExists()
         compose.onNodeWithTag(LibraryTags.HEADER_TITLE).assertExists()
-        compose.onNode(hasText("Bahnsen Collection")).assertExists()
+        compose.onNode(hasText("The Bahnsen Institute")).assertExists()
+        compose.onNode(hasText("GREG BAHNSEN COLLECTION")).assertExists()
+        compose.onNode(hasText("V5.3")).assertExists()
         compose.onNode(hasText("Bahnsen Library")).assertDoesNotExist()
         compose.onNodeWithTag(LibraryTags.PLAYER_DOWNLOAD).assertExists()
         compose.onNodeWithTag(LibraryTags.PLAYER_CONTROLS).assertExists()
@@ -484,6 +488,28 @@ class PhoneParityUiTest {
     }
 
     @Test
+    fun seriesListShowsLessonsAndPlay() {
+        compose.setContent {
+            PhoneFrame {
+                LibraryContent(
+                    ui = LibraryUiState(openedSeries = "Zephaniah"),
+                    series = sampleSeries() + SeriesEntity("Zephaniah", 5),
+                    history = emptyList(),
+                    nowPlaying = NowPlaying(),
+                    openedLessons = sampleSeriesLessons(),
+                    actions = LibraryActions(),
+                )
+            }
+        }
+        compose.onNodeWithTag(LibraryTags.INDEX_BACK).assertIsDisplayed()
+        compose.onNode(hasText("When Is the Day of the LORD?")).assertIsDisplayed()
+        compose.onAllNodesWithTag(LibraryTags.INDEX_LESSON)[0].assertIsDisplayed()
+        assertNoBooksSection()
+        assertNoSermonAudioUi()
+        capture("05-series")
+    }
+
+    @Test
     fun indexHasNoBooksSection() {
         compose.setContent {
             PhoneFrame {
@@ -499,6 +525,7 @@ class PhoneParityUiTest {
         }
         compose.onNodeWithTag(LibraryTags.INDEX_CARD).assertIsDisplayed()
         compose.onAllNodesWithTag(LibraryTags.INDEX_SERIES)[0].assertIsDisplayed()
+        compose.onNode(hasText("MORE TO COME")).assertIsDisplayed()
         assertNoBooksSection()
     }
 
@@ -702,12 +729,12 @@ class PhoneParityUiTest {
     fun settingsShowsBahnsenCollectionAboutHeader() {
         compose.setContent {
             PhoneFrame {
-                SettingsAboutHeader(versionLabel = "Version 0.5.4 (12)")
+                SettingsAboutHeader(versionLabel = "Version 0.6.0 (13)")
             }
         }
         compose.onNodeWithTag(LibraryTags.SETTINGS_ABOUT).assertIsDisplayed()
         compose.onNode(hasText("Bahnsen Collection")).assertIsDisplayed()
-        compose.onNode(hasText("Version 0.5.4 (12)")).assertIsDisplayed()
+        compose.onNode(hasText("Version 0.6.0 (13)")).assertIsDisplayed()
         compose.onNode(hasText("Bahnsen Library")).assertDoesNotExist()
     }
 
@@ -963,6 +990,74 @@ private fun samplePlaying(isPlaying: Boolean = false) = NowPlaying(
     positionMs = 0,
     durationMs = 3_215_000,
     lessonIndex = 2,
+)
+
+private fun sampleSeriesLessons() = listOf(
+    LessonWithProgress(
+        mp3Path = "zephaniah/1.mp3",
+        seriesName = "Zephaniah",
+        indexInSeries = 1,
+        title = "When Is the Day of the LORD?",
+        saTitle = null,
+        bibleText = null,
+        sermonPage = null,
+        positionMs = 0,
+        durationMs = 2_624_000,
+        completed = false,
+        lastPlayedAt = null,
+    ),
+    LessonWithProgress(
+        mp3Path = "zephaniah/2.mp3",
+        seriesName = "Zephaniah",
+        indexInSeries = 2,
+        title = "Preparing for the Day of the LORD",
+        saTitle = null,
+        bibleText = null,
+        sermonPage = null,
+        positionMs = 0,
+        durationMs = 2_400_000,
+        completed = false,
+        lastPlayedAt = null,
+    ),
+    LessonWithProgress(
+        mp3Path = "zephaniah/3.mp3",
+        seriesName = "Zephaniah",
+        indexInSeries = 3,
+        title = "The Terrible Day of the LORD",
+        saTitle = null,
+        bibleText = null,
+        sermonPage = null,
+        positionMs = 0,
+        durationMs = 2_400_000,
+        completed = false,
+        lastPlayedAt = null,
+    ),
+    LessonWithProgress(
+        mp3Path = "zephaniah/4.mp3",
+        seriesName = "Zephaniah",
+        indexInSeries = 4,
+        title = "God's Wrath Against the Nations",
+        saTitle = null,
+        bibleText = null,
+        sermonPage = null,
+        positionMs = 0,
+        durationMs = 2_400_000,
+        completed = false,
+        lastPlayedAt = null,
+    ),
+    LessonWithProgress(
+        mp3Path = "zephaniah/5.mp3",
+        seriesName = "Zephaniah",
+        indexInSeries = 5,
+        title = "The Sin and Stupidity of God's People",
+        saTitle = null,
+        bibleText = null,
+        sermonPage = null,
+        positionMs = 0,
+        durationMs = 2_400_000,
+        completed = false,
+        lastPlayedAt = null,
+    ),
 )
 
 private fun sampleLessons() = listOf(
