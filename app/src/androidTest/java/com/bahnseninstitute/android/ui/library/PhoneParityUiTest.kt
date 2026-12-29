@@ -43,6 +43,8 @@ import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiSelector
 import org.junit.BeforeClass
 import com.bahnseninstitute.android.R
 import com.bahnseninstitute.android.data.local.ContinueItem
@@ -88,7 +90,6 @@ class PhoneParityUiTest {
             listOf(
                 "settings put secure anr_show_background 0",
                 "settings put global anr_show_background 0",
-                "am force-stop com.google.android.apps.nexuslauncher",
             ).forEach { cmd ->
                 automation.executeShellCommand(cmd).close()
             }
@@ -823,6 +824,38 @@ class PhoneParityUiTest {
             }
         }
         compose.onNode(hasContentDescription("Bahnsen Collection")).assertIsDisplayed()
+        capture("06-crest-preview")
+    }
+
+    @Test
+    fun launcherShowsCrestInAppDrawer() {
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        dismissAnrDialogs()
+        device.pressHome()
+        Thread.sleep(2_000)
+        dismissAnrDialogs()
+        val width = device.displayWidth
+        val height = device.displayHeight
+        device.swipe(width / 2, (height * 0.92).toInt(), width / 2, (height * 0.12).toInt(), 25)
+        Thread.sleep(1_500)
+        var app = device.findObject(UiSelector().textContains("Bahnsen"))
+        if (!app.waitForExists(3_000)) {
+            val search = device.findObject(UiSelector().className("android.widget.EditText"))
+            if (search.waitForExists(2_000)) {
+                search.click()
+                search.setText("Bahnsen")
+            } else {
+                device.click(width / 2, (height * 0.08).toInt())
+                Thread.sleep(400)
+                device.type("Bahnsen")
+            }
+            Thread.sleep(1_500)
+            app = device.findObject(UiSelector().textContains("Bahnsen"))
+        }
+        assertTrue(
+            "Bahnsen Collection crest must appear in the app drawer or search",
+            app.waitForExists(5_000),
+        )
         capture("06-launcher-icon")
     }
 

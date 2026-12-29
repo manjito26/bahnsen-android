@@ -73,8 +73,6 @@ jobs:
             adb shell settings put global window_animation_scale 0 || true
             adb shell settings put global transition_animation_scale 0 || true
             adb shell settings put global animator_duration_scale 0 || true
-            # Pixel Launcher ANRs overlay test shots on under-provisioned CI emulators.
-            adb shell am force-stop com.google.android.apps.nexuslauncher || true
             ./gradlew --no-daemon connectedDirectDebugAndroidTest
             mkdir -p artifacts
             dismiss_anr() {
@@ -84,15 +82,21 @@ jobs:
                 sleep 1
               fi
             }
-            dismiss_anr
-            adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME || true
-            sleep 3
-            dismiss_anr
-            adb shell input swipe 540 2300 540 200 500 || true
-            sleep 2
-            adb shell input text "Bahnsen" || true
-            sleep 1
-            adb shell screencap -p /sdcard/Download/bahnsen-screenshots/07-launcher-drawer.png || true
+            if ! adb shell ls /sdcard/Download/bahnsen-screenshots/06-launcher-icon.png >/dev/null 2>&1; then
+              dismiss_anr
+              adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME || true
+              sleep 3
+              dismiss_anr
+              adb shell am start -a android.intent.action.ALL_APPS || true
+              sleep 2
+              adb shell input swipe 540 2200 540 250 450 || true
+              sleep 2
+              adb shell input tap 540 180 || true
+              sleep 1
+              adb shell input text "Bahnsen" || true
+              sleep 2
+              adb shell screencap -p /sdcard/Download/bahnsen-screenshots/06-launcher-icon.png || true
+            fi
             adb pull /sdcard/Download/bahnsen-screenshots/. artifacts/
             ls -la artifacts/*.png
       - name: Upload emulator screenshots
