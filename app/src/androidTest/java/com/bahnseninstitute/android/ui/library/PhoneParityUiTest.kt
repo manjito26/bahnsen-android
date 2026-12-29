@@ -88,6 +88,7 @@ class PhoneParityUiTest {
             listOf(
                 "settings put secure anr_show_background 0",
                 "settings put global anr_show_background 0",
+                "am force-stop com.google.android.apps.nexuslauncher",
             ).forEach { cmd ->
                 automation.executeShellCommand(cmd).close()
             }
@@ -972,7 +973,8 @@ class PhoneParityUiTest {
         compose.waitForIdle()
         val dest = "$SCREENSHOT_DIR/$name.png"
         shell("mkdir -p $SCREENSHOT_DIR")
-        Thread.sleep(400)
+        repeat(4) { dismissAnrDialogs() }
+        Thread.sleep(200)
         dismissAnrDialogs()
         shell("screencap -p $dest")
         val listing = shell("ls -l $dest")
@@ -980,24 +982,34 @@ class PhoneParityUiTest {
     }
 
     private fun dismissAnrDialogs() {
-        runCatching { shell("uiautomator dump --compressed /sdcard/uidump.xml") }
-        val xml = runCatching { shell("cat /sdcard/uidump.xml") }.getOrNull() ?: return
-        if (!xml.contains("isn't responding", ignoreCase = true) &&
-            !xml.contains("Application Not Responding", ignoreCase = true)
+        val dumpPath = "/data/local/tmp/uidump.xml"
+        val dumpOut = runCatching { shell("uiautomator dump $dumpPath") }.getOrNull().orEmpty()
+        Thread.sleep(200)
+        val xml = runCatching { shell("cat $dumpPath") }.getOrNull().orEmpty()
+        val haystack = dumpOut + "\n" + xml
+        if (!haystack.contains("isn't responding", ignoreCase = true) &&
+            !haystack.contains("Application Not Responding", ignoreCase = true)
         ) {
             return
         }
-        val waitNode = Regex("""<node\s+[^>]*>""").findAll(xml)
+        val waitNode = Regex("""<node\s+[^>]*>""").findAll(haystack)
             .map { it.value }
-            .firstOrNull { it.contains("""text="Wait"""") }
-            ?: return
-        val bounds = Regex("""bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"""").find(waitNode)?.destructured
-            ?: return
-        val (left, top, right, bottom) = bounds
-        val x = (left.toInt() + right.toInt()) / 2
-        val y = (top.toInt() + bottom.toInt()) / 2
-        shell("input tap $x $y")
-        Thread.sleep(250)
+            .firstOrNull {
+                it.contains("""text="Wait"""") ||
+                    it.contains("content-desc=\"Wait\"") ||
+                    (it.contains("""text="Wait""") && it.contains("clickable=\"true\""))
+            }
+        val bounds = waitNode?.let { node ->
+            Regex("""bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"""").find(node)?.destructured
+        }
+        if (bounds != null) {
+            val (left, top, right, bottom) = bounds
+            shell("input tap ${(left.toInt() + right.toInt()) / 2} ${(top.toInt() + bottom.toInt()) / 2}")
+        } else {
+            // Pixel 6 ANR "Wait" row, left-aligned under Close app.
+            shell("input tap 270 1280")
+        }
+        Thread.sleep(350)
     }
 
     private fun shell(command: String): String {

@@ -59,6 +59,9 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_6
+          cores: 4
+          ram-size: 4096
+          disk-size: 4G
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
@@ -67,13 +70,29 @@ jobs:
             adb wait-for-device
             adb shell settings put secure anr_show_background 0 || true
             adb shell settings put global anr_show_background 0 || true
+            adb shell settings put global window_animation_scale 0 || true
+            adb shell settings put global transition_animation_scale 0 || true
+            adb shell settings put global animator_duration_scale 0 || true
+            # Pixel Launcher ANRs overlay test shots on under-provisioned CI emulators.
+            adb shell am force-stop com.google.android.apps.nexuslauncher || true
             ./gradlew --no-daemon connectedDirectDebugAndroidTest
             mkdir -p artifacts
-            adb shell input keyevent KEYCODE_HOME || true
+            dismiss_anr() {
+              adb shell uiautomator dump /data/local/tmp/uidump.xml >/dev/null 2>&1 || true
+              if adb shell grep -qi "isn't responding" /data/local/tmp/uidump.xml 2>/dev/null; then
+                adb shell input tap 270 1280 || true
+                sleep 1
+              fi
+            }
+            dismiss_anr
+            adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME || true
+            sleep 3
+            dismiss_anr
+            adb shell input swipe 540 2300 540 200 500 || true
             sleep 2
-            adb shell input swipe 540 2000 540 300 400 || true
-            sleep 2
-            adb shell screencap -p /sdcard/Download/bahnsen-screenshots/06-launcher-icon.png || true
+            adb shell input text "Bahnsen" || true
+            sleep 1
+            adb shell screencap -p /sdcard/Download/bahnsen-screenshots/07-launcher-drawer.png || true
             adb pull /sdcard/Download/bahnsen-screenshots/. artifacts/
             ls -la artifacts/*.png
       - name: Upload emulator screenshots
