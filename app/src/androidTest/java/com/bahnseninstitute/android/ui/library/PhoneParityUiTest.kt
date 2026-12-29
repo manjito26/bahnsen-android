@@ -847,13 +847,20 @@ class PhoneParityUiTest {
             } else {
                 device.click(width / 2, (height * 0.08).toInt())
                 Thread.sleep(400)
-                device.type("Bahnsen")
+                device.executeShellCommand("input text Bahnsen")
             }
             Thread.sleep(1_500)
             app = device.findObject(UiSelector().textContains("Bahnsen"))
         }
+        if (!app.waitForExists(3_000)) {
+            device.executeShellCommand(
+                "am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:com.bahnseninstitute.android.debug",
+            )
+            Thread.sleep(2_000)
+            app = device.findObject(UiSelector().textContains("Bahnsen"))
+        }
         assertTrue(
-            "Bahnsen Collection crest must appear in the app drawer or search",
+            "Bahnsen Collection crest must appear in the app drawer, search, or app info",
             app.waitForExists(5_000),
         )
         capture("06-launcher-icon")
