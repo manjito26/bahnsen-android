@@ -48,10 +48,10 @@ Requirements: JDK 17+, Android SDK 35.
 ./gradlew testDirectDebugUnitTest assembleDirectDebug assemblePlayDebug
 ```
 
-Version is `0.5.4` / `versionCode 12` by default, overridable at build time:
+Version is `0.6.0` / `versionCode 13` by default, overridable at build time:
 
 ```bash
-./gradlew :app:assembleDirectRelease -PversionName=0.5.4 -PversionCode=12
+./gradlew :app:assembleDirectRelease -PversionName=0.6.0 -PversionCode=13
 ```
 
 The [release workflow](.github/workflows/release.yml) passes `-PversionName="${TAG#v}"` so a git tag `v0.5.0` stamps the APK `versionName` to match `latest.json`.
@@ -69,19 +69,19 @@ Repository secrets: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PA
 
 The in-app updater (`direct` flavor) reads GitHub Releases `latest.json`, verifies SHA-256, and installs via `PackageInstaller` / FileProvider.
 
-## App features (v0.5.0)
+## App features (v0.6.0)
 
-- Phone chrome matches the live portal: `B` logo, **SEARCH | PLAYER** pill toggle, List, Settings (no SermonAudio brand, button, or link)
-- SEARCH tab: full-width search field, 50/50 Search / CLEAR, Continue Listening, scrolling Index, slim NOW PLAYING mini-bar (Play/Pause only)
-- PLAYER tab: full-screen dark stage with −5s / +5s / Enhance / `100% ▾` speed, slim crimson seekbar, gold-highlighted Literata transcript, docked Bible bar. Download Text is hidden on phones and lives in the wide Split View transport row.
+- Phone chrome matches Collection V5.3: charcoal header, gold crest shield, **The Bahnsen Institute** lockup, gold **SEARCH | PLAYER** pill, List, Settings (no SermonAudio brand, button, or link)
+- SEARCH tab: cream page, white cards with beige borders, full-width search field, 50/50 Search / CLEAR, Continue Listening, scrolling Index, slim NOW PLAYING mini-bar (crimson Play/Pause)
+- PLAYER tab: full-screen dark stage with −5s / +5s / Enhance / `100% ▾` speed, gold Play/Pause and seek thumb, left-aligned sentence Read transcript, docked Bible bar. Download Text is hidden on phones and lives in the wide Split View transport row.
 - Search · Listen · Read, CLEAR, suggestions, grouped SERIES / LESSONS / keyword hits with highlighted matches
 - Index of 148 series / 1784 lessons, nested series, `← Series` back pill, tinted `n/N` lesson pills, Play on the right
 - Continue Listening (last 40 lectures, `Series · #` subtitles, resume clocks, per-row remove, Clear)
-- Dark player stage: −5s / +5s, red Play/Pause, Enhance, 75–150% speed, crimson seek thumb
+- Dark player stage: −5s / +5s, gold Play/Pause, Enhance, 75–150% speed, gold seek thumb
 - Bucket-first Backblaze B2 playback and transcripts (V2 → V1 → portal, then HLS). On a source 404/5xx the player advances to the next URL at the current timestamp. A compact Rendered / Original toggle appears only when `v2_audio` is available. Rendered playback prefers a `v2/audio`-aligned SRT (or `rendered_srt_url` / `v2_audio_srt_url`) before `transcript_fallback`; Room stores the preferred SRT URL so a newer v2 transcript replaces a stale v1 cache, and cues reload when the toggle changes that URL
 - Offline mode: auto-cache MP3 + `.srt` after 8 seconds of listening (7-day TTL), explicit Save / Download Series (pinned, never auto-evicted), local-first ExoPlayer and transcripts, Offline filter plus auto-switch when the device is offline
 - Settings → Offline storage: usage, auto-cache toggle, 500 MB / 1 GB / 2 GB / Unlimited cap, clear auto-cache or all downloads
-- Caption stage (Literata cascade, gold current line, tap-to-seek) and full scrolling Read transcript
+- Caption stage (left-aligned Literata cascade, gold current line, tap-to-seek) and sentence Read transcript with gold current-sentence highlight
 - Built-in Bible dock: NKJV/KJV/ASV/WCF/Institutes, book/chapter/verse, `A` opens the passage sheet
 - WCF and Calvin’s Institutes panels from `/sermon_meta` + parse endpoints
 - Background audio, lock-screen / Bluetooth controls, per-lecture resume

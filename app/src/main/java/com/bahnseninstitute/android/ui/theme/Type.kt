@@ -40,20 +40,25 @@ val LiterataFamily = FontFamily(
     literata(700, opsz = 18f),
 )
 
+val BrandWeight = FontWeight.Bold
+val UiSemibold = FontWeight.SemiBold
+
 val BahnsenTypography = Typography(
-    displayLarge = TextStyle(fontFamily = LiterataFamily, fontWeight = FontWeight.SemiBold, fontSize = 28.sp),
-    headlineLarge = TextStyle(fontFamily = LiterataFamily, fontWeight = FontWeight.SemiBold, fontSize = 22.sp),
+    displayLarge = TextStyle(fontFamily = LiterataFamily, fontWeight = FontWeight.Bold, fontSize = 28.sp),
+    headlineLarge = TextStyle(fontFamily = LiterataFamily, fontWeight = FontWeight.Bold, fontSize = 22.sp),
     headlineMedium = TextStyle(
         fontFamily = LiterataFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 19.sp,
-        letterSpacing = (-0.4).sp,
+        fontWeight = FontWeight.Bold,
+        fontSize = 18.sp,
+        letterSpacing = (-0.16).sp,
+        lineHeight = 20.sp,
     ),
     headlineSmall = TextStyle(
         fontFamily = LiterataFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 17.sp,
-        letterSpacing = (-0.3).sp,
+        fontWeight = FontWeight.Bold,
+        fontSize = 16.sp,
+        letterSpacing = (-0.24).sp,
+        lineHeight = 18.sp,
     ),
     titleLarge = TextStyle(fontFamily = DmSansFamily, fontWeight = FontWeight.SemiBold, fontSize = 18.sp),
     titleMedium = TextStyle(fontFamily = DmSansFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp),

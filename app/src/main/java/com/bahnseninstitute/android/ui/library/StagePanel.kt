@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -79,7 +80,13 @@ fun StagePanel(
                         .border(1.dp, Portal.StageLine, RoundedCornerShape(14.dp))
                 },
             )
-            .background(Brush.verticalGradient(listOf(Portal.StageTop, Portal.Stage)))
+            .background(
+                Brush.verticalGradient(
+                    0f to Portal.StageTop,
+                    0.55f to if (flush) Color(0xFF0B0C0E) else Portal.Stage,
+                    1f to if (flush) Color.Black else Portal.Stage,
+                ),
+            )
             .testTag(LibraryTags.STAGE),
     ) {
         PlayerChrome(nowPlaying, ui, actions, isWide = isWide)
@@ -94,18 +101,24 @@ fun StagePanel(
                 CaptionStage(ui.cues, nowPlaying, actions)
             }
         }
-        CompactBibleBar(ui, actions)
+        CompactBibleBar(ui, actions, flush = flush)
     }
 }
 
 @Composable
-fun MiniPlayerDock(nowPlaying: NowPlaying, actions: LibraryActions) {
+fun MiniPlayerDock(
+    nowPlaying: NowPlaying,
+    actions: LibraryActions,
+    modifier: Modifier = Modifier,
+    insetNav: Boolean = false,
+) {
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .background(Portal.Stage)
             .testTag(LibraryTags.MINI_DOCK)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .then(if (insetNav) Modifier.navigationBarsPadding() else Modifier)
+            .padding(horizontal = 11.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -117,7 +130,7 @@ fun MiniPlayerDock(nowPlaying: NowPlaying, actions: LibraryActions) {
         ) {
             Text(
                 "NOW PLAYING",
-                color = Portal.Muted,
+                color = Portal.MiniMeta,
                 fontFamily = DmSansFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 10.sp,
@@ -160,17 +173,17 @@ private fun PlayerChrome(
     ) {
         if (isWide) {
             Column(Modifier.fillMaxWidth()) {
-                Text(
-                    "NOW PLAYING",
-                    color = Portal.Muted,
-                    fontFamily = DmSansFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 10.sp,
-                    letterSpacing = 0.8.sp,
-                )
-                Text(
-                    nowPlaying.title.ifBlank { nowPlaying.seriesName }.ifBlank { "Nothing loaded" },
-                    color = Color(0xFFF3EDE3),
+            Text(
+                "NOW PLAYING",
+                color = Portal.MiniMeta,
+                fontFamily = DmSansFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 10.sp,
+                letterSpacing = 0.8.sp,
+            )
+            Text(
+                nowPlaying.title.ifBlank { nowPlaying.seriesName }.ifBlank { "Nothing loaded" },
+                color = Color(0xFFEAEAEA),
                     fontFamily = DmSansFamily,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 14.sp,
@@ -218,8 +231,9 @@ private fun PlayerChrome(
                 PortalButton(
                     if (nowPlaying.isPlaying) "Pause" else "Play",
                     actions.onPlayPause,
-                    background = Portal.Crimson,
-                    height = 34.dp,
+                    background = Portal.PlayGold,
+                    contentColor = Portal.PlayGoldOn,
+                    height = 36.dp,
                     radius = 8.dp,
                     fontSize = 13.sp,
                     enabled = nowPlaying.hasMedia,
@@ -240,7 +254,8 @@ private fun PlayerChrome(
                 PortalButton(
                     if (nowPlaying.isPlaying) "Pause" else "Play",
                     actions.onPlayPause,
-                    background = Portal.Crimson,
+                    background = Portal.PlayGold,
+                    contentColor = Portal.PlayGoldOn,
                     height = 36.dp,
                     radius = 8.dp,
                     fontSize = 12.sp,
@@ -341,12 +356,12 @@ private fun PlayerChrome(
                 testTag = LibraryTags.PLAYER_FONT_PLUS,
             )
             PortalButton(
-                "View",
+                if (ui.readMode) "View" else "Read",
                 actions.onToggleReadMode,
                 background = Color.Transparent,
                 contentColor = Portal.StageText,
                 border = Portal.StageGhostBorder,
-                height = 30.dp,
+                height = 34.dp,
                 radius = 8.dp,
                 fontSize = 12.sp,
                 testTag = LibraryTags.PLAYER_VIEW,
@@ -531,24 +546,15 @@ private fun ReadStagePlaceholder() {
         Modifier.fillMaxSize().testTag(LibraryTags.STAGE_READ),
         contentAlignment = Alignment.Center,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                "Read transcript",
-                color = Color.White,
-                fontFamily = LiterataFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 18.sp,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "Play a lecture to read the full scrolling transcript.",
-                color = Portal.CaptionPast3,
-                fontFamily = DmSansFamily,
-                fontSize = 13.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 24.dp),
-            )
-        }
+        Text(
+            "Search or select a series to play.",
+            color = Portal.StageText,
+            fontFamily = LiterataFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 18.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 24.dp),
+        )
     }
 }
 
@@ -560,13 +566,12 @@ private fun CaptionStage(cues: List<SrtCue>, nowPlaying: NowPlaying, actions: Li
             contentAlignment = Alignment.Center,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Caption stage", color = Color.White, fontFamily = LiterataFamily, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
-                Spacer(Modifier.height(8.dp))
                 Text(
-                    "Play a match to see the magnified transcript cascade.",
-                    color = Portal.CaptionPast3,
-                    fontFamily = DmSansFamily,
-                    fontSize = 13.sp,
+                    "Search or select a series to play.",
+                    color = Portal.StageText,
+                    fontFamily = LiterataFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 18.sp,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 24.dp),
                 )
@@ -582,9 +587,9 @@ private fun CaptionStage(cues: List<SrtCue>, nowPlaying: NowPlaying, actions: Li
             .fillMaxSize()
             .testTag(LibraryTags.STAGE_CAPTION)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 28.dp, vertical = 16.dp),
+            .padding(horizontal = 24.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
+        horizontalAlignment = Alignment.Start,
     ) {
         for (i in start..end) {
             val distance = i - current
@@ -596,9 +601,11 @@ private fun CaptionStage(cues: List<SrtCue>, nowPlaying: NowPlaying, actions: Li
                 fontFamily = LiterataFamily,
                 fontWeight = if (distance == 0) FontWeight.Bold else FontWeight.Medium,
                 fontSize = style.second,
-                textAlign = TextAlign.Center,
+                lineHeight = style.second * 1.55f,
+                textAlign = TextAlign.Start,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .widthIn(max = 608.dp)
                     .clickable { actions.onSeekTo(cue.startMs) }
                     .padding(vertical = 6.dp),
             )
@@ -629,22 +636,23 @@ private fun ReadTranscript(ui: LibraryUiState, nowPlaying: NowPlaying, actions: 
     ) {
         itemsIndexed(ui.cues, key = { _, cue -> cue.index to cue.startMs }) { index, cue ->
             val active = index == current
+            val past = index < current
             Row(
                 Modifier
                     .fillMaxWidth()
+                    .widthIn(max = 608.dp)
                     .clickable { actions.onSeekTo(cue.startMs) }
-                    .padding(vertical = 4.dp)
+                    .padding(bottom = 11.dp)
+                    .clip(RoundedCornerShape(4.dp))
                     .then(
                         if (active) {
-                            Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(Portal.CueHighlight)
+                            Modifier.background(Portal.CueHighlight)
                         } else {
                             Modifier
                         },
                     )
-                    .padding(horizontal = 4.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .padding(start = 14.dp, end = 13.dp, top = 8.dp, bottom = 9.dp),
+                verticalAlignment = Alignment.Top,
             ) {
                 Box(
                     Modifier
@@ -655,11 +663,17 @@ private fun ReadTranscript(ui: LibraryUiState, nowPlaying: NowPlaying, actions: 
                 )
                 Text(
                     cue.text,
-                    color = if (active) Portal.CaptionGold else Color(0xFFE6DFD2),
+                    color = when {
+                        active -> Portal.ReadCurrent
+                        past -> Portal.ReadPast
+                        else -> Portal.ReadUpcoming
+                    },
                     fontFamily = LiterataFamily,
-                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                    fontSize = (16.5f * ui.readFontScale).sp,
-                    modifier = Modifier.weight(1f).padding(start = 10.dp),
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                    fontSize = ((if (active) 17.3f else 16f) * ui.readFontScale).sp,
+                    lineHeight = (16f * 1.68f * ui.readFontScale).sp,
+                    textAlign = TextAlign.Start,
+                    modifier = Modifier.weight(1f).padding(start = if (active) 10.dp else 13.dp),
                 )
             }
         }
@@ -667,13 +681,18 @@ private fun ReadTranscript(ui: LibraryUiState, nowPlaying: NowPlaying, actions: 
 }
 
 @Composable
-private fun CompactBibleBar(ui: LibraryUiState, actions: LibraryActions) {
+private fun CompactBibleBar(
+    ui: LibraryUiState,
+    actions: LibraryActions,
+    flush: Boolean = false,
+) {
     Row(
         Modifier
             .fillMaxWidth()
             .background(Color(0xFF101114))
             .border(1.dp, Portal.StageLine)
             .testTag(LibraryTags.BIBLE_DOCK)
+            .then(if (flush) Modifier.navigationBarsPadding() else Modifier)
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -681,7 +700,7 @@ private fun CompactBibleBar(ui: LibraryUiState, actions: LibraryActions) {
         PanelPicker(ui, actions)
         when (ui.panel) {
             StudyPanel.Bible -> {
-                DarkSelect(ui.book, BibleCanon.books.map { it.name }, LibraryTags.BIBLE_BOOK) { actions.onSetBook(it) }
+                DarkSelect(ui.book, BibleCanon.books.map { it.name }, LibraryTags.BIBLE_BOOK, gold = true) { actions.onSetBook(it) }
                 val book = BibleCanon.find(ui.book) ?: BibleCanon.default()
                 DarkSelect(ui.chapter.toString(), (1..book.chapterCount).map { it.toString() }, LibraryTags.BIBLE_CHAPTER) {
                     actions.onSetChapter(it.toInt())
@@ -827,7 +846,13 @@ private fun VerseLine(verse: PassageVerseDto, current: Boolean) {
 }
 
 @Composable
-private fun DarkSelect(value: String, options: List<String>, testTag: String? = null, onPick: (String) -> Unit) {
+private fun DarkSelect(
+    value: String,
+    options: List<String>,
+    testTag: String? = null,
+    gold: Boolean = false,
+    onPick: (String) -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
     Box {
         Box(
@@ -842,7 +867,15 @@ private fun DarkSelect(value: String, options: List<String>, testTag: String? = 
                 .padding(horizontal = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text(value, color = Portal.StageText, fontFamily = DmSansFamily, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                value,
+                color = if (gold) Portal.BookGold else Portal.StageText,
+                fontFamily = DmSansFamily,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         DropdownMenu(open, { open = false }) {
             options.take(80).forEach { option ->

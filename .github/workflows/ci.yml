@@ -59,6 +59,9 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_6
+          cores: 4
+          ram-size: 4096
+          disk-size: 4G
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
@@ -67,6 +70,11 @@ jobs:
             adb wait-for-device
             adb shell settings put secure anr_show_background 0 || true
             adb shell settings put global anr_show_background 0 || true
+            adb shell settings put global window_animation_scale 0 || true
+            adb shell settings put global transition_animation_scale 0 || true
+            adb shell settings put global animator_duration_scale 0 || true
+            adb shell am force-stop com.google.android.apps.nexuslauncher || true
+            adb shell am force-stop com.android.launcher3 || true
             ./gradlew --no-daemon connectedDirectDebugAndroidTest
             mkdir -p artifacts
             adb pull /sdcard/Download/bahnsen-screenshots/. artifacts/

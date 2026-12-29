@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.shadow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.DownloadDone
@@ -148,10 +149,11 @@ fun SearchPlayerToggle(
     Row(
         modifier
             .testTag(LibraryTags.HEADER_TAB_PILL)
+            .height(34.dp)
             .clip(RoundedCornerShape(999.dp))
-            .background(Color.White)
-            .border(1.dp, Portal.ToggleBorder, RoundedCornerShape(999.dp))
-            .padding(3.dp),
+            .background(Portal.HeaderNavBg)
+            .border(1.dp, Portal.HeaderNavBorder, RoundedCornerShape(999.dp))
+            .padding(horizontal = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PhoneTabChip("SEARCH", selected == PhoneTab.Search, LibraryTags.HEADER_SEARCH_TAB) {
@@ -168,19 +170,20 @@ private fun PhoneTabChip(label: String, selected: Boolean, testTag: String, onCl
     Box(
         Modifier
             .testTag(testTag)
+            .height(26.dp)
             .clip(RoundedCornerShape(999.dp))
-            .background(if (selected) Portal.ChevronInk else Color.Transparent)
+            .background(if (selected) Portal.Amber else Color.Transparent)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             label,
-            color = if (selected) Color.White else Portal.Muted,
+            color = if (selected) Portal.PlayGoldOn else Portal.HeaderNavMuted,
             fontFamily = DmSansFamily,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 11.sp,
-            letterSpacing = 0.5.sp,
+            fontWeight = FontWeight.Bold,
+            fontSize = 10.sp,
+            letterSpacing = 0.3.sp,
             maxLines = 1,
         )
     }
@@ -286,20 +289,27 @@ fun ViewToggle(
     danger: Boolean = false,
     testTag: String? = null,
     compact: Boolean = false,
+    dark: Boolean = false,
 ) {
     val bg = when {
-        danger -> Color(0xFFB42318)
-        pressed -> Portal.CrimsonSoft
+        danger -> Portal.OfflineDanger
+        dark && pressed -> Portal.Amber
+        dark -> Portal.HeaderNavBg
+        pressed -> Portal.RowActive
         else -> Color.White
     }
     val fg = when {
         danger -> Color.White
-        pressed -> Portal.Crimson
+        dark && pressed -> Portal.PlayGoldOn
+        dark -> Portal.HeaderNavText
+        pressed -> Portal.Ink
         else -> Portal.Ink
     }
     val border = when {
-        danger -> Color(0xFF912018)
-        pressed -> Color(0x388B0000)
+        danger -> Portal.OfflineDangerBorder
+        dark && pressed -> Portal.Amber
+        dark -> Portal.HeaderNavBorder
+        pressed -> Portal.Amber
         else -> Portal.ToggleBorder
     }
     Box(
@@ -330,12 +340,14 @@ fun ViewToggle(
 }
 
 @Composable
-fun PanelCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun PanelCard(modifier: Modifier = Modifier, radius: Dp = 14.dp, content: @Composable () -> Unit) {
+    val shape = RoundedCornerShape(radius)
     Box(
         modifier
-            .clip(RoundedCornerShape(14.dp))
+            .shadow(elevation = 6.dp, shape = shape, ambientColor = Color(0x12000000), spotColor = Color(0x14000000))
+            .clip(shape)
             .background(Portal.Panel)
-            .border(1.dp, Portal.Line, RoundedCornerShape(14.dp)),
+            .border(1.dp, Portal.Line, shape),
     ) { content() }
 }
 
@@ -350,7 +362,7 @@ fun ResultRow(
     titleContent: @Composable (() -> Unit)? = null,
     compact: Boolean = false,
 ) {
-    val bg = if (active) Portal.CrimsonSoft else Color.Transparent
+    val bg = if (active) Portal.RowActive else Color.Transparent
     Row(
         modifier
             .fillMaxWidth()
@@ -361,7 +373,7 @@ fun ResultRow(
         Box(
             Modifier
                 .size(width = 3.dp, height = if (compact) 48.dp else 56.dp)
-                .background(if (active) Portal.Crimson else Color.Transparent),
+                .background(if (active) Portal.Amber else Color.Transparent),
         )
         Row(
             Modifier

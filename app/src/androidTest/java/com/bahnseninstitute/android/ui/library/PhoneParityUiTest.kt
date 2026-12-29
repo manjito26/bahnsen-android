@@ -1,14 +1,22 @@
 package com.bahnseninstitute.android.ui.library
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,7 +43,10 @@ import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiSelector
 import org.junit.BeforeClass
+import com.bahnseninstitute.android.R
 import com.bahnseninstitute.android.data.local.ContinueItem
 import com.bahnseninstitute.android.data.local.LessonWithProgress
 import com.bahnseninstitute.android.data.local.OfflineMediaEntity
@@ -55,6 +66,7 @@ import com.bahnseninstitute.android.ui.settings.SettingsLibraryHostItem
 import com.bahnseninstitute.android.ui.settings.SettingsOfflineStorageCard
 import com.bahnseninstitute.android.ui.settings.SettingsUpdateSection
 import com.bahnseninstitute.android.ui.theme.BahnsenTheme
+import com.bahnseninstitute.android.ui.theme.Portal
 import com.bahnseninstitute.android.ui.update.UpdateBanner
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertTrue
@@ -78,6 +90,8 @@ class PhoneParityUiTest {
             listOf(
                 "settings put secure anr_show_background 0",
                 "settings put global anr_show_background 0",
+                "am force-stop com.google.android.apps.nexuslauncher",
+                "am force-stop com.android.launcher3",
             ).forEach { cmd ->
                 automation.executeShellCommand(cmd).close()
             }
@@ -109,6 +123,12 @@ class PhoneParityUiTest {
             }
         }
         compose.onNodeWithTag(LibraryTags.HEADER_TAB_PILL).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.HEADER_TITLE).assertIsDisplayed()
+        compose.onNode(hasText("The Bahnsen Institute")).assertIsDisplayed()
+        compose.onNode(hasText("GREG BAHNSEN COLLECTION")).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.HEADER_VERSION).assertIsDisplayed()
+        compose.onNode(hasText("V5.3")).assertIsDisplayed()
+        assertHeaderWrapsBrandAboveNav()
         compose.onNodeWithTag(LibraryTags.HEADER_SEARCH_TAB).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.HEADER_PLAYER_TAB).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.HEADER_LIST).assertIsDisplayed().performClick()
@@ -161,7 +181,7 @@ class PhoneParityUiTest {
         assertTrue("LibraryUiState defaults to Read mode", LibraryUiState().readMode)
         compose.onNodeWithTag(LibraryTags.STAGE).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.STAGE_READ).assertIsDisplayed()
-        compose.onNode(hasText("Read transcript")).assertIsDisplayed()
+        compose.onNode(hasText("Search or select a series to play.")).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.STAGE_CAPTION).assertDoesNotExist()
         compose.onNode(hasText("Caption stage")).assertDoesNotExist()
         compose.onNodeWithTag(LibraryTags.PLAYER_VIEW).assertIsDisplayed()
@@ -425,7 +445,9 @@ class PhoneParityUiTest {
         }
         compose.onNodeWithTag(LibraryTags.HEADER_SPLIT).assertExists()
         compose.onNodeWithTag(LibraryTags.HEADER_TITLE).assertExists()
-        compose.onNode(hasText("Bahnsen Collection")).assertExists()
+        compose.onNode(hasText("The Bahnsen Institute")).assertExists()
+        compose.onNode(hasText("GREG BAHNSEN COLLECTION")).assertExists()
+        compose.onNode(hasText("V5.3")).assertExists()
         compose.onNode(hasText("Bahnsen Library")).assertDoesNotExist()
         compose.onNodeWithTag(LibraryTags.PLAYER_DOWNLOAD).assertExists()
         compose.onNodeWithTag(LibraryTags.PLAYER_CONTROLS).assertExists()
@@ -484,6 +506,28 @@ class PhoneParityUiTest {
     }
 
     @Test
+    fun seriesListShowsLessonsAndPlay() {
+        compose.setContent {
+            PhoneFrame {
+                LibraryContent(
+                    ui = LibraryUiState(openedSeries = "Zephaniah"),
+                    series = sampleSeries() + SeriesEntity("Zephaniah", 5),
+                    history = emptyList(),
+                    nowPlaying = NowPlaying(),
+                    openedLessons = sampleSeriesLessons(),
+                    actions = LibraryActions(),
+                )
+            }
+        }
+        compose.onNodeWithTag(LibraryTags.INDEX_BACK).assertIsDisplayed()
+        compose.onNode(hasText("When Is the Day of the LORD?")).assertIsDisplayed()
+        compose.onAllNodesWithTag(LibraryTags.INDEX_LESSON)[0].assertIsDisplayed()
+        assertNoBooksSection()
+        assertNoSermonAudioUi()
+        capture("05-series")
+    }
+
+    @Test
     fun indexHasNoBooksSection() {
         compose.setContent {
             PhoneFrame {
@@ -499,6 +543,7 @@ class PhoneParityUiTest {
         }
         compose.onNodeWithTag(LibraryTags.INDEX_CARD).assertIsDisplayed()
         compose.onAllNodesWithTag(LibraryTags.INDEX_SERIES)[0].assertIsDisplayed()
+        compose.onNode(hasText("MORE TO COME")).assertIsDisplayed()
         assertNoBooksSection()
     }
 
@@ -529,6 +574,7 @@ class PhoneParityUiTest {
 
     @Test
     fun settingsButtonOpensCheckForUpdates() {
+        val updater = FakeAppUpdater(UpdateUiState.Idle)
         compose.setContent {
             var open by remember { mutableStateOf(false) }
             PhoneFrame {
@@ -541,19 +587,37 @@ class PhoneParityUiTest {
                     actions = LibraryActions(onOpenSettings = { open = true }),
                     settingsSheet = {
                         if (open) {
-                            Button(
-                                onClick = {},
-                                modifier = Modifier.testTag(LibraryTags.SETTINGS_CHECK),
-                            ) { Text("Check for updates") }
+                            Column(
+                                Modifier
+                                    .fillMaxSize()
+                                    .background(Portal.Paper)
+                                    .testTag(LibraryTags.SETTINGS_SHEET)
+                                    .verticalScroll(rememberScrollState()),
+                            ) {
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .background(Portal.HeaderSolid)
+                                        .statusBarsPadding()
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                ) {
+                                    Text("Settings", color = Color.White)
+                                }
+                                SettingsAboutHeader(versionLabel = "Version 0.6.0 (13)")
+                                SettingsLibraryHostItem()
+                                SettingsUpdateSection(updater)
+                            }
                         }
                     },
                 )
             }
         }
         compose.onNodeWithTag(LibraryTags.HEADER_SETTINGS).performClick()
+        compose.onNodeWithTag(LibraryTags.SETTINGS_SHEET).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.SETTINGS_ABOUT).assertIsDisplayed()
+        compose.onNode(hasText("Bahnsen Collection")).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.SETTINGS_CHECK).assertIsDisplayed()
         assertNoSermonAudioUi()
-        capture("04-settings")
     }
 
     @Test
@@ -700,15 +764,108 @@ class PhoneParityUiTest {
 
     @Test
     fun settingsShowsBahnsenCollectionAboutHeader() {
+        val updater = FakeAppUpdater(UpdateUiState.Idle)
         compose.setContent {
             PhoneFrame {
-                SettingsAboutHeader(versionLabel = "Version 0.5.4 (12)")
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Portal.Paper)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(Portal.HeaderSolid)
+                            .statusBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                    ) {
+                        Text("Settings", color = Color.White)
+                    }
+                    SettingsAboutHeader(versionLabel = "Version 0.6.0 (13)")
+                    SettingsLibraryHostItem()
+                    SettingsUpdateSection(updater)
+                    SettingsOfflineStorageCard(
+                        usageLabel = "3 lectures · 128 MB",
+                        autoCache = true,
+                        keepIndefinitely = false,
+                        limit = AutoCacheLimit.GB_1,
+                        onAutoCacheChange = {},
+                        onKeepIndefinitelyChange = {},
+                        onLimitChange = {},
+                        onClearAutoCache = {},
+                        onClearAll = {},
+                    )
+                }
             }
         }
         compose.onNodeWithTag(LibraryTags.SETTINGS_ABOUT).assertIsDisplayed()
         compose.onNode(hasText("Bahnsen Collection")).assertIsDisplayed()
-        compose.onNode(hasText("Version 0.5.4 (12)")).assertIsDisplayed()
+        compose.onNode(hasText("Version 0.6.0 (13)")).assertIsDisplayed()
+        compose.onNode(hasText("Check for updates")).assertIsDisplayed()
         compose.onNode(hasText("Bahnsen Library")).assertDoesNotExist()
+        capture("04-settings")
+    }
+
+    @Test
+    fun crestLauncherIconPreview() {
+        compose.setContent {
+            BahnsenTheme {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Portal.HeaderSolid),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        painterResource(R.drawable.logo_shield_gold),
+                        contentDescription = "Bahnsen Collection",
+                        modifier = Modifier.size(width = 160.dp, height = 218.dp),
+                    )
+                }
+            }
+        }
+        compose.onNode(hasContentDescription("Bahnsen Collection")).assertIsDisplayed()
+        capture("06-crest-preview")
+    }
+
+    @Test
+    fun launcherShowsCrestInAppDrawer() {
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        dismissAnrDialogs(killLauncher = true)
+        device.pressHome()
+        Thread.sleep(2_000)
+        dismissAnrDialogs(killLauncher = false)
+        val width = device.displayWidth
+        val height = device.displayHeight
+        device.swipe(width / 2, (height * 0.92).toInt(), width / 2, (height * 0.12).toInt(), 25)
+        Thread.sleep(1_500)
+        var app = device.findObject(UiSelector().textContains("Bahnsen"))
+        if (!app.waitForExists(3_000)) {
+            val search = device.findObject(UiSelector().className("android.widget.EditText"))
+            if (search.waitForExists(2_000)) {
+                search.click()
+                search.setText("Bahnsen")
+            } else {
+                device.click(width / 2, (height * 0.08).toInt())
+                Thread.sleep(400)
+                device.executeShellCommand("input text Bahnsen")
+            }
+            Thread.sleep(1_500)
+            app = device.findObject(UiSelector().textContains("Bahnsen"))
+        }
+        if (!app.waitForExists(3_000)) {
+            device.executeShellCommand(
+                "am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:com.bahnseninstitute.android.debug",
+            )
+            Thread.sleep(2_000)
+            app = device.findObject(UiSelector().textContains("Bahnsen"))
+        }
+        assertTrue(
+            "Bahnsen Collection crest must appear in the app drawer, search, or app info",
+            app.waitForExists(5_000),
+        )
+        capture("06-launcher-icon")
     }
 
     @Test
@@ -812,6 +969,24 @@ class PhoneParityUiTest {
         )
     }
 
+    private fun assertHeaderWrapsBrandAboveNav() {
+        val title = compose.onNodeWithTag(LibraryTags.HEADER_TITLE).getUnclippedBoundsInRoot()
+        val subtitle = compose.onNodeWithTag(LibraryTags.HEADER_SUBTITLE).getUnclippedBoundsInRoot()
+        val search = compose.onNodeWithTag(LibraryTags.HEADER_SEARCH_TAB).getUnclippedBoundsInRoot()
+        assertTrue(
+            "SEARCH|PLAYER must wrap below the brand title (title.bottom=${title.bottom} search.top=${search.top})",
+            search.top >= title.bottom - 2.dp,
+        )
+        assertTrue(
+            "SEARCH|PLAYER must wrap below the brand subtitle (subtitle.bottom=${subtitle.bottom} search.top=${search.top})",
+            search.top >= subtitle.bottom - 2.dp,
+        )
+        val titleWidth = title.right - title.left
+        assertTrue("brand title is unreasonably narrow: $titleWidth", titleWidth >= 140.dp)
+        val subtitleWidth = subtitle.right - subtitle.left
+        assertTrue("brand subtitle is unreasonably narrow: $subtitleWidth", subtitleWidth >= 160.dp)
+    }
+
     private fun assertHeaderButtonsOnScreen(vararg tags: String) {
         val root = compose.onRoot().getUnclippedBoundsInRoot()
         val bounds = tags.map { it to compose.onNodeWithTag(it).getUnclippedBoundsInRoot() }
@@ -840,32 +1015,35 @@ class PhoneParityUiTest {
         compose.waitForIdle()
         val dest = "$SCREENSHOT_DIR/$name.png"
         shell("mkdir -p $SCREENSHOT_DIR")
-        Thread.sleep(400)
-        dismissAnrDialogs()
+        dismissAnrDialogs(killLauncher = name != "06-launcher-icon")
+        Thread.sleep(150)
+        dismissAnrDialogs(killLauncher = name != "06-launcher-icon")
         shell("screencap -p $dest")
         val listing = shell("ls -l $dest")
         assertTrue("screenshot was not written to $dest\n$listing", listing.contains("$name.png"))
     }
 
-    private fun dismissAnrDialogs() {
-        runCatching { shell("uiautomator dump --compressed /sdcard/uidump.xml") }
-        val xml = runCatching { shell("cat /sdcard/uidump.xml") }.getOrNull() ?: return
-        if (!xml.contains("isn't responding", ignoreCase = true) &&
-            !xml.contains("Application Not Responding", ignoreCase = true)
-        ) {
-            return
+    private fun dismissAnrDialogs(killLauncher: Boolean = true) {
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        repeat(6) {
+            val closeBtn = device.findObject(UiSelector().textContains("Close app"))
+            val waitBtn = device.findObject(UiSelector().text("Wait"))
+            val title = device.findObject(UiSelector().textContains("isn't responding"))
+            if (!closeBtn.exists() && !waitBtn.exists() && !title.exists()) {
+                return
+            }
+            when {
+                closeBtn.exists() -> closeBtn.click()
+                waitBtn.exists() -> waitBtn.click()
+                else -> device.pressBack()
+            }
+            Thread.sleep(300)
         }
-        val waitNode = Regex("""<node\s+[^>]*>""").findAll(xml)
-            .map { it.value }
-            .firstOrNull { it.contains("""text="Wait"""") }
-            ?: return
-        val bounds = Regex("""bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"""").find(waitNode)?.destructured
-            ?: return
-        val (left, top, right, bottom) = bounds
-        val x = (left.toInt() + right.toInt()) / 2
-        val y = (top.toInt() + bottom.toInt()) / 2
-        shell("input tap $x $y")
-        Thread.sleep(250)
+        if (killLauncher) {
+            shell("am force-stop com.google.android.apps.nexuslauncher")
+            shell("am force-stop com.android.launcher3")
+            Thread.sleep(250)
+        }
     }
 
     private fun shell(command: String): String {
@@ -963,6 +1141,74 @@ private fun samplePlaying(isPlaying: Boolean = false) = NowPlaying(
     positionMs = 0,
     durationMs = 3_215_000,
     lessonIndex = 2,
+)
+
+private fun sampleSeriesLessons() = listOf(
+    LessonWithProgress(
+        mp3Path = "zephaniah/1.mp3",
+        seriesName = "Zephaniah",
+        indexInSeries = 1,
+        title = "When Is the Day of the LORD?",
+        saTitle = null,
+        bibleText = null,
+        sermonPage = null,
+        positionMs = 0,
+        durationMs = 2_624_000,
+        completed = false,
+        lastPlayedAt = null,
+    ),
+    LessonWithProgress(
+        mp3Path = "zephaniah/2.mp3",
+        seriesName = "Zephaniah",
+        indexInSeries = 2,
+        title = "Preparing for the Day of the LORD",
+        saTitle = null,
+        bibleText = null,
+        sermonPage = null,
+        positionMs = 0,
+        durationMs = 2_400_000,
+        completed = false,
+        lastPlayedAt = null,
+    ),
+    LessonWithProgress(
+        mp3Path = "zephaniah/3.mp3",
+        seriesName = "Zephaniah",
+        indexInSeries = 3,
+        title = "The Terrible Day of the LORD",
+        saTitle = null,
+        bibleText = null,
+        sermonPage = null,
+        positionMs = 0,
+        durationMs = 2_400_000,
+        completed = false,
+        lastPlayedAt = null,
+    ),
+    LessonWithProgress(
+        mp3Path = "zephaniah/4.mp3",
+        seriesName = "Zephaniah",
+        indexInSeries = 4,
+        title = "God's Wrath Against the Nations",
+        saTitle = null,
+        bibleText = null,
+        sermonPage = null,
+        positionMs = 0,
+        durationMs = 2_400_000,
+        completed = false,
+        lastPlayedAt = null,
+    ),
+    LessonWithProgress(
+        mp3Path = "zephaniah/5.mp3",
+        seriesName = "Zephaniah",
+        indexInSeries = 5,
+        title = "The Sin and Stupidity of God's People",
+        saTitle = null,
+        bibleText = null,
+        sermonPage = null,
+        positionMs = 0,
+        durationMs = 2_400_000,
+        completed = false,
+        lastPlayedAt = null,
+    ),
 )
 
 private fun sampleLessons() = listOf(

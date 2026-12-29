@@ -24,6 +24,7 @@ object LibraryTags {
     const val ROOT = "library.root"
     const val HEADER = "library.header"
     const val HEADER_TITLE = "library.header.title"
+    const val HEADER_SUBTITLE = "library.header.subtitle"
     const val HEADER_VERSION = "library.header.version"
     const val HEADER_LIST = "library.header.list"
     const val HEADER_SPLIT = "library.header.split"
@@ -111,6 +112,34 @@ object PortalBreakpoints {
     val CompactSearch = 640.dp
     val WideSplit = 720.dp
     val NarrowHeader = 400.dp
+}
+
+/**
+ * Phone header wraps to two rows whenever the full brand lockup and the
+ * SEARCH|PLAYER / List / Settings cluster cannot share one row. Pixel 6
+ * (411dp) is above the site's 400px CSS wrap, but still too narrow for
+ * untruncated titles plus nav — wrap is decided by measured widths.
+ */
+object HeaderLayout {
+    const val PhoneNavMinDp = 268f
+    const val PhonePadDp = 12f
+    const val PhoneLogoHeightDp = 36f
+    const val VersionBadgeDp = 48f
+    const val BrandGapDp = 8f
+    const val LogoAspect = 240f / 326f
+
+    fun shouldWrap(
+        availableDp: Float,
+        titleDp: Float,
+        subtitleDp: Float,
+        navDp: Float = PhoneNavMinDp,
+        padDp: Float = PhonePadDp,
+    ): Boolean {
+        val logo = PhoneLogoHeightDp * LogoAspect
+        val text = maxOf(titleDp, subtitleDp)
+        val brand = logo + BrandGapDp + text + BrandGapDp + VersionBadgeDp
+        return availableDp < brand + navDp + padDp
+    }
 }
 
 data class LibraryActions(

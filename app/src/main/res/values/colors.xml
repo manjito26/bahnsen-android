@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="portal_paper">#FFF7F4EE</color>
+    <color name="portal_header">#FF141617</color>
+    <color name="portal_amber">#FFC8A24B</color>
+    <color name="ic_launcher_background">#FF141617</color>
+</resources>

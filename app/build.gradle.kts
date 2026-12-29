@@ -9,8 +9,8 @@ plugins {
 fun propOr(name: String, fallback: String): String =
     (project.findProperty(name) as String?)?.removePrefix("v")?.takeIf { it.isNotBlank() } ?: fallback
 
-val appVersionName = propOr("versionName", "0.5.4")
-val appVersionCode = propOr("versionCode", "12").toInt()
+val appVersionName = propOr("versionName", "0.6.0")
+val appVersionCode = propOr("versionCode", "13").toInt()
 
 android {
     namespace = "com.bahnseninstitute.android"
@@ -158,5 +158,6 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.espresso.core)
+    androidTestImplementation(libs.androidx.test.uiautomator)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
