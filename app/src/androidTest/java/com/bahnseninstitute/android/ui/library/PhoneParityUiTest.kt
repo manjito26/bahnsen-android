@@ -90,6 +90,8 @@ class PhoneParityUiTest {
             listOf(
                 "settings put secure anr_show_background 0",
                 "settings put global anr_show_background 0",
+                "am force-stop com.google.android.apps.nexuslauncher",
+                "am force-stop com.android.launcher3",
             ).forEach { cmd ->
                 automation.executeShellCommand(cmd).close()
             }
@@ -830,10 +832,10 @@ class PhoneParityUiTest {
     @Test
     fun launcherShowsCrestInAppDrawer() {
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-        dismissAnrDialogs()
+        dismissAnrDialogs(killLauncher = true)
         device.pressHome()
         Thread.sleep(2_000)
-        dismissAnrDialogs()
+        dismissAnrDialogs(killLauncher = false)
         val width = device.displayWidth
         val height = device.displayHeight
         device.swipe(width / 2, (height * 0.92).toInt(), width / 2, (height * 0.12).toInt(), 25)
@@ -1013,43 +1015,35 @@ class PhoneParityUiTest {
         compose.waitForIdle()
         val dest = "$SCREENSHOT_DIR/$name.png"
         shell("mkdir -p $SCREENSHOT_DIR")
-        repeat(4) { dismissAnrDialogs() }
-        Thread.sleep(200)
-        dismissAnrDialogs()
+        dismissAnrDialogs(killLauncher = name != "06-launcher-icon")
+        Thread.sleep(150)
+        dismissAnrDialogs(killLauncher = name != "06-launcher-icon")
         shell("screencap -p $dest")
         val listing = shell("ls -l $dest")
         assertTrue("screenshot was not written to $dest\n$listing", listing.contains("$name.png"))
     }
 
-    private fun dismissAnrDialogs() {
-        val dumpPath = "/data/local/tmp/uidump.xml"
-        val dumpOut = runCatching { shell("uiautomator dump $dumpPath") }.getOrNull().orEmpty()
-        Thread.sleep(200)
-        val xml = runCatching { shell("cat $dumpPath") }.getOrNull().orEmpty()
-        val haystack = dumpOut + "\n" + xml
-        if (!haystack.contains("isn't responding", ignoreCase = true) &&
-            !haystack.contains("Application Not Responding", ignoreCase = true)
-        ) {
-            return
-        }
-        val waitNode = Regex("""<node\s+[^>]*>""").findAll(haystack)
-            .map { it.value }
-            .firstOrNull {
-                it.contains("""text="Wait"""") ||
-                    it.contains("content-desc=\"Wait\"") ||
-                    (it.contains("""text="Wait""") && it.contains("clickable=\"true\""))
+    private fun dismissAnrDialogs(killLauncher: Boolean = true) {
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        repeat(6) {
+            val closeBtn = device.findObject(UiSelector().textContains("Close app"))
+            val waitBtn = device.findObject(UiSelector().text("Wait"))
+            val title = device.findObject(UiSelector().textContains("isn't responding"))
+            if (!closeBtn.exists() && !waitBtn.exists() && !title.exists()) {
+                return
             }
-        val bounds = waitNode?.let { node ->
-            Regex("""bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"""").find(node)?.destructured
+            when {
+                closeBtn.exists() -> closeBtn.click()
+                waitBtn.exists() -> waitBtn.click()
+                else -> device.pressBack()
+            }
+            Thread.sleep(300)
         }
-        if (bounds != null) {
-            val (left, top, right, bottom) = bounds
-            shell("input tap ${(left.toInt() + right.toInt()) / 2} ${(top.toInt() + bottom.toInt()) / 2}")
-        } else {
-            // Pixel 6 ANR "Wait" row, left-aligned under Close app.
-            shell("input tap 270 1280")
+        if (killLauncher) {
+            shell("am force-stop com.google.android.apps.nexuslauncher")
+            shell("am force-stop com.android.launcher3")
+            Thread.sleep(250)
         }
-        Thread.sleep(350)
     }
 
     private fun shell(command: String): String {

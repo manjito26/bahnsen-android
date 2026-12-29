@@ -73,6 +73,8 @@ jobs:
             adb shell settings put global window_animation_scale 0 || true
             adb shell settings put global transition_animation_scale 0 || true
             adb shell settings put global animator_duration_scale 0 || true
+            adb shell am force-stop com.google.android.apps.nexuslauncher || true
+            adb shell am force-stop com.android.launcher3 || true
             ./gradlew --no-daemon connectedDirectDebugAndroidTest
             mkdir -p artifacts
             adb pull /sdcard/Download/bahnsen-screenshots/. artifacts/
