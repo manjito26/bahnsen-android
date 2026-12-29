@@ -6,7 +6,7 @@ import org.junit.Test
 class PhoneLayoutBudgetTest {
     @Test
     fun headerSearchPlayerToggleFits360dpWithoutSermonAudio() {
-        // ≤400dp wraps: brand lockup on row 1, nav on row 2.
+        // Wrapped nav row: SEARCH|PLAYER + List + Settings.
         val tabPill = 150
         val list = 52
         val settings = 34
@@ -15,6 +15,19 @@ class PhoneLayoutBudgetTest {
         val used = tabPill + list + settings + gaps + pad
         assertThat(used).isLessThan(360)
         assertThat(360 - used).isGreaterThan(0)
+    }
+
+    @Test
+    fun pixel6HeaderWrapsSoBrandTitlesAreUntruncated() {
+        val title = 186f
+        val subtitle = 210f
+        assertThat(HeaderLayout.shouldWrap(411f, title, subtitle)).isTrue()
+        assertThat(HeaderLayout.shouldWrap(390f, title, subtitle)).isTrue()
+        assertThat(HeaderLayout.shouldWrap(360f, title, subtitle)).isTrue()
+        val logo = HeaderLayout.PhoneLogoHeightDp * HeaderLayout.LogoAspect
+        val brand = logo + HeaderLayout.BrandGapDp + subtitle + HeaderLayout.BrandGapDp + HeaderLayout.VersionBadgeDp
+        assertThat(brand).isLessThan(411f - HeaderLayout.PhonePadDp)
+        assertThat(HeaderLayout.shouldWrap(720f, 206f, 188f)).isFalse()
     }
 
     @Test
@@ -43,7 +56,7 @@ class PhoneLayoutBudgetTest {
 
     @Test
     fun playerTabChromeLeavesTranscriptAndBibleBar() {
-        val header = 58
+        val header = 89
         val row1 = 34
         val row2 = 34
         val seek = 28

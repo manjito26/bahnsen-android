@@ -21,9 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -47,7 +45,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -106,14 +106,23 @@ fun LibraryScreen(
                 ModalBottomSheet(
                     onDismissRequest = { vm.setSettingsOpen(false) },
                     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                    containerColor = Portal.Paper,
                 ) {
-                    SettingsScreen(
-                        container = vm.container,
-                        modifier = Modifier
-                            .testTag(LibraryTags.SETTINGS_SHEET)
-                            .navigationBarsPadding()
-                            .imePadding(),
-                    )
+                    Column {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .background(Portal.HeaderSolid)
+                                .statusBarsPadding(),
+                        )
+                        SettingsScreen(
+                            container = vm.container,
+                            modifier = Modifier
+                                .testTag(LibraryTags.SETTINGS_SHEET)
+                                .navigationBarsPadding()
+                                .imePadding(),
+                        )
+                    }
                 }
             }
         },
@@ -161,7 +170,6 @@ fun LibraryContent(
         val phoneLayout = !wide
         val showPlayerTab = phoneLayout && ui.phoneTab == PhoneTab.Player
         val showMiniDock = phoneLayout && ui.phoneTab == PhoneTab.Search && nowPlaying.hasMedia
-        val wrapHeader = phoneLayout && availableWidth <= PortalBreakpoints.NarrowHeader
         ApplySystemBars(lightNavigationIcons = !showPlayerTab && !showMiniDock)
 
         Column(Modifier.fillMaxSize()) {
@@ -169,8 +177,6 @@ fun LibraryContent(
                 ui = ui,
                 actions = actions,
                 phoneLayout = phoneLayout,
-                compactHeader = wrapHeader,
-                modifier = Modifier.statusBarsPadding(),
             )
             if (ui.networkOffline) {
                 OfflineBanner(ui)
@@ -181,7 +187,7 @@ fun LibraryContent(
                     nowPlaying = nowPlaying,
                     ui = ui,
                     actions = actions,
-                    modifier = Modifier.fillMaxWidth().weight(1f).navigationBarsPadding(),
+                    modifier = Modifier.fillMaxWidth().weight(1f),
                     flush = true,
                     isWide = false,
                 )
@@ -231,7 +237,7 @@ fun LibraryContent(
                 }
             }
             if (showMiniDock) {
-                MiniPlayerDock(nowPlaying, actions, modifier = Modifier.navigationBarsPadding())
+                MiniPlayerDock(nowPlaying, actions, insetNav = true)
             } else if (!showPlayerTab) {
                 Spacer(Modifier.navigationBarsPadding())
             }
@@ -271,7 +277,6 @@ private fun TopBar(
     ui: LibraryUiState,
     actions: LibraryActions,
     phoneLayout: Boolean,
-    compactHeader: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val showingIndex = !ui.searched && ui.openedSeries == null
@@ -316,56 +321,101 @@ private fun TopBar(
             )
         }
     }
-    Column(
+    BoxWithConstraints(
         modifier
             .fillMaxWidth()
             .background(Portal.HeaderSolid)
+            .statusBarsPadding()
             .testTag(LibraryTags.HEADER),
     ) {
+        val titleSize = if (phoneLayout) 16.sp else 18.sp
+        val subtitleSize = if (phoneLayout) 10.sp else 11.5.sp
+        val logoHeight = if (phoneLayout) 36.dp else 44.dp
+        val density = LocalDensity.current
+        val measurer = rememberTextMeasurer()
+        val titleWidth = with(density) {
+            measurer.measure(
+                text = "The Bahnsen Institute",
+                style = TextStyle(
+                    fontFamily = LiterataFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = titleSize,
+                    letterSpacing = (-0.16).sp,
+                ),
+                maxLines = 1,
+                softWrap = false,
+            ).size.width.toDp()
+        }
+        val subtitleWidth = with(density) {
+            measurer.measure(
+                text = "GREG BAHNSEN COLLECTION",
+                style = TextStyle(
+                    fontFamily = DmSansFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = subtitleSize,
+                    letterSpacing = 1.1.sp,
+                ),
+                maxLines = 1,
+                softWrap = false,
+            ).size.width.toDp()
+        }
+        val measuredWrap = HeaderLayout.shouldWrap(
+            availableDp = maxWidth.value,
+            titleDp = titleWidth.value,
+            subtitleDp = subtitleWidth.value,
+        )
+        val wrap = phoneLayout && (measuredWrap || titleWidth < 4.dp)
         Column(
             Modifier
+                .fillMaxWidth()
                 .padding(horizontal = if (phoneLayout) 6.dp else 16.dp)
-                .padding(vertical = if (compactHeader) 6.dp else 0.dp),
+                .padding(vertical = if (wrap) 6.dp else 0.dp),
         ) {
-        if (compactHeader) {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                BrandLockup(
-                    showVersion = true,
-                    logoHeight = 36.dp,
-                    titleSize = 16.sp,
-                    subtitleSize = 10.sp,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Row(
-                Modifier.fillMaxWidth().padding(top = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
-            ) { nav() }
-        } else {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .height(if (phoneLayout) 58.dp else 66.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (phoneLayout) 6.dp else 12.dp),
-            ) {
-                BrandLockup(
-                    showVersion = !phoneLayout,
-                    logoHeight = if (phoneLayout) 36.dp else 44.dp,
-                    titleSize = if (phoneLayout) 15.sp else 18.sp,
-                    subtitleSize = if (phoneLayout) 9.sp else 11.5.sp,
-                    modifier = Modifier.weight(1f),
-                )
-                nav()
+            if (wrap) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    BrandLockup(
+                        showVersion = true,
+                        logoHeight = logoHeight,
+                        titleSize = titleSize,
+                        subtitleSize = subtitleSize,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+                ) { nav() }
+            } else {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(if (phoneLayout) 58.dp else 66.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(if (phoneLayout) 6.dp else 12.dp),
+                ) {
+                    BrandLockup(
+                        showVersion = !phoneLayout,
+                        logoHeight = logoHeight,
+                        titleSize = titleSize,
+                        subtitleSize = subtitleSize,
+                        modifier = Modifier.weight(1f),
+                    )
+                    nav()
+                }
             }
         }
-        }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Portal.HeaderBorder))
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(Portal.HeaderBorder),
+        )
     }
 }
 
@@ -399,7 +449,8 @@ private fun BrandLockup(
                 lineHeight = titleSize * 1.1f,
                 color = Color.White,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                softWrap = false,
+                overflow = TextOverflow.Clip,
                 modifier = Modifier.testTag(LibraryTags.HEADER_TITLE),
             )
             Text(
@@ -411,8 +462,11 @@ private fun BrandLockup(
                 lineHeight = subtitleSize * 1.1f,
                 color = Portal.BrandSub,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp),
+                softWrap = false,
+                overflow = TextOverflow.Clip,
+                modifier = Modifier
+                    .padding(top = 2.dp)
+                    .testTag(LibraryTags.HEADER_SUBTITLE),
             )
         }
         if (showVersion) {

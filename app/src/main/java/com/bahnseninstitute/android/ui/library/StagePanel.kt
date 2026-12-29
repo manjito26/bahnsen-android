@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -100,17 +101,23 @@ fun StagePanel(
                 CaptionStage(ui.cues, nowPlaying, actions)
             }
         }
-        CompactBibleBar(ui, actions)
+        CompactBibleBar(ui, actions, flush = flush)
     }
 }
 
 @Composable
-fun MiniPlayerDock(nowPlaying: NowPlaying, actions: LibraryActions, modifier: Modifier = Modifier) {
+fun MiniPlayerDock(
+    nowPlaying: NowPlaying,
+    actions: LibraryActions,
+    modifier: Modifier = Modifier,
+    insetNav: Boolean = false,
+) {
     Row(
         modifier
             .fillMaxWidth()
             .background(Portal.Stage)
             .testTag(LibraryTags.MINI_DOCK)
+            .then(if (insetNav) Modifier.navigationBarsPadding() else Modifier)
             .padding(horizontal = 11.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -674,13 +681,18 @@ private fun ReadTranscript(ui: LibraryUiState, nowPlaying: NowPlaying, actions: 
 }
 
 @Composable
-private fun CompactBibleBar(ui: LibraryUiState, actions: LibraryActions) {
+private fun CompactBibleBar(
+    ui: LibraryUiState,
+    actions: LibraryActions,
+    flush: Boolean = false,
+) {
     Row(
         Modifier
             .fillMaxWidth()
             .background(Color(0xFF101114))
             .border(1.dp, Portal.StageLine)
             .testTag(LibraryTags.BIBLE_DOCK)
+            .then(if (flush) Modifier.navigationBarsPadding() else Modifier)
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),

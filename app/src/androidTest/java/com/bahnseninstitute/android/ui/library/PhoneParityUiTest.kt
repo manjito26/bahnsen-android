@@ -1,14 +1,22 @@
 package com.bahnseninstitute.android.ui.library
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.BeforeClass
+import com.bahnseninstitute.android.R
 import com.bahnseninstitute.android.data.local.ContinueItem
 import com.bahnseninstitute.android.data.local.LessonWithProgress
 import com.bahnseninstitute.android.data.local.OfflineMediaEntity
@@ -55,6 +64,7 @@ import com.bahnseninstitute.android.ui.settings.SettingsLibraryHostItem
 import com.bahnseninstitute.android.ui.settings.SettingsOfflineStorageCard
 import com.bahnseninstitute.android.ui.settings.SettingsUpdateSection
 import com.bahnseninstitute.android.ui.theme.BahnsenTheme
+import com.bahnseninstitute.android.ui.theme.Portal
 import com.bahnseninstitute.android.ui.update.UpdateBanner
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertTrue
@@ -111,6 +121,10 @@ class PhoneParityUiTest {
         compose.onNodeWithTag(LibraryTags.HEADER_TAB_PILL).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.HEADER_TITLE).assertIsDisplayed()
         compose.onNode(hasText("The Bahnsen Institute")).assertIsDisplayed()
+        compose.onNode(hasText("GREG BAHNSEN COLLECTION")).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.HEADER_VERSION).assertIsDisplayed()
+        compose.onNode(hasText("V5.3")).assertIsDisplayed()
+        assertHeaderWrapsBrandAboveNav()
         compose.onNodeWithTag(LibraryTags.HEADER_SEARCH_TAB).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.HEADER_PLAYER_TAB).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.HEADER_LIST).assertIsDisplayed().performClick()
@@ -556,6 +570,7 @@ class PhoneParityUiTest {
 
     @Test
     fun settingsButtonOpensCheckForUpdates() {
+        val updater = FakeAppUpdater(UpdateUiState.Idle)
         compose.setContent {
             var open by remember { mutableStateOf(false) }
             PhoneFrame {
@@ -568,19 +583,37 @@ class PhoneParityUiTest {
                     actions = LibraryActions(onOpenSettings = { open = true }),
                     settingsSheet = {
                         if (open) {
-                            Button(
-                                onClick = {},
-                                modifier = Modifier.testTag(LibraryTags.SETTINGS_CHECK),
-                            ) { Text("Check for updates") }
+                            Column(
+                                Modifier
+                                    .fillMaxSize()
+                                    .background(Portal.Paper)
+                                    .testTag(LibraryTags.SETTINGS_SHEET)
+                                    .verticalScroll(rememberScrollState()),
+                            ) {
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .background(Portal.HeaderSolid)
+                                        .statusBarsPadding()
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                ) {
+                                    Text("Settings", color = Color.White)
+                                }
+                                SettingsAboutHeader(versionLabel = "Version 0.6.0 (13)")
+                                SettingsLibraryHostItem()
+                                SettingsUpdateSection(updater)
+                            }
                         }
                     },
                 )
             }
         }
         compose.onNodeWithTag(LibraryTags.HEADER_SETTINGS).performClick()
+        compose.onNodeWithTag(LibraryTags.SETTINGS_SHEET).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.SETTINGS_ABOUT).assertIsDisplayed()
+        compose.onNode(hasText("Bahnsen Collection")).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.SETTINGS_CHECK).assertIsDisplayed()
         assertNoSermonAudioUi()
-        capture("04-settings")
     }
 
     @Test
@@ -727,15 +760,69 @@ class PhoneParityUiTest {
 
     @Test
     fun settingsShowsBahnsenCollectionAboutHeader() {
+        val updater = FakeAppUpdater(UpdateUiState.Idle)
         compose.setContent {
             PhoneFrame {
-                SettingsAboutHeader(versionLabel = "Version 0.6.0 (13)")
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Portal.Paper)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(Portal.HeaderSolid)
+                            .statusBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                    ) {
+                        Text("Settings", color = Color.White)
+                    }
+                    SettingsAboutHeader(versionLabel = "Version 0.6.0 (13)")
+                    SettingsLibraryHostItem()
+                    SettingsUpdateSection(updater)
+                    SettingsOfflineStorageCard(
+                        usageLabel = "3 lectures · 128 MB",
+                        autoCache = true,
+                        keepIndefinitely = false,
+                        limit = AutoCacheLimit.GB_1,
+                        onAutoCacheChange = {},
+                        onKeepIndefinitelyChange = {},
+                        onLimitChange = {},
+                        onClearAutoCache = {},
+                        onClearAll = {},
+                    )
+                }
             }
         }
         compose.onNodeWithTag(LibraryTags.SETTINGS_ABOUT).assertIsDisplayed()
         compose.onNode(hasText("Bahnsen Collection")).assertIsDisplayed()
         compose.onNode(hasText("Version 0.6.0 (13)")).assertIsDisplayed()
+        compose.onNode(hasText("Check for updates")).assertIsDisplayed()
         compose.onNode(hasText("Bahnsen Library")).assertDoesNotExist()
+        capture("04-settings")
+    }
+
+    @Test
+    fun crestLauncherIconPreview() {
+        compose.setContent {
+            BahnsenTheme {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Portal.HeaderSolid),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        painterResource(R.drawable.logo_shield_gold),
+                        contentDescription = "Bahnsen Collection",
+                        modifier = Modifier.size(width = 160.dp, height = 218.dp),
+                    )
+                }
+            }
+        }
+        compose.onNode(hasContentDescription("Bahnsen Collection")).assertIsDisplayed()
+        capture("06-launcher-icon")
     }
 
     @Test
@@ -837,6 +924,24 @@ class PhoneParityUiTest {
             "$upperTag (bottom=${upper.bottom}) overlaps $lowerTag (top=${lower.top})",
             upper.bottom <= lower.top,
         )
+    }
+
+    private fun assertHeaderWrapsBrandAboveNav() {
+        val title = compose.onNodeWithTag(LibraryTags.HEADER_TITLE).getUnclippedBoundsInRoot()
+        val subtitle = compose.onNodeWithTag(LibraryTags.HEADER_SUBTITLE).getUnclippedBoundsInRoot()
+        val search = compose.onNodeWithTag(LibraryTags.HEADER_SEARCH_TAB).getUnclippedBoundsInRoot()
+        assertTrue(
+            "SEARCH|PLAYER must wrap below the brand title (title.bottom=${title.bottom} search.top=${search.top})",
+            search.top >= title.bottom - 2.dp,
+        )
+        assertTrue(
+            "SEARCH|PLAYER must wrap below the brand subtitle (subtitle.bottom=${subtitle.bottom} search.top=${search.top})",
+            search.top >= subtitle.bottom - 2.dp,
+        )
+        val titleWidth = title.right - title.left
+        assertTrue("brand title is unreasonably narrow: $titleWidth", titleWidth >= 140.dp)
+        val subtitleWidth = subtitle.right - subtitle.left
+        assertTrue("brand subtitle is unreasonably narrow: $subtitleWidth", subtitleWidth >= 160.dp)
     }
 
     private fun assertHeaderButtonsOnScreen(vararg tags: String) {
