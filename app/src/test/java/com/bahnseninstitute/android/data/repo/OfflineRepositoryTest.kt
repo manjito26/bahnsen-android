@@ -277,7 +277,7 @@ private class FakeOfflineMediaDao : OfflineMediaDao {
         flow.value = items.values.toList()
     }
 
-    override suspend fun get(mp3Path: String, language: String = "en"): OfflineMediaEntity? =
+    override suspend fun get(mp3Path: String, language: String): OfflineMediaEntity? =
         items[key(mp3Path, language)]
 
     override suspend fun getAllForLecture(mp3Path: String): List<OfflineMediaEntity> =
@@ -299,7 +299,7 @@ private class FakeOfflineMediaDao : OfflineMediaDao {
         publish()
     }
 
-    override suspend fun delete(mp3Path: String, language: String = "en") {
+    override suspend fun delete(mp3Path: String, language: String) {
         items.remove(key(mp3Path, language))
         publish()
     }

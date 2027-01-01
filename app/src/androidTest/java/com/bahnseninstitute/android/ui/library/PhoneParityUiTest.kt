@@ -37,9 +37,10 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performLongClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -143,7 +144,7 @@ class PhoneParityUiTest {
         }
         compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE).assertIsDisplayed()
         compose.onNode(hasText("EN", substring = true)).assertIsDisplayed()
-        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE).performLongClick()
+        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE).performTouchInput { longClick() }
         compose.waitForIdle()
         compose.onNode(hasText("ES", substring = true)).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE).performClick()

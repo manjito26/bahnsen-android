@@ -119,7 +119,7 @@ class TranscriptRepositoryTest {
 private class FakeTranscriptDao : TranscriptDao {
     private val items = LinkedHashMap<String, TranscriptCacheEntity>()
 
-    override suspend fun get(mp3Path: String, language: String = "en"): TranscriptCacheEntity? =
+    override suspend fun get(mp3Path: String, language: String): TranscriptCacheEntity? =
         items["$language|$mp3Path"]
 
     override suspend fun upsert(item: TranscriptCacheEntity) {
