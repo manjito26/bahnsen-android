@@ -56,4 +56,10 @@ class BrandMediaTest {
         assertThat(BrandMedia.heightDp(dto)).isEqualTo(BrandMedia.DEFAULT_HEIGHT_DP)
         assertThat(BrandMedia.gapDp(dto)).isEqualTo(BrandMedia.DEFAULT_GAP_DP)
     }
+
+    @Test
+    fun capsHeightAtDefaultEvenIfRemoteIsLarger() {
+        val dto = BrandDto(logoHeight = 80, logoGap = 11)
+        assertThat(BrandMedia.heightDp(dto)).isEqualTo(BrandMedia.DEFAULT_HEIGHT_DP)
+    }
 }

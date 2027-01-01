@@ -19,9 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.shadow
@@ -33,10 +31,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import com.bahnseninstitute.android.ui.language.AppLanguageOption
 import androidx.compose.ui.Modifier
@@ -45,12 +39,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.bahnseninstitute.android.R
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.role
@@ -119,6 +117,7 @@ fun PortalButton(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CompactCircleButton(
     onClick: () -> Unit,
@@ -129,10 +128,31 @@ fun CompactCircleButton(
     size: Dp = 34.dp,
     containerColor: Color? = null,
     borderColor: Color? = null,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
     content: @Composable () -> Unit,
 ) {
     val bg = containerColor ?: if (pressed) Portal.CrimsonSoft else Color.White
     val border = borderColor ?: if (pressed) Color(0x388B0000) else Portal.ToggleBorder
+    val haptics = LocalHapticFeedback.current
+    val clickMod = if (onLongClick != null) {
+        Modifier.combinedClickable(
+            role = Role.Button,
+            onClickLabel = contentDescription,
+            onClick = onClick,
+            onLongClickLabel = onLongClickLabel,
+            onLongClick = {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                onLongClick()
+            },
+        )
+    } else {
+        Modifier.clickable(
+            role = Role.Button,
+            onClickLabel = contentDescription,
+            onClick = onClick,
+        )
+    }
     Box(
         modifier
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
@@ -140,14 +160,18 @@ fun CompactCircleButton(
             .clip(CircleShape)
             .background(bg)
             .border(1.dp, border, CircleShape)
-            .clickable(
-                role = Role.Button,
-                onClickLabel = contentDescription,
-                onClick = onClick,
-            )
+            .then(clickMod)
             .semantics {
                 this.role = Role.Button
                 this.contentDescription = contentDescription
+                if (onLongClick != null && !onLongClickLabel.isNullOrBlank()) {
+                    customActions = listOf(
+                        CustomAccessibilityAction(onLongClickLabel) {
+                            onLongClick()
+                            true
+                        },
+                    )
+                }
             },
         contentAlignment = Alignment.Center,
     ) { content() }
@@ -229,85 +253,42 @@ private fun PhoneTabChip(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun LanguageChip(
-    spanish: Boolean,
+fun LanguagePickerMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
     onSelect: (AppLanguageOption) -> Unit,
-    onLongPress: () -> Unit,
     modifier: Modifier = Modifier,
-    compact: Boolean = false,
-    height: Dp = HeaderLayout.ControlHeightDp.dp,
 ) {
-    val label = when {
-        compact && spanish -> stringResource(R.string.language_chip_es_compact)
-        compact -> stringResource(R.string.language_chip_en_compact)
-        spanish -> stringResource(R.string.language_chip_es)
-        else -> stringResource(R.string.language_chip_en)
-    }
-    val description = stringResource(R.string.language_chip_cd)
-    var open by remember { mutableStateOf(false) }
-    Box(
-        modifier
-            .height(height)
-            .wrapContentWidth(),
-        contentAlignment = Alignment.Center,
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        modifier = modifier.testTag(LibraryTags.HEADER_LANGUAGE_MENU),
     ) {
-        Box(
-            Modifier
-                .testTag(LibraryTags.HEADER_LANGUAGE)
-                .height(height)
-                .wrapContentWidth()
-                .defaultMinSize(minWidth = height)
-                .clip(RoundedCornerShape(999.dp))
-                .background(Portal.HeaderNavBg)
-                .border(1.dp, Portal.HeaderNavBorder, RoundedCornerShape(999.dp))
-                .combinedClickable(
-                    role = Role.Button,
-                    onClickLabel = description,
-                    onClick = { open = true },
-                    onLongClickLabel = description,
-                    onLongClick = onLongPress,
-                )
-                .semantics {
-                    this.role = Role.Button
-                    this.contentDescription = description
-                }
-                .padding(horizontal = if (compact) 8.dp else 10.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                label,
-                color = Portal.VersionText,
-                fontFamily = DmSansFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = if (compact) 10.sp else 11.sp,
-                letterSpacing = 0.2.sp,
-                maxLines = 1,
-            )
-        }
-        DropdownMenu(
-            expanded = open,
-            onDismissRequest = { open = false },
-            modifier = Modifier.testTag(LibraryTags.HEADER_LANGUAGE_MENU),
-        ) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.language_english)) },
-                onClick = {
-                    onSelect(AppLanguageOption.English)
-                    open = false
-                },
-                modifier = Modifier.testTag(LibraryTags.HEADER_LANGUAGE_EN),
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.language_spanish)) },
-                onClick = {
-                    onSelect(AppLanguageOption.Spanish)
-                    open = false
-                },
-                modifier = Modifier.testTag(LibraryTags.HEADER_LANGUAGE_ES),
-            )
-        }
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.language_system)) },
+            onClick = {
+                onSelect(AppLanguageOption.System)
+                onDismiss()
+            },
+            modifier = Modifier.testTag(LibraryTags.HEADER_LANGUAGE_SYSTEM),
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.language_english)) },
+            onClick = {
+                onSelect(AppLanguageOption.English)
+                onDismiss()
+            },
+            modifier = Modifier.testTag(LibraryTags.HEADER_LANGUAGE_EN),
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.language_spanish)) },
+            onClick = {
+                onSelect(AppLanguageOption.Spanish)
+                onDismiss()
+            },
+            modifier = Modifier.testTag(LibraryTags.HEADER_LANGUAGE_ES),
+        )
     }
 }
 

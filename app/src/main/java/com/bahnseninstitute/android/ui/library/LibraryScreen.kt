@@ -35,7 +35,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,10 +49,13 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -287,22 +289,12 @@ private fun TopBar(
     consumeStatusBars: Boolean = true,
 ) {
     val showingIndex = !ui.searched && ui.openedSeries == null
-    val configuration = LocalConfiguration.current
-    var spanish by remember { mutableStateOf(AppLanguage.isSpanish(configuration)) }
-    val configSpanish = AppLanguage.isSpanish(configuration)
-    LaunchedEffect(configSpanish) { spanish = configSpanish }
     val listLabel = stringResource(if (ui.networkOffline) R.string.offline else R.string.list)
     val onLanguageSelect: (AppLanguageOption) -> Unit = { option ->
         AppLanguage.apply(option)
-        spanish = option == AppLanguageOption.Spanish ||
-            (option == AppLanguageOption.System && AppLanguage.isSpanish(configuration))
         actions.onMediaLanguageChanged()
     }
-    val onLanguageLongPress = {
-        AppLanguage.toggleExplicit(configuration)
-        spanish = !spanish
-        actions.onMediaLanguageChanged()
-    }
+    var languageMenuOpen by remember { mutableStateOf(false) }
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
@@ -312,8 +304,7 @@ private fun TopBar(
         val titleSize = if (phoneLayout) 16.sp else 18.sp
         val subtitleSize = if (phoneLayout) 10.sp else 11.5.sp
         val brand = rememberBrandSnapshot()
-        val logoHeight = brand.logoHeightDp.dp
-        val compactLanguage = HeaderLayout.shouldCompactLanguage(maxWidth.value, phoneLayout)
+        val logoHeight = minOf(brand.logoHeightDp, HeaderLayout.PhoneLogoHeightDp.toInt()).dp
         val hPad = HeaderLayout.horizontalPadDp(maxWidth.value, phoneLayout).dp
         val controlH = HeaderLayout.ControlHeightDp.dp
         val navGap = HeaderLayout.NavGapDp.dp
@@ -335,13 +326,6 @@ private fun TopBar(
                     titleSize = titleSize,
                     subtitleSize = subtitleSize,
                     modifier = Modifier.weight(1f),
-                )
-                LanguageChip(
-                    spanish = spanish,
-                    onSelect = onLanguageSelect,
-                    onLongPress = onLanguageLongPress,
-                    compact = compactLanguage,
-                    height = controlH,
                 )
                 ViewToggle(
                     label = listLabel,
@@ -367,19 +351,28 @@ private fun TopBar(
                         testTag = LibraryTags.HEADER_SPLIT,
                     )
                 }
-                CompactCircleButton(
-                    onClick = if (ui.settingsOpen) actions.onCloseSettings else actions.onOpenSettings,
-                    testTag = LibraryTags.HEADER_SETTINGS,
-                    contentDescription = stringResource(R.string.settings),
-                    size = controlH,
-                    containerColor = Portal.HeaderNavBg,
-                    borderColor = Portal.HeaderNavBorder,
-                ) {
-                    Icon(
-                        Icons.Outlined.Settings,
-                        contentDescription = null,
-                        tint = Portal.HeaderNavText,
-                        modifier = Modifier.size(18.dp),
+                Box {
+                    CompactCircleButton(
+                        onClick = if (ui.settingsOpen) actions.onCloseSettings else actions.onOpenSettings,
+                        onLongClick = { languageMenuOpen = true },
+                        onLongClickLabel = stringResource(R.string.language_change),
+                        testTag = LibraryTags.HEADER_SETTINGS,
+                        contentDescription = stringResource(R.string.settings),
+                        size = controlH,
+                        containerColor = Portal.HeaderNavBg,
+                        borderColor = Portal.HeaderNavBorder,
+                    ) {
+                        Icon(
+                            Icons.Outlined.Settings,
+                            contentDescription = null,
+                            tint = Portal.HeaderNavText,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    LanguagePickerMenu(
+                        expanded = languageMenuOpen,
+                        onDismiss = { languageMenuOpen = false },
+                        onSelect = onLanguageSelect,
                     )
                 }
             }
@@ -412,39 +405,95 @@ private fun BrandLockup(
             snapshot = brand,
             height = logoHeight,
         )
-        Column(Modifier.weight(1f, fill = false)) {
-            Text(
-                stringResource(R.string.brand_title),
+        Column(Modifier.weight(1f)) {
+            AutoSizeLine(
+                text = stringResource(R.string.brand_title),
+                maxSize = titleSize,
+                minSize = 16.sp,
                 fontFamily = LiterataFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = titleSize,
-                letterSpacing = (-0.16).sp,
-                lineHeight = titleSize * 1.1f,
                 color = Color.White,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Clip,
-                modifier = Modifier.testTag(LibraryTags.HEADER_TITLE),
+                letterSpacing = (-0.16).sp,
+                testTag = LibraryTags.HEADER_TITLE,
             )
-            Text(
-                stringResource(R.string.brand_subtitle),
+            AutoSizeLine(
+                text = stringResource(R.string.brand_subtitle),
+                modifier = Modifier.padding(top = 2.dp),
+                maxSize = subtitleSize,
+                minSize = 9.sp,
                 fontFamily = DmSansFamily,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = subtitleSize,
-                letterSpacing = 1.1.sp,
-                lineHeight = subtitleSize * 1.1f,
                 color = Portal.BrandSub,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Clip,
-                modifier = Modifier
-                    .padding(top = 2.dp)
-                    .testTag(LibraryTags.HEADER_SUBTITLE),
+                letterSpacing = 1.1.sp,
+                testTag = LibraryTags.HEADER_SUBTITLE,
             )
         }
         if (showVersion) {
             VersionBadge()
         }
+    }
+}
+
+@Composable
+private fun AutoSizeLine(
+    text: String,
+    maxSize: TextUnit,
+    minSize: TextUnit,
+    fontFamily: FontFamily,
+    fontWeight: FontWeight,
+    color: Color,
+    letterSpacing: TextUnit,
+    testTag: String,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val measurer = rememberTextMeasurer()
+        val maxWidthPx = constraints.maxWidth
+        val fontSize = remember(text, maxWidthPx, maxSize, minSize, fontFamily, fontWeight, letterSpacing) {
+            if (maxWidthPx <= 0 || maxWidthPx == androidx.compose.ui.unit.Constraints.Infinity) {
+                return@remember maxSize
+            }
+            fun fits(sizeSp: Float): Boolean {
+                val result = measurer.measure(
+                    text = text,
+                    style = TextStyle(
+                        fontFamily = fontFamily,
+                        fontWeight = fontWeight,
+                        fontSize = sizeSp.sp,
+                        letterSpacing = letterSpacing,
+                    ),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+                return !result.didOverflowWidth && result.size.width <= maxWidthPx
+            }
+            var sp = maxSize.value
+            val preferredMin = minSize.value
+            while (sp > preferredMin + 0.01f) {
+                if (fits(sp)) return@remember sp.sp
+                sp -= 0.5f
+            }
+            if (fits(preferredMin)) return@remember minSize
+            sp = preferredMin
+            while (sp > 12f + 0.01f) {
+                if (fits(sp)) return@remember sp.sp
+                sp -= 0.5f
+            }
+            12.sp
+        }
+        Text(
+            text,
+            fontFamily = fontFamily,
+            fontWeight = fontWeight,
+            fontSize = fontSize,
+            letterSpacing = letterSpacing,
+            lineHeight = fontSize * 1.1f,
+            color = color,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Clip,
+            modifier = Modifier.testTag(testTag),
+        )
     }
 }
 

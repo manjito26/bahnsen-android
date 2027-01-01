@@ -9,8 +9,8 @@ plugins {
 fun propOr(name: String, fallback: String): String =
     (project.findProperty(name) as String?)?.removePrefix("v")?.takeIf { it.isNotBlank() } ?: fallback
 
-val appVersionName = propOr("versionName", "0.6.2")
-val appVersionCode = propOr("versionCode", "15").toInt()
+val appVersionName = propOr("versionName", "0.6.3")
+val appVersionCode = propOr("versionCode", "16").toInt()
 
 android {
     namespace = "com.bahnseninstitute.android"

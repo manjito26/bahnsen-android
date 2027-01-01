@@ -8,9 +8,9 @@
     <string name="offline">Sin conexión</string>
     <string name="split_view">Vista dividida</string>
     <string name="settings">Ajustes</string>
-    <string name="language_chip_cd">Idioma</string>
+    <string name="language_change">Cambiar idioma</string>
     <string name="language_select">Seleccionar idioma</string>
-    <string name="language_long_press_hint">Mantén pulsado para cambiar el idioma</string>
+    <string name="language_long_press_hint">Mantén pulsado el botón de ajustes para cambiar el idioma</string>
     <string name="transcript_unavailable">Transcripción en español aún no disponible — mostrando en inglés.</string>
 
     <string name="search_listen_read">Buscar · Escuchar · Leer</string>

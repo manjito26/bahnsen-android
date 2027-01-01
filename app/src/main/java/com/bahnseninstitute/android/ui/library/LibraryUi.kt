@@ -36,6 +36,7 @@ object LibraryTags {
     const val HEADER_SETTINGS = "library.header.settings"
     const val HEADER_LANGUAGE = "library.header.language"
     const val HEADER_LANGUAGE_MENU = "library.header.languageMenu"
+    const val HEADER_LANGUAGE_SYSTEM = "library.header.language.system"
     const val HEADER_LANGUAGE_EN = "library.header.language.en"
     const val HEADER_LANGUAGE_ES = "library.header.language.es"
     const val SETTINGS_LANGUAGE = "library.settings.language"
@@ -125,13 +126,13 @@ object PortalBreakpoints {
 
 /**
  * Phone header is a single row: gold shield + untruncated brand on the left,
- * then [🌐 EN ▾] [List] [⚙] on the right. The whole row uses
- * CenterVertically so the buttons share a vertical center with the crest and
- * title block. SEARCH|PLAYER lives in the search/player content, not here.
- * Logo size/gap defaults match live /preview/brand/brand.json.
+ * then [List] [⚙] on the right. Long-press the gear for the language picker.
+ * The whole row uses CenterVertically so the buttons share a vertical center
+ * with the crest and title block. SEARCH|PLAYER lives in the search/player
+ * content, not here. Logo height is capped at [PhoneLogoHeightDp] (46dp).
  */
 object HeaderLayout {
-    const val PhoneNavMinDp = 148f
+    const val PhoneNavMinDp = 92f
     /** Total horizontal padding (both sides). Per-side is half. */
     const val PhonePadDp = 16f
     const val PhonePadTightDp = 8f
@@ -143,9 +144,6 @@ object HeaderLayout {
     const val SettingsDp = 36f
     const val NavGapDp = 8f
     const val ControlHeightDp = 36f
-    const val LanguageFullDp = 62f
-    const val LanguageCompactDp = 48f
-    const val CompactLanguageBelowDp = 400f
     const val TightPadBelowDp = 380f
 
     fun brandWidthDp(textDp: Float, includeVersion: Boolean): Float {
@@ -154,10 +152,7 @@ object HeaderLayout {
         return logo + BrandGapDp + textDp + version
     }
 
-    fun navWidthDp(compactLanguage: Boolean = true): Float {
-        val lang = if (compactLanguage) LanguageCompactDp else LanguageFullDp
-        return lang + NavGapDp + ListPillDp + NavGapDp + SettingsDp
-    }
+    fun navWidthDp(): Float = ListPillDp + NavGapDp + SettingsDp
 
     fun padDp(availableDp: Float, phoneLayout: Boolean): Float {
         if (!phoneLayout) return 32f
@@ -167,19 +162,15 @@ object HeaderLayout {
     fun horizontalPadDp(availableDp: Float, phoneLayout: Boolean): Float =
         padDp(availableDp, phoneLayout) / 2f
 
-    fun shouldCompactLanguage(availableDp: Float, phoneLayout: Boolean): Boolean =
-        phoneLayout && availableDp < CompactLanguageBelowDp
-
     fun fitsSingleRow(
         availableDp: Float,
         titleDp: Float,
         subtitleDp: Float = titleDp,
         includeVersion: Boolean = false,
-        compactLanguage: Boolean = shouldCompactLanguage(availableDp, phoneLayout = true),
         padDp: Float = padDp(availableDp, phoneLayout = true),
-        navDp: Float = navWidthDp(compactLanguage),
+        navDp: Float = navWidthDp(),
     ): Boolean {
-        val brand = brandWidthDp(titleDp, includeVersion)
+        val brand = brandWidthDp(maxOf(titleDp, subtitleDp), includeVersion)
         return availableDp >= brand + navDp + padDp
     }
 }
