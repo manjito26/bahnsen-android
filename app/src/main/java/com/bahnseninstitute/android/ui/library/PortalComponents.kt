@@ -247,7 +247,12 @@ fun LanguageChip(
     }
     val description = stringResource(R.string.language_chip_cd)
     var open by remember { mutableStateOf(false) }
-    Box(modifier.wrapContentWidth()) {
+    Box(
+        modifier
+            .height(height)
+            .wrapContentWidth(),
+        contentAlignment = Alignment.Center,
+    ) {
         Box(
             Modifier
                 .testTag(LibraryTags.HEADER_LANGUAGE)

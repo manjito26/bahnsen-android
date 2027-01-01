@@ -682,7 +682,7 @@ class PhoneParityUiTest {
                                 ) {
                                     Text("Settings", color = Color.White)
                                 }
-                                SettingsAboutHeader(versionLabel = "Version 0.6.1 (14)")
+                                SettingsAboutHeader(versionLabel = "Version 0.6.2 (15)")
                                 SettingsLibraryHostItem()
                                 SettingsUpdateSection(updater)
                             }
@@ -861,7 +861,7 @@ class PhoneParityUiTest {
                     ) {
                         Text("Settings", color = Color.White)
                     }
-                    SettingsAboutHeader(versionLabel = "Version 0.6.1 (14)")
+                    SettingsAboutHeader(versionLabel = "Version 0.6.2 (15)")
                     SettingsLibraryHostItem()
                     SettingsUpdateSection(updater)
                     SettingsOfflineStorageCard(
@@ -880,7 +880,7 @@ class PhoneParityUiTest {
         }
         compose.onNodeWithTag(LibraryTags.SETTINGS_ABOUT).assertIsDisplayed()
         compose.onNode(hasText("Bahnsen Collection")).assertIsDisplayed()
-        compose.onNode(hasText("Version 0.6.1 (14)")).assertIsDisplayed()
+        compose.onNode(hasText("Version 0.6.2 (15)")).assertIsDisplayed()
         compose.onNode(hasText("Check for updates")).assertIsDisplayed()
         compose.onNode(hasText("Bahnsen Library")).assertDoesNotExist()
         capture("04-settings")
@@ -1059,24 +1059,25 @@ class PhoneParityUiTest {
 
     private fun assertHeaderSingleRowBrandAndNav() {
         val header = compose.onNodeWithTag(LibraryTags.HEADER).getUnclippedBoundsInRoot()
+        val brand = compose.onNodeWithTag(LibraryTags.HEADER_BRAND).getUnclippedBoundsInRoot()
         val title = compose.onNodeWithTag(LibraryTags.HEADER_TITLE).getUnclippedBoundsInRoot()
         val subtitle = compose.onNodeWithTag(LibraryTags.HEADER_SUBTITLE).getUnclippedBoundsInRoot()
         val list = compose.onNodeWithTag(LibraryTags.HEADER_LIST).getUnclippedBoundsInRoot()
         val settings = compose.onNodeWithTag(LibraryTags.HEADER_SETTINGS).getUnclippedBoundsInRoot()
         val language = compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE).getUnclippedBoundsInRoot()
         val search = compose.onNodeWithTag(LibraryTags.HEADER_SEARCH_TAB).getUnclippedBoundsInRoot()
-        assertTrue(
-            "List must sit on the brand row (title.top=${title.top} list.top=${list.top})",
-            list.top >= title.top - 8.dp && list.bottom <= subtitle.bottom + 12.dp,
-        )
-        assertTrue(
-            "Settings must sit on the brand row (settings.top=${settings.top})",
-            settings.top >= title.top - 8.dp && settings.bottom <= subtitle.bottom + 12.dp,
-        )
-        assertTrue(
-            "Language chip must sit on the brand row (lang.top=${language.top} title.top=${title.top})",
-            language.top >= title.top - 8.dp && language.bottom <= subtitle.bottom + 12.dp,
-        )
+        fun centerY(box: DpRect) = (box.top + box.bottom) / 2
+        val brandCenter = centerY(brand)
+        fun alignedWithBrand(name: String, box: DpRect) {
+            val delta = kotlin.math.abs((centerY(box) - brandCenter).value)
+            assertTrue(
+                "$name vertical center must match crest/title (brandCenter=$brandCenter ${name}Center=${centerY(box)} delta=$delta)",
+                delta <= 3f,
+            )
+        }
+        alignedWithBrand("List", list)
+        alignedWithBrand("Settings", settings)
+        alignedWithBrand("Language", language)
         assertTrue(
             "Language chip must sit left of List (lang.right=${language.right} list.left=${list.left})",
             language.right <= list.left + 1.dp,
