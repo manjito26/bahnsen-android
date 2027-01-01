@@ -16,6 +16,7 @@ class BahnsenApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        container.startConnectivity(scope)
         scope.launch {
             runCatchingNonCancellation { container.brandRepository.refresh() }
         }
@@ -23,6 +24,13 @@ class BahnsenApplication : Application() {
             runCatchingNonCancellation { container.catalogRepository.refresh(force = false) }
             runCatchingNonCancellation { container.offlineRepository.pruneExpired() }
             runCatchingNonCancellation { container.appUpdater.check(force = false) }
+        }
+    }
+
+    fun notifyForeground() {
+        container.notifyForeground()
+        scope.launch {
+            runCatchingNonCancellation { container.catalogRepository.refresh(force = false) }
         }
     }
 }

@@ -3,17 +3,16 @@ package com.bahnseninstitute.android.data.offline
 /**
  * Portal offline / Saved-filter transitions.
  *
- * - Device has no network (or the portal is unreachable) → force the Offline library,
- *   disable search, show the offline pill.
- * - User can still toggle the Offline / Saved filter while online.
- * - Coming back online restores browse unless the user left the filter on.
+ * Confirmed network loss disables search but does not auto-switch the Offline
+ * filter — the cached catalog stays on Index so the user can keep browsing.
+ * The user can still toggle the Offline / Saved filter explicitly.
  */
 data class OfflineModeState(
     val networkAvailable: Boolean = true,
     val filterEnabled: Boolean = false,
 ) {
     val deviceOffline: Boolean get() = !networkAvailable
-    val showingOfflineLibrary: Boolean get() = deviceOffline || filterEnabled
+    val showingOfflineLibrary: Boolean get() = filterEnabled
     val searchEnabled: Boolean get() = !deviceOffline
     val listLabel: String get() = if (deviceOffline) "Offline" else "List"
 }
@@ -32,7 +31,7 @@ object OfflineMode {
         }
         return OfflineModeState(
             networkAvailable = networkAvailable,
-            filterEnabled = if (!networkAvailable) true else filter,
+            filterEnabled = filter,
         )
     }
 }

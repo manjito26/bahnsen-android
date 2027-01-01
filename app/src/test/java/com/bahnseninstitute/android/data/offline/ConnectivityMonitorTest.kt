@@ -2,82 +2,58 @@ package com.bahnseninstitute.android.data.offline
 
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 
-class ConnectivityPolicyTest {
+class ConnectivityMonitorStartTest {
     @Test
-    fun unknownOrPresentNetworkStartsOnline() {
-        assertThat(ConnectivityPolicy.initialOnline(null)).isTrue()
-        assertThat(ConnectivityPolicy.initialOnline(true)).isTrue()
-    }
-
-    @Test
-    fun explicitNoInternetStartsOffline() {
-        assertThat(ConnectivityPolicy.initialOnline(false)).isFalse()
-    }
-
-    @Test
-    fun onLostStaysOnlineOnlyIfAnotherInternetNetworkRemains() {
-        assertThat(ConnectivityPolicy.onlineAfterLost(true)).isTrue()
-        assertThat(ConnectivityPolicy.onlineAfterLost(false)).isFalse()
-        assertThat(ConnectivityPolicy.onlineAfterLost(null)).isFalse()
-    }
-}
-
-class ConnectivityMonitorTest {
-    @Test
-    fun startsOnlineBeforePingFinishesWhenNetworkIsPresent() {
+    fun startsOnlineEvenWhenSystemReportsNoNetwork() {
         runBlocking {
-            val pingEntered = CompletableDeferred<Unit>()
-            val releasePing = CompletableDeferred<Boolean>()
+            val tracker = ConnectivityTracker()
             val monitor = ConnectivityMonitor(
                 scope = this,
-                internetCapable = { true },
-                ping = {
-                    pingEntered.complete(Unit)
-                    releasePing.await()
-                },
-                pingDispatcher = Dispatchers.Unconfined,
+                tracker = tracker,
+                internetCapable = { false },
             )
-            assertThat(monitor.online.value).isTrue()
+            assertThat(tracker.phase.value).isEqualTo(ConnectivityPhase.Online)
             monitor.start()
-            pingEntered.await()
-            assertThat(monitor.online.value).isTrue()
+            assertThat(tracker.phase.value).isEqualTo(ConnectivityPhase.Online)
             monitor.stop()
-            releasePing.complete(true)
         }
     }
 
     @Test
-    fun unknownSnapshotStartsOnlineNotOffline() {
+    fun unknownSnapshotStaysOnline() {
         runBlocking {
+            val tracker = ConnectivityTracker()
             val monitor = ConnectivityMonitor(
                 scope = this,
+                tracker = tracker,
                 internetCapable = { null },
-                ping = { error("ping must not run before start") },
-            )
-            assertThat(monitor.online.value).isTrue()
-        }
-    }
-
-    @Test
-    fun pingFailureFlipsOfflineAfterStart() {
-        runBlocking {
-            val pingEntered = CompletableDeferred<Unit>()
-            val monitor = ConnectivityMonitor(
-                scope = this,
-                internetCapable = { true },
-                ping = {
-                    pingEntered.complete(Unit)
-                    false
-                },
-                pingDispatcher = Dispatchers.Unconfined,
             )
             monitor.start()
-            pingEntered.await()
-            assertThat(monitor.online.value).isFalse()
+            assertThat(tracker.phase.value).isEqualTo(ConnectivityPhase.Online)
+            monitor.stop()
+        }
+    }
+
+    @Test
+    fun lostCallbackDoesNotGoOfflineBeforeGrace() {
+        runBlocking {
+            val lost = CompletableDeferred<ConnectivityMonitor.Callbacks>()
+            val tracker = ConnectivityTracker()
+            val monitor = ConnectivityMonitor(
+                scope = this,
+                tracker = tracker,
+                internetCapable = { false },
+                bind = { callbacks ->
+                    lost.complete(callbacks)
+                    ({})
+                },
+            )
+            monitor.start()
+            lost.await().onLost()
+            assertThat(tracker.phase.value).isEqualTo(ConnectivityPhase.Online)
             monitor.stop()
         }
     }

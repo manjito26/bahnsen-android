@@ -2,6 +2,7 @@ package com.bahnseninstitute.android.data.remote
 
 import com.bahnseninstitute.android.BuildConfig
 import com.bahnseninstitute.android.data.brand.BrandMedia
+import com.bahnseninstitute.android.data.offline.ConnectivityTracker
 import com.bahnseninstitute.android.util.rethrowIfCancellation
 import okhttp3.FormBody
 import okhttp3.HttpUrl
@@ -448,8 +449,8 @@ class BahnsenApi(
     companion object {
         private val JSON = "application/json; charset=utf-8".toMediaType()
 
-        fun defaultClient(): OkHttpClient =
-            OkHttpClient.Builder()
+        fun defaultClient(tracker: ConnectivityTracker? = null): OkHttpClient {
+            val builder = OkHttpClient.Builder()
                 .connectTimeout(20, TimeUnit.SECONDS)
                 .readTimeout(60, TimeUnit.SECONDS)
                 .writeTimeout(30, TimeUnit.SECONDS)
@@ -460,7 +461,11 @@ class BahnsenApi(
                         .build()
                     chain.proceed(req)
                 }
-                .build()
+            if (tracker != null) {
+                builder.addInterceptor(tracker.interceptor)
+            }
+            return builder.build()
+        }
     }
 }
 

@@ -10,7 +10,7 @@ import com.bahnseninstitute.android.data.bible.BibleCanon
 import com.bahnseninstitute.android.data.local.LessonWithProgress
 import com.bahnseninstitute.android.data.local.OfflineMediaEntity
 import com.bahnseninstitute.android.data.local.SeriesEntity
-import com.bahnseninstitute.android.data.offline.ConnectivityMonitor
+import com.bahnseninstitute.android.data.offline.ConnectivityPhase
 import com.bahnseninstitute.android.data.remote.InstitutesCatalogDto
 import com.bahnseninstitute.android.data.remote.KjvMode
 import com.bahnseninstitute.android.data.remote.PassageDto
@@ -72,7 +72,7 @@ data class LibraryUiState(
     val offlineLectures: List<OfflineMediaEntity> = emptyList(),
     val downloadPercent: Map<String, Int> = emptyMap(),
 ) {
-    val showingOfflineLibrary: Boolean get() = networkOffline || offlineFilter
+    val showingOfflineLibrary: Boolean get() = offlineFilter
     val searchEnabled: Boolean get() = !networkOffline
 
     fun isSaved(mp3Path: String, language: String = AppLanguage.mediaCode()): Boolean =
@@ -87,11 +87,10 @@ data class LibraryUiState(
 class LibraryViewModel(application: Application) : AndroidViewModel(application) {
     val container = (application as BahnsenApplication).container
 
-    val series: StateFlow<List<SeriesEntity>> = container.catalogRepository.observeSeries()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val series: StateFlow<List<SeriesEntity>> = container.catalogRepository.cachedSeries
 
     val history = container.progressRepository.observeContinue()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val nowPlaying = container.playerController.nowPlaying
     val enhance = container.playerController.enhance
@@ -110,12 +109,6 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private var lastTranscriptKey: String? = null
     private var rawCues: List<SrtCue> = emptyList()
     private var lastSyncedDurationMs: Long = -1L
-    private val connectivity = ConnectivityMonitor(
-        getApplication(),
-        viewModelScope,
-        ping = { container.api.ping() },
-    )
-
     init {
         val prefs = getApplication<Application>().getSharedPreferences("portal", 0)
         _ui.value = _ui.value.copy(
@@ -160,10 +153,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 followCaption(np.captionPositionMs)
             }
         }
-        applyConnectivity(connectivity.online.value)
-        connectivity.start()
+        applyConnectivity(container.connectivity.phase.value)
         viewModelScope.launch {
-            connectivity.online.collect { applyConnectivity(it) }
+            container.connectivity.phase.collect { applyConnectivity(it) }
         }
         viewModelScope.launch {
             container.offlineRepository.observeAll().collect { items ->
@@ -182,16 +174,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    override fun onCleared() {
-        connectivity.stop()
-        super.onCleared()
-    }
-
-    private fun applyConnectivity(online: Boolean) {
-        val wasOffline = _ui.value.networkOffline
+    private fun applyConnectivity(phase: ConnectivityPhase) {
         _ui.value = _ui.value.copy(
-            networkOffline = !online,
-            offlineFilter = if (!online) true else if (wasOffline) false else _ui.value.offlineFilter,
+            networkOffline = phase == ConnectivityPhase.Offline,
         )
     }
 

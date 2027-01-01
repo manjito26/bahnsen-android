@@ -48,10 +48,10 @@ Requirements: JDK 17+, Android SDK 35.
 ./gradlew testDirectDebugUnitTest assembleDirectDebug assemblePlayDebug
 ```
 
-Version is `0.6.3` / `versionCode 16` by default, overridable at build time:
+Version is `0.6.4` / `versionCode 17` by default, overridable at build time:
 
 ```bash
-./gradlew :app:assembleDirectRelease -PversionName=0.6.3 -PversionCode=16
+./gradlew :app:assembleDirectRelease -PversionName=0.6.4 -PversionCode=17
 ```
 
 The [release workflow](.github/workflows/release.yml) passes `-PversionName="${TAG#v}"` so a git tag `v0.5.0` stamps the APK `versionName` to match `latest.json`.

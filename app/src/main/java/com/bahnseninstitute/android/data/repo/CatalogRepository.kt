@@ -9,22 +9,35 @@ import com.bahnseninstitute.android.data.remote.BahnsenApi
 import com.bahnseninstitute.android.data.remote.CatalogSnapshot
 import com.bahnseninstitute.android.util.rethrowIfCancellation
 import com.bahnseninstitute.android.util.runCatchingNonCancellation
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class CatalogRepository(
     private val db: AppDatabase,
     private val api: BahnsenApi,
+    scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) {
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing
     private val _lastError = MutableStateFlow<String?>(null)
     val lastError: StateFlow<String?> = _lastError
+    private val _cachedSeries = MutableStateFlow<List<SeriesEntity>>(emptyList())
+    val cachedSeries: StateFlow<List<SeriesEntity>> = _cachedSeries
 
-    fun observeSeries(): Flow<List<SeriesEntity>> = db.seriesDao().observeAll()
+    init {
+        scope.launch {
+            _cachedSeries.value = db.seriesDao().getAll()
+            db.seriesDao().observeAll().collect { _cachedSeries.value = it }
+        }
+    }
+
+    fun observeSeries(): Flow<List<SeriesEntity>> = cachedSeries
 
     fun observeLessons(seriesName: String): Flow<List<LessonWithProgress>> =
         db.lessonDao().observeForSeries(seriesName)

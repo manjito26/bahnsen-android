@@ -5,58 +5,44 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
-object ConnectivityPolicy {
-    const val PING_TIMEOUT_MS = 3_500L
-
-    /**
-     * Cold start: unknown (`null`) and an internet-capable network (`true`) are
-     * online. Only an explicit "no internet-capable network" (`false`) starts offline.
-     */
-    fun initialOnline(internetCapable: Boolean?): Boolean = internetCapable != false
-
-    /** After `onLost`, stay online only if another internet-capable network remains. */
-    fun onlineAfterLost(internetCapable: Boolean?): Boolean = internetCapable == true
-}
-
+/**
+ * Watches [ConnectivityManager] for "no network at all" and ticks the
+ * [ConnectivityTracker] grace timer. Callbacks never flip the UI offline
+ * by themselves — that takes [ConnectivityStateMachine.NO_NETWORK_MS] of
+ * continuous absence, or two real request failures.
+ */
 class ConnectivityMonitor(
     private val scope: CoroutineScope,
+    private val tracker: ConnectivityTracker,
     private val internetCapable: () -> Boolean?,
-    private val ping: suspend () -> Boolean,
     private val bind: ((Callbacks) -> () -> Unit)? = null,
-    private val pingDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     class Callbacks(
         val onAvailable: () -> Unit,
         val onLost: () -> Unit,
-        val onInternetAvailable: () -> Unit,
     )
 
-    private val _online = MutableStateFlow(ConnectivityPolicy.initialOnline(internetCapable()))
-    val online: StateFlow<Boolean> = _online
-    private var pingJob: Job? = null
+    private var ticker: Job? = null
     private var unbind: (() -> Unit)? = null
 
     constructor(
         context: Context,
         scope: CoroutineScope,
-        ping: suspend () -> Boolean,
+        tracker: ConnectivityTracker,
     ) : this(
         scope = scope,
+        tracker = tracker,
         internetCapable = {
             val cm = context.applicationContext
                 .getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
             snapshotInternetCapable(cm)
         },
-        ping = ping,
         bind = { callbacks -> bindAndroid(context.applicationContext, callbacks) },
     )
 
@@ -64,47 +50,44 @@ class ConnectivityMonitor(
         if (unbind == null) {
             unbind = bind?.invoke(
                 Callbacks(
-                    onAvailable = { schedulePing() },
-                    onLost = { onLinkLost() },
-                    onInternetAvailable = { schedulePing() },
+                    onAvailable = { tracker.onSystemNetworkPresent(true) },
+                    onLost = {
+                        tracker.onSystemNetworkPresent(internetCapable() == true)
+                    },
                 ),
             )
         }
-        if (internetCapable() == false) {
-            _online.value = false
-        } else {
-            schedulePing()
+        val capable = internetCapable()
+        if (capable == false) {
+            tracker.onSystemNetworkPresent(false)
+        } else if (capable == true) {
+            tracker.onSystemNetworkPresent(true)
+        }
+        if (ticker == null) {
+            ticker = scope.launch {
+                while (isActive) {
+                    delay(TICK_MS)
+                    when (internetCapable()) {
+                        true -> tracker.onSystemNetworkPresent(true)
+                        false -> tracker.onSystemNetworkPresent(false)
+                        null -> Unit
+                    }
+                    tracker.tick()
+                }
+            }
         }
     }
 
     fun stop() {
-        pingJob?.cancel()
-        pingJob = null
+        ticker?.cancel()
+        ticker = null
         unbind?.invoke()
         unbind = null
     }
 
-    private fun onLinkLost() {
-        pingJob?.cancel()
-        pingJob = null
-        _online.value = ConnectivityPolicy.onlineAfterLost(internetCapable())
-    }
-
-    private fun schedulePing() {
-        if (internetCapable() == false) {
-            _online.value = false
-            return
-        }
-        pingJob?.cancel()
-        pingJob = scope.launch(pingDispatcher) {
-            val reachable = withTimeoutOrNull(ConnectivityPolicy.PING_TIMEOUT_MS) {
-                runCatching { ping() }.getOrDefault(false)
-            } ?: false
-            _online.value = reachable
-        }
-    }
-
     companion object {
+        const val TICK_MS = 250L
+
         internal fun snapshotInternetCapable(cm: ConnectivityManager): Boolean? {
             val active = cm.activeNetwork ?: return null
             val caps = cm.getNetworkCapabilities(active) ?: return null
@@ -129,7 +112,7 @@ private fun bindAndroid(context: Context, callbacks: ConnectivityMonitor.Callbac
 
         override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
             if (ConnectivityMonitor.hasInternet(networkCapabilities)) {
-                callbacks.onInternetAvailable()
+                callbacks.onAvailable()
             }
         }
     }

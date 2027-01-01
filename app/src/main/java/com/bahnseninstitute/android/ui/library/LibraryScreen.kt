@@ -301,8 +301,8 @@ private fun TopBar(
             .background(Portal.HeaderSolid)
             .testTag(LibraryTags.HEADER),
     ) {
-        val titleSize = if (phoneLayout) 16.sp else 18.sp
-        val subtitleSize = if (phoneLayout) 10.sp else 11.5.sp
+        val titleSize = 20.sp
+        val subtitleSize = 11.sp
         val brand = rememberBrandSnapshot()
         val logoHeight = minOf(brand.logoHeightDp, HeaderLayout.PhoneLogoHeightDp.toInt()).dp
         val hPad = HeaderLayout.horizontalPadDp(maxWidth.value, phoneLayout).dp
@@ -450,7 +450,10 @@ private fun AutoSizeLine(
         val measurer = rememberTextMeasurer()
         val maxWidthPx = constraints.maxWidth
         val fontSize = remember(text, maxWidthPx, maxSize, minSize, fontFamily, fontWeight, letterSpacing) {
-            if (maxWidthPx <= 0 || maxWidthPx == androidx.compose.ui.unit.Constraints.Infinity) {
+            if (maxWidthPx <= 0 ||
+                maxWidthPx == androidx.compose.ui.unit.Constraints.Infinity ||
+                maxWidthPx < 48
+            ) {
                 return@remember maxSize
             }
             fun fits(sizeSp: Float): Boolean {
@@ -468,18 +471,12 @@ private fun AutoSizeLine(
                 return !result.didOverflowWidth && result.size.width <= maxWidthPx
             }
             var sp = maxSize.value
-            val preferredMin = minSize.value
-            while (sp > preferredMin + 0.01f) {
+            val floor = minSize.value
+            while (sp > floor + 0.01f) {
                 if (fits(sp)) return@remember sp.sp
                 sp -= 0.5f
             }
-            if (fits(preferredMin)) return@remember minSize
-            sp = preferredMin
-            while (sp > 12f + 0.01f) {
-                if (fits(sp)) return@remember sp.sp
-                sp -= 0.5f
-            }
-            12.sp
+            minSize
         }
         Text(
             text,
@@ -735,13 +732,28 @@ private fun ContinueCard(items: List<ContinueItem>, playingPath: String, actions
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(stringResource(R.string.continue_listening), fontFamily = DmSansFamily, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Portal.Ink)
+                Text(
+                    stringResource(R.string.continue_listening),
+                    fontFamily = DmSansFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    color = Portal.Ink,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Clip,
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .testTag(LibraryTags.CONTINUE_TITLE),
+                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         lectureCountLabel(items.size),
                         fontFamily = DmSansFamily,
                         fontSize = 13.sp,
                         color = Portal.Muted,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.testTag(LibraryTags.CONTINUE_META),
                     )
                     Spacer(Modifier.width(10.dp))
                     Text(
@@ -878,6 +890,8 @@ private fun IndexCard(
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
                     maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Clip,
                     color = Portal.Ink,
                 )
                 if (ui.openedSeries != null && !ui.searched && !ui.showingOfflineLibrary) {
@@ -931,8 +945,11 @@ private fun IndexCard(
                     fontSize = 13.sp,
                     color = Portal.Muted,
                     maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag(LibraryTags.INDEX_COUNT),
                 )
             }
             val listBody: @Composable () -> Unit = {
