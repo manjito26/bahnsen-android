@@ -24,6 +24,7 @@ object TranscriptStagePref {
 object LibraryTags {
     const val ROOT = "library.root"
     const val HEADER = "library.header"
+    const val HEADER_BRAND = "library.header.brand"
     const val HEADER_TITLE = "library.header.title"
     const val HEADER_SUBTITLE = "library.header.subtitle"
     const val HEADER_VERSION = "library.header.version"
@@ -124,7 +125,8 @@ object PortalBreakpoints {
 
 /**
  * Phone header is a single row: gold shield + untruncated brand on the left,
- * then [🌐 EN ▾] [List] [⚙] on the right, vertically centered with the
+ * then [🌐 EN ▾] [List] [⚙] on the right. The whole row uses
+ * CenterVertically so the buttons share a vertical center with the crest and
  * title block. SEARCH|PLAYER lives in the search/player content, not here.
  * Logo size/gap defaults match live /preview/brand/brand.json.
  */

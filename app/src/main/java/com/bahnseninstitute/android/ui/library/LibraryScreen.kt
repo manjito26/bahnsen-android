@@ -307,7 +307,6 @@ private fun TopBar(
         modifier
             .fillMaxWidth()
             .background(Portal.HeaderSolid)
-            .then(if (consumeStatusBars) Modifier.statusBarsPadding() else Modifier)
             .testTag(LibraryTags.HEADER),
     ) {
         val titleSize = if (phoneLayout) 16.sp else 18.sp
@@ -318,27 +317,25 @@ private fun TopBar(
         val hPad = HeaderLayout.horizontalPadDp(maxWidth.value, phoneLayout).dp
         val controlH = HeaderLayout.ControlHeightDp.dp
         val navGap = HeaderLayout.NavGapDp.dp
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = hPad)
-                .padding(vertical = if (phoneLayout) 6.dp else 0.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BrandLockup(
-                showVersion = !phoneLayout,
-                brand = brand,
-                logoHeight = logoHeight,
-                logoGap = brand.logoGapDp.dp,
-                titleSize = titleSize,
-                subtitleSize = subtitleSize,
-                modifier = Modifier.weight(1f),
-            )
+        Column(Modifier.fillMaxWidth()) {
             Row(
+                Modifier
+                    .fillMaxWidth()
+                    .then(if (consumeStatusBars) Modifier.statusBarsPadding() else Modifier)
+                    .padding(horizontal = hPad)
+                    .padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(navGap),
-                modifier = Modifier.padding(start = navGap),
             ) {
+                BrandLockup(
+                    showVersion = !phoneLayout,
+                    brand = brand,
+                    logoHeight = logoHeight,
+                    logoGap = brand.logoGapDp.dp,
+                    titleSize = titleSize,
+                    subtitleSize = subtitleSize,
+                    modifier = Modifier.weight(1f),
+                )
                 LanguageChip(
                     spanish = spanish,
                     onSelect = onLanguageSelect,
@@ -386,14 +383,13 @@ private fun TopBar(
                     )
                 }
             }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(Portal.HeaderBorder),
+            )
         }
-        Box(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(Portal.HeaderBorder),
-        )
     }
 }
 
@@ -408,7 +404,7 @@ private fun BrandLockup(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier,
+        modifier.testTag(LibraryTags.HEADER_BRAND),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(logoGap),
     ) {
