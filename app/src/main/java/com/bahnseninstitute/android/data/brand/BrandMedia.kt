@@ -32,7 +32,7 @@ object BrandMedia {
     }
 
     fun heightDp(dto: BrandDto): Int =
-        dto.logoHeight.takeIf { it > 0 } ?: DEFAULT_HEIGHT_DP
+        (dto.logoHeight.takeIf { it > 0 } ?: DEFAULT_HEIGHT_DP).coerceAtMost(DEFAULT_HEIGHT_DP)
 
     fun gapDp(dto: BrandDto): Int =
         dto.logoGap.takeIf { it > 0 } ?: DEFAULT_GAP_DP

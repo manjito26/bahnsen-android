@@ -41,7 +41,10 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -69,6 +72,8 @@ import com.bahnseninstitute.android.data.update.AppUpdater
 import com.bahnseninstitute.android.data.update.LatestRelease
 import com.bahnseninstitute.android.data.update.UpdateUiState
 import com.bahnseninstitute.android.player.NowPlaying
+import com.bahnseninstitute.android.ui.language.AppLanguage
+import com.bahnseninstitute.android.ui.language.AppLanguageOption
 import com.bahnseninstitute.android.ui.settings.SettingsAboutHeader
 import com.bahnseninstitute.android.ui.settings.SettingsLibraryHostItem
 import com.bahnseninstitute.android.ui.settings.SettingsOfflineStorageCard
@@ -77,6 +82,7 @@ import com.bahnseninstitute.android.ui.theme.BahnsenTheme
 import com.bahnseninstitute.android.ui.theme.Portal
 import com.bahnseninstitute.android.ui.update.UpdateBanner
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -89,6 +95,11 @@ class PhoneParityUiTest {
 
     @get:Rule
     val compose = createComposeRule()
+
+    @After
+    fun resetApplicationLocales() {
+        AppLanguage.apply(AppLanguageOption.System)
+    }
 
     companion object {
         @JvmStatic
@@ -107,7 +118,7 @@ class PhoneParityUiTest {
     }
 
     @Test
-    fun spanishLocaleShowsBuscaAndOirAndLongPressTogglesLanguagePill() {
+    fun spanishLocaleShowsBuscaAndOir() {
         compose.setContent {
             SpanishPhoneFrame {
                 LibraryContent(
@@ -123,37 +134,99 @@ class PhoneParityUiTest {
         compose.onNodeWithTag(LibraryTags.HEADER_SEARCH_TAB).assertIsDisplayed()
         compose.onNode(hasText("BUSCA")).assertIsDisplayed()
         compose.onNode(hasText("OÍR")).assertIsDisplayed()
-        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE)
-            .assertIsDisplayed()
-            .assert(hasText("ES", substring = true))
+        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE).assertDoesNotExist()
         assertHeaderSingleRowBrandAndNav()
         capture("07-search-home-es")
     }
 
     @Test
-    fun languagePillLongPressTogglesEnEs() {
+    fun gearLongPressOpensLanguagePickerAndSpanishShowsBusca() {
         compose.setContent {
-            PhoneFrame {
-                LibraryContent(
-                    ui = LibraryUiState(),
-                    series = sampleSeries(),
-                    history = sampleHistory(),
-                    nowPlaying = NowPlaying(),
-                    openedLessons = emptyList(),
-                    actions = LibraryActions(),
-                )
+            var locale by remember { mutableStateOf(Locale.US) }
+            val base = LocalContext.current
+            val config = Configuration(base.resources.configuration).apply { setLocale(locale) }
+            val ctx = remember(locale) { base.createConfigurationContext(config) }
+            CompositionLocalProvider(
+                LocalContext provides ctx,
+                LocalConfiguration provides config,
+            ) {
+                PhoneFrame {
+                    LibraryContent(
+                        ui = LibraryUiState(phoneTab = PhoneTab.Search),
+                        series = sampleSeries(),
+                        history = sampleHistory(),
+                        nowPlaying = NowPlaying(),
+                        openedLessons = emptyList(),
+                        actions = LibraryActions(
+                            onMediaLanguageChanged = {
+                                // AppCompatDelegate.setApplicationLocales is async and does not
+                                // recreate this compose-test host, so drive strings via LocalContext.
+                                locale = Locale("es")
+                            },
+                        ),
+                    )
+                }
             }
         }
-        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE)
+        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE).assertDoesNotExist()
+        compose.onNodeWithTag(LibraryTags.HEADER_SEARCH_TAB).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.HEADER_SETTINGS)
             .assertIsDisplayed()
-            .assert(hasText("EN", substring = true))
-        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE).performTouchInput { longClick() }
+            .assert(hasContentDescription("Settings"))
+        compose.onNodeWithTag(LibraryTags.HEADER_SETTINGS)
+            .performSemanticsAction(SemanticsActions.OnLongClick)
         compose.waitForIdle()
-        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE).assert(hasText("ES", substring = true))
-        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE).performClick()
+        fun esNodes() = compose.onAllNodesWithTag(
+            LibraryTags.HEADER_LANGUAGE_ES,
+            useUnmergedTree = true,
+        ).fetchSemanticsNodes()
+        if (esNodes().isEmpty()) {
+            compose.runOnIdle {
+                val node = compose.onNodeWithTag(LibraryTags.HEADER_SETTINGS).fetchSemanticsNode()
+                val changeLanguage = node.config
+                    .getOrNull(SemanticsActions.CustomActions)
+                    .orEmpty()
+                    .firstOrNull { it.label.contains("language", ignoreCase = true) }
+                checkNotNull(changeLanguage) { "gear is missing Change language accessibility action" }
+                check(changeLanguage.action()) { "Change language action returned false" }
+            }
+            compose.waitForIdle()
+        }
+        if (esNodes().isEmpty()) {
+            compose.onNodeWithTag(LibraryTags.HEADER_SETTINGS).performTouchInput { longClick() }
+            compose.waitForIdle()
+        }
+        compose.waitUntil(8_000) { esNodes().isNotEmpty() }
+        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE_MENU, useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE_SYSTEM, useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE_EN, useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE_ES, useUnmergedTree = true).assertExists()
+        compose.onNode(hasText("System default"), useUnmergedTree = true).assertExists()
+        compose.onNode(hasText("English"), useUnmergedTree = true).assertExists()
+        compose.onNode(hasText("Español"), useUnmergedTree = true).assertExists()
+        capture("09-language-picker")
+        fun clickIfHasOnClick(node: androidx.compose.ui.test.SemanticsNodeInteraction): Boolean {
+            return try {
+                node.performSemanticsAction(SemanticsActions.OnClick)
+                true
+            } catch (_: AssertionError) {
+                false
+            } catch (_: IllegalStateException) {
+                false
+            }
+        }
+        val clickedEs = clickIfHasOnClick(compose.onNode(hasText("Español"))) ||
+            clickIfHasOnClick(compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE_ES)) ||
+            clickIfHasOnClick(
+                compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE_ES, useUnmergedTree = true),
+            )
+        assertTrue("Español in the language picker should be clickable", clickedEs)
         compose.waitForIdle()
-        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE_EN).assertIsDisplayed()
-        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE_ES).assertIsDisplayed()
+        compose.waitUntil(8_000) {
+            compose.onAllNodesWithText("BUSCA").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNode(hasText("BUSCA")).assertIsDisplayed()
+        compose.onNode(hasText("OÍR")).assertIsDisplayed()
     }
 
     @Test
@@ -178,9 +251,7 @@ class PhoneParityUiTest {
         compose.onNode(hasText("← Busca")).assertIsDisplayed()
         compose.onNode(hasText("OÍR")).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.STAGE_READ).assertIsDisplayed()
-        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE)
-            .assertIsDisplayed()
-            .assert(hasText("ES", substring = true))
+        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE).assertDoesNotExist()
         compose.onNode(hasText("Lista")).assertIsDisplayed()
         assertNoBibleDock()
         capture("08-player-es")
@@ -215,9 +286,7 @@ class PhoneParityUiTest {
         compose.onNode(hasText("The Bahnsen Institute")).assertIsDisplayed()
         compose.onNode(hasText("GREG BAHNSEN COLLECTION")).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.HEADER_VERSION).assertDoesNotExist()
-        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE)
-            .assertIsDisplayed()
-            .assert(hasText("EN", substring = true))
+        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE).assertDoesNotExist()
         assertHeaderSingleRowBrandAndNav()
         compose.onNodeWithTag(LibraryTags.HEADER_SEARCH_TAB).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.HEADER_PLAYER_TAB).assertIsDisplayed()
@@ -682,7 +751,7 @@ class PhoneParityUiTest {
                                 ) {
                                     Text("Settings", color = Color.White)
                                 }
-                                SettingsAboutHeader(versionLabel = "Version 0.6.2 (15)")
+                                SettingsAboutHeader(versionLabel = "Version 0.6.3 (16)")
                                 SettingsLibraryHostItem()
                                 SettingsUpdateSection(updater)
                             }
@@ -861,7 +930,7 @@ class PhoneParityUiTest {
                     ) {
                         Text("Settings", color = Color.White)
                     }
-                    SettingsAboutHeader(versionLabel = "Version 0.6.2 (15)")
+                    SettingsAboutHeader(versionLabel = "Version 0.6.3 (16)")
                     SettingsLibraryHostItem()
                     SettingsUpdateSection(updater)
                     SettingsOfflineStorageCard(
@@ -880,7 +949,7 @@ class PhoneParityUiTest {
         }
         compose.onNodeWithTag(LibraryTags.SETTINGS_ABOUT).assertIsDisplayed()
         compose.onNode(hasText("Bahnsen Collection")).assertIsDisplayed()
-        compose.onNode(hasText("Version 0.6.2 (15)")).assertIsDisplayed()
+        compose.onNode(hasText("Version 0.6.3 (16)")).assertIsDisplayed()
         compose.onNode(hasText("Check for updates")).assertIsDisplayed()
         compose.onNode(hasText("Bahnsen Library")).assertDoesNotExist()
         capture("04-settings")
@@ -1064,7 +1133,6 @@ class PhoneParityUiTest {
         val subtitle = compose.onNodeWithTag(LibraryTags.HEADER_SUBTITLE).getUnclippedBoundsInRoot()
         val list = compose.onNodeWithTag(LibraryTags.HEADER_LIST).getUnclippedBoundsInRoot()
         val settings = compose.onNodeWithTag(LibraryTags.HEADER_SETTINGS).getUnclippedBoundsInRoot()
-        val language = compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE).getUnclippedBoundsInRoot()
         val search = compose.onNodeWithTag(LibraryTags.HEADER_SEARCH_TAB).getUnclippedBoundsInRoot()
         fun centerY(box: DpRect) = (box.top + box.bottom) / 2
         val brandCenter = centerY(brand)
@@ -1077,28 +1145,21 @@ class PhoneParityUiTest {
         }
         alignedWithBrand("List", list)
         alignedWithBrand("Settings", settings)
-        alignedWithBrand("Language", language)
-        assertTrue(
-            "Language chip must sit left of List (lang.right=${language.right} list.left=${list.left})",
-            language.right <= list.left + 1.dp,
-        )
-        val langH = language.bottom - language.top
+        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE).assertDoesNotExist()
+        compose.onNodeWithTag(LibraryTags.HEADER_TITLE)
+            .assert(hasText("The Bahnsen Institute"))
+        compose.onNodeWithTag(LibraryTags.HEADER_SUBTITLE)
+            .assert(hasText("GREG BAHNSEN COLLECTION"))
         val listH = list.bottom - list.top
         val settingsH = settings.bottom - settings.top
         assertTrue(
-            "Header controls must share height (lang=$langH list=$listH settings=$settingsH)",
-            kotlin.math.abs(langH.value - listH.value) <= 2f &&
-                kotlin.math.abs(listH.value - settingsH.value) <= 2f,
+            "Header controls must share height (list=$listH settings=$settingsH)",
+            kotlin.math.abs(listH.value - settingsH.value) <= 2f,
         )
-        val gapLangList = list.left - language.right
         val gapListSettings = settings.left - list.right
         assertTrue(
-            "Header control gaps must be equal (lang-list=$gapLangList list-settings=$gapListSettings)",
-            kotlin.math.abs(gapLangList.value - gapListSettings.value) <= 2f,
-        )
-        assertTrue(
-            "Header control gap should be ~8dp (lang-list=$gapLangList)",
-            gapLangList.value in 6f..12f,
+            "Header control gap should be ~8dp (list-settings=$gapListSettings)",
+            gapListSettings.value in 6f..12f,
         )
         assertTrue(
             "SEARCH|PLAYER must live below the header (header.bottom=${header.bottom} search.top=${search.top})",

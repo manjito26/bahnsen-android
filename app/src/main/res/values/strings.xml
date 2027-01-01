@@ -12,13 +12,9 @@
     <string name="offline">Offline</string>
     <string name="split_view">Split View</string>
     <string name="settings">Settings</string>
-    <string name="language_chip_en" translatable="false">🌐 EN ▾</string>
-    <string name="language_chip_es" translatable="false">🌐 ES ▾</string>
-    <string name="language_chip_en_compact" translatable="false">🌐 EN</string>
-    <string name="language_chip_es_compact" translatable="false">🌐 ES</string>
-    <string name="language_chip_cd">Language</string>
+    <string name="language_change">Change language</string>
     <string name="language_select">Select language</string>
-    <string name="language_long_press_hint">Long-press to change language</string>
+    <string name="language_long_press_hint">Long-press the settings button to change language</string>
     <string name="transcript_unavailable">Spanish transcript not yet available — showing English.</string>
 
     <string name="search_listen_read">Search · Listen · Read</string>

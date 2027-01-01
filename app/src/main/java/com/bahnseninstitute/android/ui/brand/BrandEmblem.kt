@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bahnseninstitute.android.BahnsenApplication
 import com.bahnseninstitute.android.R
@@ -43,6 +44,7 @@ fun BrandEmblem(
         }
     }
     val bundled = painterResource(R.drawable.logo_shield_gold)
+    val cappedHeight = minOf(height, BrandMedia.DEFAULT_HEIGHT_DP.dp)
     val aspect = when {
         cached != null && cached.height > 0 -> cached.width.toFloat() / cached.height
         else -> {
@@ -53,13 +55,13 @@ fun BrandEmblem(
                 BrandMedia.SHIELD_ASPECT
             }
         }
-    }
-    val sizeMod = modifier.size(width = height * aspect, height = height)
+    }.coerceAtMost(BrandMedia.SHIELD_ASPECT)
+    val sizeMod = modifier.size(width = cappedHeight * aspect, height = cappedHeight)
     if (cached != null) {
         Image(
             bitmap = cached,
             contentDescription = contentDescription,
-            contentScale = ContentScale.FillBounds,
+            contentScale = ContentScale.Fit,
             modifier = sizeMod,
         )
     } else {
