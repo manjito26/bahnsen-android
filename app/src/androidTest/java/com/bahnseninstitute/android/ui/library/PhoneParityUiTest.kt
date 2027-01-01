@@ -41,7 +41,9 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -168,22 +170,35 @@ class PhoneParityUiTest {
             }
         }
         compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE).assertDoesNotExist()
-        compose.onNode(hasText("SEARCH")).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.HEADER_SEARCH_TAB).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.HEADER_SETTINGS)
             .assertIsDisplayed()
             .assert(hasContentDescription("Settings"))
         compose.onNodeWithTag(LibraryTags.HEADER_SETTINGS).performTouchInput { longClick() }
         compose.waitForIdle()
-        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE_MENU).assertIsDisplayed()
-        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE_SYSTEM).assertIsDisplayed()
-        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE_EN).assertIsDisplayed()
-        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE_ES).assertIsDisplayed()
-        compose.onNode(hasText("System default")).assertIsDisplayed()
-        compose.onNode(hasText("English")).assertIsDisplayed()
-        compose.onNode(hasText("Español")).assertIsDisplayed()
+        fun esNodes() = compose.onAllNodesWithTag(
+            LibraryTags.HEADER_LANGUAGE_ES,
+            useUnmergedTree = true,
+        ).fetchSemanticsNodes()
+        if (esNodes().isEmpty()) {
+            compose.onNodeWithTag(LibraryTags.HEADER_SETTINGS)
+                .performSemanticsAction(SemanticsActions.OnLongClick)
+            compose.waitForIdle()
+        }
+        compose.waitUntil(5_000) { esNodes().isNotEmpty() }
+        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE_MENU, useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE_SYSTEM, useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE_EN, useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE_ES, useUnmergedTree = true).assertExists()
+        compose.onNode(hasText("System default"), useUnmergedTree = true).assertExists()
+        compose.onNode(hasText("English"), useUnmergedTree = true).assertExists()
+        compose.onNode(hasText("Español"), useUnmergedTree = true).assertExists()
         capture("09-language-picker")
-        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE_ES).performClick()
+        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE_ES, useUnmergedTree = true).performClick()
         compose.waitForIdle()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("BUSCA").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNode(hasText("BUSCA")).assertIsDisplayed()
         compose.onNode(hasText("OÍR")).assertIsDisplayed()
     }

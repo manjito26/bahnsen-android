@@ -58,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -263,6 +264,7 @@ fun LanguagePickerMenu(
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
+        offset = DpOffset((-180).dp, 4.dp),
         modifier = modifier.testTag(LibraryTags.HEADER_LANGUAGE_MENU),
     ) {
         DropdownMenuItem(
