@@ -137,14 +137,14 @@ class OfflineCachePolicyTest {
 
 class OfflineModeTest {
     @Test
-    fun networkDropForcesOfflineLibraryAndDisablesSearch() {
+    fun networkDropDisablesSearchButKeepsBrowseFilterOff() {
         val online = OfflineModeState(networkAvailable = true, filterEnabled = false)
         val offline = OfflineMode.reduce(online, networkAvailable = false)
         assertThat(offline.deviceOffline).isTrue()
-        assertThat(offline.showingOfflineLibrary).isTrue()
+        assertThat(offline.showingOfflineLibrary).isFalse()
         assertThat(offline.searchEnabled).isFalse()
         assertThat(offline.listLabel).isEqualTo("Offline")
-        assertThat(offline.filterEnabled).isTrue()
+        assertThat(offline.filterEnabled).isFalse()
     }
 
     @Test
@@ -162,7 +162,7 @@ class OfflineModeTest {
     fun comingBackOnlineKeepsExplicitFilter() {
         val filtered = OfflineModeState(networkAvailable = true, filterEnabled = true)
         val dropped = OfflineMode.reduce(filtered, networkAvailable = false)
-        val restored = OfflineMode.reduce(dropped, networkAvailable = true, setFilter = true)
+        val restored = OfflineMode.reduce(dropped, networkAvailable = true)
         assertThat(restored.deviceOffline).isFalse()
         assertThat(restored.showingOfflineLibrary).isTrue()
         assertThat(restored.searchEnabled).isTrue()

@@ -136,7 +136,25 @@ class PhoneParityUiTest {
         compose.onNode(hasText("OÍR")).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE).assertDoesNotExist()
         assertHeaderSingleRowBrandAndNav()
+        val continueTitle = compose.onNodeWithTag(LibraryTags.CONTINUE_TITLE).getUnclippedBoundsInRoot()
+        val continueMeta = compose.onNodeWithTag(LibraryTags.CONTINUE_META).getUnclippedBoundsInRoot()
+        val indexCount = compose.onNodeWithTag(LibraryTags.INDEX_COUNT).getUnclippedBoundsInRoot()
+        assertTrue(
+            "Seguir escuchando should be ~16sp tall, was ${continueTitle.bottom - continueTitle.top}",
+            continueTitle.bottom - continueTitle.top >= 16.dp,
+        )
+        assertTrue(
+            "conferencias meta should be ~13sp tall, was ${continueMeta.bottom - continueMeta.top}",
+            continueMeta.bottom - continueMeta.top >= 13.dp,
+        )
+        assertTrue(
+            "Index count should be ~13sp tall, was ${indexCount.bottom - indexCount.top}",
+            indexCount.bottom - indexCount.top >= 13.dp,
+        )
+        compose.onNode(hasText("Seguir escuchando")).assertIsDisplayed()
+        compose.onNode(hasText("Borrar")).assertIsDisplayed()
         capture("07-search-home-es")
+        capture("search-home-es")
     }
 
     @Test
@@ -310,6 +328,7 @@ class PhoneParityUiTest {
             LibraryTags.HEADER_SETTINGS,
         )
         capture("01-search-home")
+        capture("search-home-en")
         compose.onNodeWithTag(LibraryTags.HEADER_PLAYER_TAB).performClick()
         compose.waitForIdle()
         assertTrue("header/search buttons must fire", clicks >= 4)
@@ -751,7 +770,7 @@ class PhoneParityUiTest {
                                 ) {
                                     Text("Settings", color = Color.White)
                                 }
-                                SettingsAboutHeader(versionLabel = "Version 0.6.3 (16)")
+                                SettingsAboutHeader(versionLabel = "Version 0.6.4 (17)")
                                 SettingsLibraryHostItem()
                                 SettingsUpdateSection(updater)
                             }
@@ -888,6 +907,48 @@ class PhoneParityUiTest {
     }
 
     @Test
+    fun optimisticOnlineShowsCachedIndexWithoutOfflineBanner() {
+        compose.setContent {
+            PhoneFrame {
+                LibraryContent(
+                    ui = LibraryUiState(networkOffline = false),
+                    series = sampleSeries(),
+                    history = sampleHistory(),
+                    nowPlaying = NowPlaying(),
+                    openedLessons = emptyList(),
+                    actions = LibraryActions(),
+                )
+            }
+        }
+        compose.onNodeWithTag(LibraryTags.INDEX_CARD).assertIsDisplayed()
+        compose.onNode(hasText("1 Peter")).assertIsDisplayed()
+        compose.onNode(hasText("Continue Listening")).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.OFFLINE_BANNER).assertDoesNotExist()
+        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE).assertDoesNotExist()
+    }
+
+    @Test
+    fun confirmedOfflineKeepsCachedIndexVisible() {
+        compose.setContent {
+            PhoneFrame {
+                LibraryContent(
+                    ui = LibraryUiState(networkOffline = true, offlineFilter = false),
+                    series = sampleSeries(),
+                    history = sampleHistory(),
+                    nowPlaying = NowPlaying(),
+                    openedLessons = emptyList(),
+                    actions = LibraryActions(),
+                )
+            }
+        }
+        compose.onNodeWithTag(LibraryTags.OFFLINE_BANNER).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.INDEX_CARD).assertIsDisplayed()
+        compose.onNode(hasText("1 Peter")).assertIsDisplayed()
+        compose.onNode(hasText("A Course on Personal Holiness")).assertIsDisplayed()
+        compose.onNode(hasText("No lectures cached yet")).assertDoesNotExist()
+    }
+
+    @Test
     fun networkOfflineShowsBannerAndOfflineLibrary() {
         compose.setContent {
             PhoneFrame {
@@ -930,7 +991,7 @@ class PhoneParityUiTest {
                     ) {
                         Text("Settings", color = Color.White)
                     }
-                    SettingsAboutHeader(versionLabel = "Version 0.6.3 (16)")
+                    SettingsAboutHeader(versionLabel = "Version 0.6.4 (17)")
                     SettingsLibraryHostItem()
                     SettingsUpdateSection(updater)
                     SettingsOfflineStorageCard(
@@ -949,7 +1010,7 @@ class PhoneParityUiTest {
         }
         compose.onNodeWithTag(LibraryTags.SETTINGS_ABOUT).assertIsDisplayed()
         compose.onNode(hasText("Bahnsen Collection")).assertIsDisplayed()
-        compose.onNode(hasText("Version 0.6.3 (16)")).assertIsDisplayed()
+        compose.onNode(hasText("Version 0.6.4 (17)")).assertIsDisplayed()
         compose.onNode(hasText("Check for updates")).assertIsDisplayed()
         compose.onNode(hasText("Bahnsen Library")).assertDoesNotExist()
         capture("04-settings")
@@ -1166,9 +1227,13 @@ class PhoneParityUiTest {
             search.top >= header.bottom - 2.dp,
         )
         val titleWidth = title.right - title.left
-        assertTrue("brand title is unreasonably narrow: $titleWidth", titleWidth >= 140.dp)
+        val titleHeight = title.bottom - title.top
         val subtitleWidth = subtitle.right - subtitle.left
+        val subtitleHeight = subtitle.bottom - subtitle.top
+        assertTrue("brand title is unreasonably narrow: $titleWidth", titleWidth >= 140.dp)
+        assertTrue("brand title is unreasonably short: $titleHeight", titleHeight >= 16.dp)
         assertTrue("brand subtitle is unreasonably narrow: $subtitleWidth", subtitleWidth >= 160.dp)
+        assertTrue("brand subtitle is unreasonably short: $subtitleHeight", subtitleHeight >= 9.dp)
     }
 
     private fun assertHeaderButtonsOnScreen(vararg tags: String) {
@@ -1297,6 +1362,9 @@ private fun SpanishPhoneFrame(content: @androidx.compose.runtime.Composable () -
     val base = LocalContext.current
     val config = Configuration(base.resources.configuration)
     config.setLocale(Locale("es"))
+    if (config.fontScale <= 0f) {
+        config.fontScale = 1f
+    }
     val esContext = base.createConfigurationContext(config)
     CompositionLocalProvider(
         LocalContext provides esContext,

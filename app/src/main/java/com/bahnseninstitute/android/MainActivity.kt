@@ -42,6 +42,16 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        (application as BahnsenApplication).notifyForeground()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        (application as BahnsenApplication).notifyForeground()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
