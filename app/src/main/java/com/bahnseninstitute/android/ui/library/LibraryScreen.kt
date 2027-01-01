@@ -1,6 +1,5 @@
 package com.bahnseninstitute.android.ui.library
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -51,7 +49,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -63,6 +60,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.bahnseninstitute.android.FeatureFlags
 import com.bahnseninstitute.android.R
+import com.bahnseninstitute.android.data.brand.BrandSnapshot
+import com.bahnseninstitute.android.ui.brand.BrandEmblem
+import com.bahnseninstitute.android.ui.brand.rememberBrandSnapshot
 import com.bahnseninstitute.android.data.listen.ListenHistory
 import com.bahnseninstitute.android.data.local.ContinueItem
 import com.bahnseninstitute.android.data.local.LessonWithProgress
@@ -310,7 +310,8 @@ private fun TopBar(
     ) {
         val titleSize = if (phoneLayout) 16.sp else 18.sp
         val subtitleSize = if (phoneLayout) 10.sp else 11.5.sp
-        val logoHeight = if (phoneLayout) 36.dp else 44.dp
+        val brand = rememberBrandSnapshot()
+        val logoHeight = brand.logoHeightDp.dp
         Column(
             Modifier
                 .fillMaxWidth()
@@ -324,7 +325,9 @@ private fun TopBar(
             ) {
                 BrandLockup(
                     showVersion = !phoneLayout,
+                    brand = brand,
                     logoHeight = logoHeight,
+                    logoGap = brand.logoGapDp.dp,
                     titleSize = titleSize,
                     subtitleSize = subtitleSize,
                     modifier = Modifier.weight(1f),
@@ -397,22 +400,21 @@ private fun TopBar(
 @Composable
 private fun BrandLockup(
     showVersion: Boolean,
+    brand: BrandSnapshot,
     logoHeight: Dp,
+    logoGap: Dp,
     titleSize: androidx.compose.ui.unit.TextUnit,
     subtitleSize: androidx.compose.ui.unit.TextUnit,
     modifier: Modifier = Modifier,
 ) {
-    val logoWidth = logoHeight * (240f / 326f)
     Row(
         modifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(logoGap),
     ) {
-        Image(
-            painterResource(R.drawable.logo_shield_gold),
-            contentDescription = stringResource(R.string.brand_title),
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.size(width = logoWidth, height = logoHeight),
+        BrandEmblem(
+            snapshot = brand,
+            height = logoHeight,
         )
         Column(Modifier.weight(1f, fill = false)) {
             Text(

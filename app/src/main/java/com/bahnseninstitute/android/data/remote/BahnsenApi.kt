@@ -1,6 +1,7 @@
 package com.bahnseninstitute.android.data.remote
 
 import com.bahnseninstitute.android.BuildConfig
+import com.bahnseninstitute.android.data.brand.BrandMedia
 import com.bahnseninstitute.android.util.rethrowIfCancellation
 import okhttp3.FormBody
 import okhttp3.HttpUrl
@@ -278,6 +279,15 @@ class BahnsenApi(
 
     fun ttsStatus(): TtsStatusDto =
         CatalogParser.json.decodeFromString(TtsStatusDto.serializer(), execute(request("tts", "status")))
+
+    fun fetchBrand(url: String = BrandMedia.JSON_URL): BrandDto {
+        val request = Request.Builder()
+            .url(url)
+            .header("Cache-Control", "no-cache")
+            .get()
+            .build()
+        return CatalogParser.json.decodeFromString(BrandDto.serializer(), execute(request))
+    }
 
     fun ping(): Boolean = try {
         val pingClient = client.newBuilder()

@@ -1,6 +1,7 @@
 package com.bahnseninstitute.android
 
 import android.content.Context
+import com.bahnseninstitute.android.data.brand.BrandRepository
 import com.bahnseninstitute.android.data.local.AppDatabase
 import com.bahnseninstitute.android.data.offline.OfflineSettings
 import com.bahnseninstitute.android.data.remote.BahnsenApi
@@ -14,6 +15,7 @@ import com.bahnseninstitute.android.data.update.AppUpdater
 import com.bahnseninstitute.android.data.update.createAppUpdater
 import com.bahnseninstitute.android.player.PlayerController
 import com.bahnseninstitute.android.ui.language.AppLanguage
+import java.io.File
 
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
@@ -31,6 +33,7 @@ class AppContainer(context: Context) {
     )
     val searchRepository = SearchRepository(api)
     val studyRepository = StudyRepository(api)
+    val brandRepository = BrandRepository(api, File(appContext.filesDir, "brand"))
     val playerController = PlayerController(
         appContext,
         api,

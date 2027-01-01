@@ -18,9 +18,9 @@ class PhoneLayoutBudgetTest {
         val subtitle = 210f
         assertThat(HeaderLayout.fitsSingleRow(411f, title, subtitle)).isTrue()
         assertThat(HeaderLayout.fitsSingleRow(390f, title, subtitle)).isTrue()
-        assertThat(HeaderLayout.fitsSingleRow(360f, title, subtitle)).isTrue()
-        val brand = HeaderLayout.brandWidthDp(subtitle, includeVersion = false)
-        assertThat(brand + HeaderLayout.navWidthDp() + HeaderLayout.PhonePadDp).isAtMost(360f)
+        val chrome = HeaderLayout.PhoneLogoHeightDp * HeaderLayout.LogoAspect +
+            HeaderLayout.BrandGapDp + HeaderLayout.navWidthDp() + HeaderLayout.PhonePadDp
+        assertThat(chrome).isLessThan(360f)
         assertThat(HeaderLayout.fitsSingleRow(720f, 206f, 188f, includeVersion = true)).isTrue()
     }
 

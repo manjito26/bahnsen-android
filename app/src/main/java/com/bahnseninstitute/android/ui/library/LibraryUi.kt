@@ -122,17 +122,18 @@ object PortalBreakpoints {
 }
 
 /**
- * Phone header is a single row: crest + untruncated brand on the left,
+ * Phone header is a single row: gold shield + untruncated brand on the left,
  * List + Settings on the right, with the language chip under the right
  * cluster. SEARCH|PLAYER lives in the search/player content, not here.
+ * Logo size/gap defaults match live /preview/brand/brand.json.
  */
 object HeaderLayout {
     const val PhoneNavMinDp = 92f
     const val PhonePadDp = 12f
-    const val PhoneLogoHeightDp = 36f
+    const val PhoneLogoHeightDp = 46f
     const val VersionBadgeDp = 48f
-    const val BrandGapDp = 8f
-    const val LogoAspect = 240f / 326f
+    const val BrandGapDp = 11f
+    const val LogoAspect = 1f
     const val ListPillDp = 52f
     const val SettingsDp = 34f
     const val NavGapDp = 6f

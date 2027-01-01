@@ -520,10 +520,15 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /**
+     * sermon_meta stays live even when the Bible bar is hidden — search and
+     * other metadata lookups share this path. Only kjv/wcf/institutes text
+     * fetches and panel navigation are gated.
+     */
     private fun loadMeta(path: String, bibleText: String?) {
-        if (!FeatureFlags.SCRIPTURE_READER_ENABLED) return
         viewModelScope.launch {
             val meta = container.studyRepository.sermonMeta(path).getOrNull()
+            if (!FeatureFlags.SCRIPTURE_READER_ENABLED) return@launch
             val panel = when {
                 meta?.panel.equals("institutes", true) || path.contains("institut", true) -> StudyPanel.Institutes
                 meta?.panel.equals("wcf", true) || path.contains("westminster", true) -> StudyPanel.Wcf

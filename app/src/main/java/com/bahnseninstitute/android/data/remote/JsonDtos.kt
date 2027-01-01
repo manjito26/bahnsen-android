@@ -412,3 +412,25 @@ data class EnhanceStatus(
 enum class StudyPanel { Bible, Wcf, Institutes }
 
 enum class KjvMode { Auto, Manual, Hide }
+
+@Serializable
+data class BrandLogoUrls(
+    val svg: String? = null,
+    val png: String? = null,
+    @SerialName("png_512") val png512: String? = null,
+    @SerialName("png_192") val png192: String? = null,
+    @SerialName("favicon_32") val favicon32: String? = null,
+    @SerialName("apple_touch_icon") val appleTouchIcon: String? = null,
+)
+
+@Serializable
+data class BrandDto(
+    @SerialName("site_name") val siteName: String? = null,
+    val subtitle: String? = null,
+    val logo: BrandLogoUrls = BrandLogoUrls(),
+    @SerialName("logo_versioned") val logoVersioned: BrandLogoUrls = BrandLogoUrls(),
+    @SerialName("logo_height") val logoHeight: Int = 46,
+    @SerialName("logo_gap") val logoGap: Int = 11,
+    val version: String = "",
+    @SerialName("updated_at") val updatedAt: String? = null,
+)

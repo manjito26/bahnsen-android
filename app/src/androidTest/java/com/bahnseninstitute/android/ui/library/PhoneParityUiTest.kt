@@ -671,7 +671,7 @@ class PhoneParityUiTest {
                                 ) {
                                     Text("Settings", color = Color.White)
                                 }
-                                SettingsAboutHeader(versionLabel = "Version 0.6.0 (13)")
+                                SettingsAboutHeader(versionLabel = "Version 0.6.1 (14)")
                                 SettingsLibraryHostItem()
                                 SettingsUpdateSection(updater)
                             }
@@ -850,7 +850,7 @@ class PhoneParityUiTest {
                     ) {
                         Text("Settings", color = Color.White)
                     }
-                    SettingsAboutHeader(versionLabel = "Version 0.6.0 (13)")
+                    SettingsAboutHeader(versionLabel = "Version 0.6.1 (14)")
                     SettingsLibraryHostItem()
                     SettingsUpdateSection(updater)
                     SettingsOfflineStorageCard(
@@ -869,7 +869,7 @@ class PhoneParityUiTest {
         }
         compose.onNodeWithTag(LibraryTags.SETTINGS_ABOUT).assertIsDisplayed()
         compose.onNode(hasText("Bahnsen Collection")).assertIsDisplayed()
-        compose.onNode(hasText("Version 0.6.0 (13)")).assertIsDisplayed()
+        compose.onNode(hasText("Version 0.6.1 (14)")).assertIsDisplayed()
         compose.onNode(hasText("Check for updates")).assertIsDisplayed()
         compose.onNode(hasText("Bahnsen Library")).assertDoesNotExist()
         capture("04-settings")
@@ -888,7 +888,7 @@ class PhoneParityUiTest {
                     Image(
                         painterResource(R.drawable.logo_shield_gold),
                         contentDescription = "Bahnsen Collection",
-                        modifier = Modifier.size(width = 160.dp, height = 218.dp),
+                        modifier = Modifier.size(200.dp),
                     )
                 }
             }

@@ -1,6 +1,5 @@
 package com.bahnseninstitute.android.ui.settings
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,9 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -49,6 +45,8 @@ import com.bahnseninstitute.android.data.offline.AutoCacheLimit
 import com.bahnseninstitute.android.data.offline.formatStorage
 import com.bahnseninstitute.android.data.update.AppUpdater
 import com.bahnseninstitute.android.data.update.UpdateUiState
+import com.bahnseninstitute.android.ui.brand.BrandEmblem
+import com.bahnseninstitute.android.ui.brand.rememberBrandSnapshot
 import com.bahnseninstitute.android.ui.language.AppLanguage
 import com.bahnseninstitute.android.ui.language.AppLanguageOption
 import com.bahnseninstitute.android.ui.library.LibraryTags
@@ -170,11 +168,9 @@ internal fun SettingsAboutHeader(
 ) {
     ListItem(
         leadingContent = {
-            Image(
-                painterResource(R.drawable.logo_shield_gold),
-                contentDescription = stringResource(R.string.brand_title),
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.size(width = 28.dp, height = 38.dp),
+            BrandEmblem(
+                snapshot = rememberBrandSnapshot(),
+                height = 36.dp,
             )
         },
         headlineContent = { Text(appName) },

@@ -17,6 +17,9 @@ class BahnsenApplication : Application() {
         super.onCreate()
         container = AppContainer(this)
         scope.launch {
+            runCatchingNonCancellation { container.brandRepository.refresh() }
+        }
+        scope.launch {
             runCatchingNonCancellation { container.catalogRepository.refresh(force = false) }
             runCatchingNonCancellation { container.offlineRepository.pruneExpired() }
             runCatchingNonCancellation { container.appUpdater.check(force = false) }
