@@ -1,6 +1,7 @@
 package com.bahnseninstitute.android.ui.library
 
 import androidx.compose.ui.unit.dp
+import com.bahnseninstitute.android.data.brand.BrandMedia
 import com.bahnseninstitute.android.data.remote.KjvMode
 import com.bahnseninstitute.android.data.remote.StudyPanel
 
@@ -133,7 +134,7 @@ object HeaderLayout {
     const val PhoneLogoHeightDp = 46f
     const val VersionBadgeDp = 48f
     const val BrandGapDp = 11f
-    const val LogoAspect = 1f
+    const val LogoAspect = BrandMedia.SHIELD_ASPECT
     const val ListPillDp = 52f
     const val SettingsDp = 34f
     const val NavGapDp = 6f

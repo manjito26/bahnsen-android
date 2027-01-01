@@ -7,6 +7,8 @@ object BrandMedia {
     const val JSON_URL = "$ORIGIN/preview/brand/brand.json"
     const val DEFAULT_HEIGHT_DP = 46
     const val DEFAULT_GAP_DP = 11
+    /** Visible gold shield in logo-512 (303×410 inside the 512 square). */
+    const val SHIELD_ASPECT = 303f / 410f
 
     fun preferredLogoUrl(dto: BrandDto): String? {
         val candidates = listOf(

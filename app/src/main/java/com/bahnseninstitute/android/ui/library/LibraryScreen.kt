@@ -690,12 +690,12 @@ private fun ContinueCard(items: List<ContinueItem>, playingPath: String, actions
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(stringResource(R.string.continue_listening), fontFamily = DmSansFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Portal.Ink)
+                Text(stringResource(R.string.continue_listening), fontFamily = DmSansFamily, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Portal.Ink)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         lectureCountLabel(items.size),
                         fontFamily = DmSansFamily,
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         color = Portal.Muted,
                     )
                     Spacer(Modifier.width(10.dp))
@@ -703,7 +703,7 @@ private fun ContinueCard(items: List<ContinueItem>, playingPath: String, actions
                         stringResource(R.string.clear_continue),
                         color = Portal.Muted,
                         fontFamily = DmSansFamily,
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         modifier = Modifier
                             .testTag(LibraryTags.CONTINUE_CLEAR)
                             .clickable(onClick = actions.onClearContinue)
@@ -831,7 +831,7 @@ private fun IndexCard(
                     },
                     fontFamily = DmSansFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
+                    fontSize = 16.sp,
                     maxLines = 1,
                     color = Portal.Ink,
                 )
@@ -883,7 +883,7 @@ private fun IndexCard(
                 Text(
                     countLabel,
                     fontFamily = DmSansFamily,
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     color = Portal.Muted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

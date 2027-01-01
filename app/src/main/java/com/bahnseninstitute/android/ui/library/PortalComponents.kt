@@ -316,6 +316,7 @@ fun SlimSeekBar(
     inactiveColor: Color = Color(0x33FFFFFF),
 ) {
     val fraction = value.coerceIn(0f, 1f)
+    val seekDescription = stringResource(R.string.seek)
     Box(
         modifier
             .fillMaxWidth()
@@ -323,7 +324,7 @@ fun SlimSeekBar(
             .testTag(LibraryTags.PLAYER_SEEK)
             .semantics(mergeDescendants = true) {
                 progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
-                contentDescription = stringResource(R.string.seek)
+                contentDescription = seekDescription
                 if (!enabled) disabled()
                 setProgress { target ->
                     if (!enabled) return@setProgress false
