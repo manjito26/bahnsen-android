@@ -19,8 +19,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.shadow
@@ -235,16 +236,24 @@ fun LanguageChip(
     onSelect: (AppLanguageOption) -> Unit,
     onLongPress: () -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    height: Dp = HeaderLayout.ControlHeightDp.dp,
 ) {
-    val label = if (spanish) stringResource(R.string.language_chip_es) else stringResource(R.string.language_chip_en)
+    val label = when {
+        compact && spanish -> stringResource(R.string.language_chip_es_compact)
+        compact -> stringResource(R.string.language_chip_en_compact)
+        spanish -> stringResource(R.string.language_chip_es)
+        else -> stringResource(R.string.language_chip_en)
+    }
     val description = stringResource(R.string.language_chip_cd)
     var open by remember { mutableStateOf(false) }
-    Box(modifier) {
+    Box(modifier.wrapContentWidth()) {
         Box(
             Modifier
                 .testTag(LibraryTags.HEADER_LANGUAGE)
-                .width(49.dp)
-                .height(28.dp)
+                .height(height)
+                .wrapContentWidth()
+                .defaultMinSize(minWidth = height)
                 .clip(RoundedCornerShape(999.dp))
                 .background(Portal.HeaderNavBg)
                 .border(1.dp, Portal.HeaderNavBorder, RoundedCornerShape(999.dp))
@@ -258,7 +267,8 @@ fun LanguageChip(
                 .semantics {
                     this.role = Role.Button
                     this.contentDescription = description
-                },
+                }
+                .padding(horizontal = if (compact) 8.dp else 10.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -266,7 +276,7 @@ fun LanguageChip(
                 color = Portal.VersionText,
                 fontFamily = DmSansFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 9.sp,
+                fontSize = if (compact) 10.sp else 11.sp,
                 letterSpacing = 0.2.sp,
                 maxLines = 1,
             )
@@ -398,6 +408,7 @@ fun ViewToggle(
     testTag: String? = null,
     compact: Boolean = false,
     dark: Boolean = false,
+    height: Dp = HeaderLayout.ControlHeightDp.dp,
 ) {
     val bg = when {
         danger -> Portal.OfflineDanger
@@ -423,7 +434,7 @@ fun ViewToggle(
     Box(
         modifier
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
-            .height(34.dp)
+            .height(height)
             .clip(RoundedCornerShape(999.dp))
             .background(bg)
             .border(1.dp, border, RoundedCornerShape(999.dp))

@@ -122,6 +122,8 @@ class PhoneParityUiTest {
         compose.onNode(hasText("BUSCA")).assertIsDisplayed()
         compose.onNode(hasText("OÍR")).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE).assertIsDisplayed()
+        compose.onNode(hasText("ES", substring = true)).assertIsDisplayed()
+        assertHeaderSingleRowBrandAndNav()
         capture("07-search-home-es")
     }
 
@@ -172,6 +174,9 @@ class PhoneParityUiTest {
         compose.onNode(hasText("← Busca")).assertIsDisplayed()
         compose.onNode(hasText("OÍR")).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.STAGE_READ).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE).assertIsDisplayed()
+        compose.onNode(hasText("ES", substring = true)).assertIsDisplayed()
+        compose.onNode(hasText("Lista")).assertIsDisplayed()
         assertNoBibleDock()
         capture("08-player-es")
     }
@@ -1063,8 +1068,30 @@ class PhoneParityUiTest {
             settings.top >= title.top - 8.dp && settings.bottom <= subtitle.bottom + 12.dp,
         )
         assertTrue(
-            "Language chip must sit in the header under/near the gear (lang.top=${language.top} header.bottom=${header.bottom})",
-            language.top >= list.bottom - 4.dp && language.bottom <= header.bottom + 2.dp,
+            "Language chip must sit on the brand row (lang.top=${language.top} title.top=${title.top})",
+            language.top >= title.top - 8.dp && language.bottom <= subtitle.bottom + 12.dp,
+        )
+        assertTrue(
+            "Language chip must sit left of List (lang.right=${language.right} list.left=${list.left})",
+            language.right <= list.left + 1.dp,
+        )
+        val langH = language.bottom - language.top
+        val listH = list.bottom - list.top
+        val settingsH = settings.bottom - settings.top
+        assertTrue(
+            "Header controls must share height (lang=$langH list=$listH settings=$settingsH)",
+            kotlin.math.abs(langH.value - listH.value) <= 2f &&
+                kotlin.math.abs(listH.value - settingsH.value) <= 2f,
+        )
+        val gapLangList = list.left - language.right
+        val gapListSettings = settings.left - list.right
+        assertTrue(
+            "Header control gaps must be equal (lang-list=$gapLangList list-settings=$gapListSettings)",
+            kotlin.math.abs(gapLangList.value - gapListSettings.value) <= 2f,
+        )
+        assertTrue(
+            "Header control gap should be ~8dp (lang-list=$gapLangList)",
+            gapLangList.value in 6f..12f,
         )
         assertTrue(
             "SEARCH|PLAYER must live below the header (header.bottom=${header.bottom} search.top=${search.top})",

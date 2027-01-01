@@ -7,21 +7,37 @@ import org.junit.Test
 class PhoneLayoutBudgetTest {
     @Test
     fun headerListAndSettingsFit360dpWithoutSearchPlayerToggle() {
-        val used = HeaderLayout.PhonePadDp + HeaderLayout.navWidthDp()
+        val used = HeaderLayout.PhonePadTightDp + HeaderLayout.navWidthDp(compactLanguage = true)
         assertThat(used).isLessThan(360f)
-        assertThat(HeaderLayout.navWidthDp()).isLessThan(HeaderLayout.PhoneNavMinDp + 1f)
+        assertThat(HeaderLayout.navWidthDp(compactLanguage = true))
+            .isAtMost(HeaderLayout.PhoneNavMinDp)
+        assertThat(HeaderLayout.navWidthDp(compactLanguage = true))
+            .isLessThan(HeaderLayout.navWidthDp(compactLanguage = false))
     }
 
     @Test
     fun pixel6HeaderKeepsBrandAndNavOnOneRowWithoutVersion() {
         val title = 186f
-        val subtitle = 210f
-        assertThat(HeaderLayout.fitsSingleRow(411f, title, subtitle)).isTrue()
-        assertThat(HeaderLayout.fitsSingleRow(390f, title, subtitle)).isTrue()
-        assertThat(HeaderLayout.fitsSingleRow(360f, title, subtitle)).isTrue()
-        val brand = HeaderLayout.brandWidthDp(subtitle, includeVersion = false)
-        assertThat(brand + HeaderLayout.navWidthDp() + HeaderLayout.PhonePadDp).isAtMost(360f)
-        assertThat(HeaderLayout.fitsSingleRow(720f, 206f, 188f, includeVersion = true)).isTrue()
+        assertThat(HeaderLayout.shouldCompactLanguage(411f, phoneLayout = true)).isFalse()
+        assertThat(HeaderLayout.fitsSingleRow(411f, title, compactLanguage = false)).isTrue()
+        assertThat(HeaderLayout.shouldCompactLanguage(360f, phoneLayout = true)).isTrue()
+        val chrome360 = HeaderLayout.PhoneLogoHeightDp * HeaderLayout.LogoAspect +
+            HeaderLayout.BrandGapDp +
+            HeaderLayout.navWidthDp(compactLanguage = true) +
+            HeaderLayout.PhonePadTightDp
+        assertThat(chrome360).isLessThan(360f)
+        assertThat(360f - chrome360).isAtLeast(150f)
+        assertThat(HeaderLayout.fitsSingleRow(720f, 206f, 188f, includeVersion = true, compactLanguage = false, padDp = 32f)).isTrue()
+    }
+
+    @Test
+    fun headerShrinksLanguageThenPaddingAtNarrowWidths() {
+        assertThat(HeaderLayout.shouldCompactLanguage(400f, phoneLayout = true)).isFalse()
+        assertThat(HeaderLayout.shouldCompactLanguage(399f, phoneLayout = true)).isTrue()
+        assertThat(HeaderLayout.padDp(380f, phoneLayout = true)).isEqualTo(HeaderLayout.PhonePadDp)
+        assertThat(HeaderLayout.padDp(379f, phoneLayout = true)).isEqualTo(HeaderLayout.PhonePadTightDp)
+        assertThat(HeaderLayout.horizontalPadDp(411f, phoneLayout = true)).isEqualTo(8f)
+        assertThat(HeaderLayout.horizontalPadDp(360f, phoneLayout = true)).isEqualTo(4f)
     }
 
     @Test
