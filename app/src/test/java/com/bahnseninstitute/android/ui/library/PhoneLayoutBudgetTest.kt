@@ -1,38 +1,43 @@
 package com.bahnseninstitute.android.ui.library
 
+import com.bahnseninstitute.android.FeatureFlags
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
 class PhoneLayoutBudgetTest {
     @Test
-    fun headerSearchPlayerToggleFits360dpWithoutSermonAudio() {
-        // Wrapped nav row: SEARCH|PLAYER + List + Settings.
-        val tabPill = 150
-        val list = 52
-        val settings = 34
-        val gaps = 6 * 3
-        val pad = 12
-        val used = tabPill + list + settings + gaps + pad
-        assertThat(used).isLessThan(360)
-        assertThat(360 - used).isGreaterThan(0)
+    fun headerListAndSettingsFit360dpWithoutSearchPlayerToggle() {
+        val used = HeaderLayout.PhonePadDp + HeaderLayout.navWidthDp()
+        assertThat(used).isLessThan(360f)
+        assertThat(HeaderLayout.navWidthDp()).isLessThan(HeaderLayout.PhoneNavMinDp + 1f)
     }
 
     @Test
-    fun pixel6HeaderWrapsSoBrandTitlesAreUntruncated() {
+    fun pixel6HeaderKeepsBrandAndNavOnOneRowWithoutVersion() {
         val title = 186f
         val subtitle = 210f
-        assertThat(HeaderLayout.shouldWrap(411f, title, subtitle)).isTrue()
-        assertThat(HeaderLayout.shouldWrap(390f, title, subtitle)).isTrue()
-        assertThat(HeaderLayout.shouldWrap(360f, title, subtitle)).isTrue()
-        val logo = HeaderLayout.PhoneLogoHeightDp * HeaderLayout.LogoAspect
-        val brand = logo + HeaderLayout.BrandGapDp + subtitle + HeaderLayout.BrandGapDp + HeaderLayout.VersionBadgeDp
-        assertThat(brand).isLessThan(411f - HeaderLayout.PhonePadDp)
-        assertThat(HeaderLayout.shouldWrap(720f, 206f, 188f)).isFalse()
+        assertThat(HeaderLayout.fitsSingleRow(411f, title, subtitle)).isTrue()
+        assertThat(HeaderLayout.fitsSingleRow(390f, title, subtitle)).isTrue()
+        assertThat(HeaderLayout.fitsSingleRow(360f, title, subtitle)).isTrue()
+        val brand = HeaderLayout.brandWidthDp(subtitle, includeVersion = false)
+        assertThat(brand + HeaderLayout.navWidthDp() + HeaderLayout.PhonePadDp).isAtMost(360f)
+        assertThat(HeaderLayout.fitsSingleRow(720f, 206f, 188f, includeVersion = true)).isTrue()
+    }
+
+    @Test
+    fun searchHeadingAndToggleFit360dp() {
+        val pagePad = 32
+        val cardPad = 24
+        val heading = 148
+        val gap = 8
+        val pill = 136
+        val used = pagePad + cardPad + heading + gap + pill
+        assertThat(used).isAtMost(360)
     }
 
     @Test
     fun searchTabLeavesRoomForIndexAboveSlimMiniPlayer() {
-        val header = 89
+        val header = 72
         val search = 12 + 22 + 9 + 40 + 9 + 40 + 12
         val continueHead = 40
         val continueMax = 220
@@ -55,17 +60,18 @@ class PhoneLayoutBudgetTest {
     }
 
     @Test
-    fun playerTabChromeLeavesTranscriptAndBibleBar() {
-        val header = 89
-        val row1 = 34
-        val row2 = 34
-        val seek = 28
-        val row4 = 30
-        val gaps = 8 * 3 + 20
-        val bible = 44
-        val chrome = header + row1 + row2 + seek + row4 + gaps + bible
-        assertThat(chrome).isLessThan(320)
-        assertThat(844 - chrome).isGreaterThan(400)
+    fun playerTabChromeLeavesTranscriptAfterHidingScriptureReader() {
+        val screen = 844f
+        val header = 56
+        val slimRow = 30
+        val controls = 28
+        val seek = 22
+        val gaps = 4 * 3 + 8
+        val chrome = header + slimRow + controls + seek + gaps
+        val transcript = screen - chrome
+        assertThat(FeatureFlags.SCRIPTURE_READER_ENABLED).isFalse()
+        assertThat(chrome).isLessThan(190)
+        assertThat(transcript / screen).isAtLeast(0.79f)
     }
 
     @Test

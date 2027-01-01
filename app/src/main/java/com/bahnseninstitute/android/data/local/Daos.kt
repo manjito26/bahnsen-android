@@ -117,8 +117,8 @@ interface ProgressDao {
 
 @Dao
 interface TranscriptDao {
-    @Query("SELECT * FROM transcript_cache WHERE mp3Path = :mp3Path LIMIT 1")
-    suspend fun get(mp3Path: String): TranscriptCacheEntity?
+    @Query("SELECT * FROM transcript_cache WHERE mp3Path = :mp3Path AND language = :language LIMIT 1")
+    suspend fun get(mp3Path: String, language: String = "en"): TranscriptCacheEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(item: TranscriptCacheEntity)
@@ -135,8 +135,11 @@ interface MetaDao {
 
 @Dao
 interface OfflineMediaDao {
-    @Query("SELECT * FROM offline_media WHERE mp3Path = :mp3Path LIMIT 1")
-    suspend fun get(mp3Path: String): OfflineMediaEntity?
+    @Query("SELECT * FROM offline_media WHERE mp3Path = :mp3Path AND language = :language LIMIT 1")
+    suspend fun get(mp3Path: String, language: String = "en"): OfflineMediaEntity?
+
+    @Query("SELECT * FROM offline_media WHERE mp3Path = :mp3Path")
+    suspend fun getAllForLecture(mp3Path: String): List<OfflineMediaEntity>
 
     @Query("SELECT * FROM offline_media ORDER BY pinned DESC, lastAccessAt DESC")
     suspend fun getAll(): List<OfflineMediaEntity>
@@ -156,8 +159,8 @@ interface OfflineMediaDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(item: OfflineMediaEntity)
 
-    @Query("DELETE FROM offline_media WHERE mp3Path = :mp3Path")
-    suspend fun delete(mp3Path: String)
+    @Query("DELETE FROM offline_media WHERE mp3Path = :mp3Path AND language = :language")
+    suspend fun delete(mp3Path: String, language: String = "en")
 
     @Query("DELETE FROM offline_media WHERE pinned = 0")
     suspend fun deleteUnpinned()

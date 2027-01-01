@@ -21,6 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import com.bahnseninstitute.android.R
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -40,35 +42,35 @@ fun UpdateBanner(updater: AppUpdater) {
     val state by updater.state.collectAsStateWithLifecycle(UpdateUiState.Idle)
     when (val s = state) {
         is UpdateUiState.Available -> SlimUpdateBar(
-            label = "v${s.release.versionName} available",
-            primary = "Update now",
+            label = stringResource(R.string.update_banner_available, s.release.versionName),
+            primary = stringResource(R.string.update_now),
             primaryTag = LibraryTags.UPDATE_NOW,
             onPrimary = { updater.downloadAsync() },
-            dismiss = "No thanks",
+            dismiss = stringResource(R.string.no_thanks),
             onDismiss = { updater.later() },
         )
         is UpdateUiState.Downloading -> SlimProgressBar(
-            label = downloadLabel(s.downloaded, s.total),
+            label = localizedBannerDownloadLabel(s.downloaded, s.total),
             progress = progressFraction(s.downloaded, s.total),
         )
         is UpdateUiState.Verifying -> SlimProgressBar(
-            label = "Verifying SHA-256…",
+            label = stringResource(R.string.update_verifying),
             progress = null,
         )
         is UpdateUiState.ReadyToInstall -> SlimUpdateBar(
-            label = "v${s.release.versionName} ready",
-            primary = "Install",
+            label = stringResource(R.string.update_banner_ready, s.release.versionName),
+            primary = stringResource(R.string.install),
             primaryTag = LibraryTags.UPDATE_NOW,
             onPrimary = { updater.install() },
-            dismiss = "No thanks",
+            dismiss = stringResource(R.string.no_thanks),
             onDismiss = { updater.later() },
         )
         is UpdateUiState.NeedsInstallPermission -> SlimUpdateBar(
-            label = "Allow unknown apps",
-            primary = "Allow",
+            label = stringResource(R.string.allow_unknown_apps),
+            primary = stringResource(R.string.allow),
             primaryTag = LibraryTags.UPDATE_NOW,
             onPrimary = { updater.install() },
-            dismiss = "No thanks",
+            dismiss = stringResource(R.string.no_thanks),
             onDismiss = { updater.later() },
         )
         is UpdateUiState.Error -> SlimUpdateBar(
@@ -76,7 +78,7 @@ fun UpdateBanner(updater: AppUpdater) {
             primary = null,
             primaryTag = LibraryTags.UPDATE_NOW,
             onPrimary = {},
-            dismiss = "Dismiss",
+            dismiss = stringResource(R.string.dismiss),
             onDismiss = { updater.dismissMessage() },
         )
         else -> Unit
@@ -177,6 +179,16 @@ private fun SlimProgressBar(label: String, progress: Float?) {
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun localizedBannerDownloadLabel(downloaded: Long, total: Long): String {
+    val percent = progressPercent(downloaded, total)
+    return if (percent != null) {
+        stringResource(R.string.update_downloading_percent, percent)
+    } else {
+        stringResource(R.string.update_downloading)
     }
 }
 

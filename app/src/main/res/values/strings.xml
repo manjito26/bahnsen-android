@@ -1,4 +1,166 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Bahnsen Collection</string>
+    <string name="brand_title" translatable="false">The Bahnsen Institute</string>
+    <string name="brand_subtitle" translatable="false">GREG BAHNSEN COLLECTION</string>
+    <string name="version_badge" translatable="false">V5.3</string>
+    <string name="artist_name" translatable="false">Greg L. Bahnsen</string>
+
+    <string name="tab_search">SEARCH</string>
+    <string name="tab_player">PLAYER</string>
+    <string name="list">List</string>
+    <string name="offline">Offline</string>
+    <string name="split_view">Split View</string>
+    <string name="settings">Settings</string>
+    <string name="language_chip_en" translatable="false">🌐 EN ▾</string>
+    <string name="language_chip_es" translatable="false">🌐 ES ▾</string>
+    <string name="language_chip_cd">Language</string>
+    <string name="language_select">Select language</string>
+    <string name="language_long_press_hint">Long-press to change language</string>
+    <string name="transcript_unavailable">Spanish transcript not yet available — showing English.</string>
+
+    <string name="search_listen_read">Search · Listen · Read</string>
+    <string name="search_hint">Lecture, phrase, or verse…</string>
+    <string name="search">Search</string>
+    <string name="clear">CLEAR</string>
+    <string name="search_needs_network">Search needs a network connection.</string>
+    <string name="search_min_chars">Type at least two characters.</string>
+
+    <string name="continue_listening">Continue Listening</string>
+    <string name="clear_continue">Clear</string>
+    <string name="remove_continue">Remove</string>
+
+    <string name="index">Index</string>
+    <string name="matches">Matches</string>
+    <string name="offline_lectures">Offline Lectures</string>
+    <string name="back_to_series">← Series</string>
+    <string name="save_series">Save series</string>
+    <string name="section_series">Series</string>
+    <string name="section_lessons">Lessons</string>
+    <string name="section_keywords">Keywords</string>
+    <string name="more_to_come">MORE TO COME</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="no_matches">No matches</string>
+    <string name="count_joiner">%1$s · %2$s</string>
+    <string name="opened_count">%1$s · %2$s</string>
+
+    <string name="offline_saved_on_device">%s saved on this device</string>
+    <string name="no_lectures_cached">No lectures cached yet</string>
+    <string name="no_lectures_cached_hint">Listen for a few seconds to download, or tap Save on a lecture.</string>
+    <string name="saved_offline">Saved offline</string>
+    <string name="available_offline">Available offline</string>
+    <string name="saving_offline_percent">Saving offline… %d%%</string>
+    <string name="save_offline">Save offline</string>
+    <string name="remove_offline">Remove offline copy</string>
+
+    <string name="now_playing">NOW PLAYING</string>
+    <string name="nothing_loaded">Nothing loaded</string>
+    <string name="back_search">← Search</string>
+    <string name="seek">Seek</string>
+    <string name="skip_back">Back 5 seconds</string>
+    <string name="skip_forward">Forward 5 seconds</string>
+    <string name="enhance">Enhance</string>
+    <string name="original">Original</string>
+    <string name="rendered">Rendered</string>
+    <string name="original_audio">Original Audio</string>
+    <string name="rendered_audio">Rendered Audio</string>
+    <string name="original_audio_cd">Original audio</string>
+    <string name="rendered_audio_cd">Rendered audio</string>
+    <string name="download_text_line1">Download</string>
+    <string name="download_text_line2">Text</string>
+    <string name="download_text_chooser">Download Text</string>
+    <string name="view_mode">View</string>
+    <string name="read_mode">Read</string>
+    <string name="stage_empty">Search or select a series to play.</string>
+    <string name="font_decrease" translatable="false">−</string>
+    <string name="font_increase" translatable="false">+</string>
+    <string name="open_bible">Open Bible passage</string>
+    <string name="study_panel">Study panel %s</string>
+    <string name="wcf" translatable="false">WCF</string>
+    <string name="institutes">Institutes</string>
+    <string name="wcf_chapter">Ch %d</string>
+    <string name="wcf_section">§ %d</string>
+    <string name="institutes_book">Book %d</string>
+    <string name="player_still_starting">Player is still starting…</string>
+    <string name="pick_a_lecture">Pick a lecture to play.</string>
+    <string name="play_first_enhance">Play a lecture first to use Enhance.</string>
+    <string name="play_first_audio">Play a lecture first to switch audio.</string>
+    <string name="no_file_download_text">No file loaded to download text.</string>
+    <string name="unable_download_text">Unable to download text.</string>
+    <string name="unable_start_playback">Unable to start playback.</string>
+    <string name="audio_not_available">Audio is not available for this lecture.</string>
+    <string name="unable_play_lecture">Unable to play this lecture.</string>
+
+    <string name="settings_version">Version %1$s (%2$d)</string>
+    <string name="settings_distribution">Distribution</string>
+    <string name="settings_distribution_direct">Direct APK / Obtainium</string>
+    <string name="settings_distribution_play">Play Store</string>
+    <string name="settings_library">Library</string>
+    <string name="settings_language">Language</string>
+    <string name="language_system">System default</string>
+    <string name="language_english">English</string>
+    <string name="language_spanish">Español</string>
+    <string name="offline_storage">Offline storage</string>
+    <string name="auto_cache_while_listening">Auto-cache while listening</string>
+    <string name="keeps_last_7_days">Keeps the last 7 days</string>
+    <string name="keep_indefinitely">Keep cached lectures indefinitely</string>
+    <string name="keep_indefinitely_on">Cached lectures never expire automatically</string>
+    <string name="keep_indefinitely_off">Cached lectures expire after 7 days</string>
+    <string name="auto_cache_limit">Auto-cache limit</string>
+    <string name="limit_500_mb" translatable="false">500 MB</string>
+    <string name="limit_1_gb" translatable="false">1 GB</string>
+    <string name="limit_2_gb" translatable="false">2 GB</string>
+    <string name="limit_unlimited">Unlimited</string>
+    <string name="clear_auto_cache">Clear auto-cache</string>
+    <string name="clear_all_downloads">Clear all downloads</string>
+    <string name="in_app_updates">In-app updates</string>
+    <string name="check_for_updates">Check for updates</string>
+    <string name="update_now">Update now</string>
+    <string name="install_now">Install now</string>
+    <string name="install">Install</string>
+    <string name="allow_unknown_apps">Allow unknown apps</string>
+    <string name="allow">Allow</string>
+    <string name="no_thanks">No thanks</string>
+    <string name="dismiss">Dismiss</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_up_to_date">You are up to date</string>
+    <string name="update_version_available">Version %s is available</string>
+    <string name="update_banner_available">v%s available</string>
+    <string name="update_banner_ready">v%s ready</string>
+    <string name="update_verifying">Verifying SHA-256…</string>
+    <string name="update_ready_to_install">Ready to install %s</string>
+    <string name="update_needs_unknown">Allow installing unknown apps to continue</string>
+    <string name="update_idle_hint">Checks GitHub Releases at most once every 12 hours</string>
+    <string name="update_downloading_percent">Downloading %d%%</string>
+    <string name="update_downloading">Downloading…</string>
+    <string name="update_unable_check">Unable to check for updates</string>
+    <string name="update_download_failed">Download failed</string>
+    <string name="update_apk_missing">The downloaded APK is missing.</string>
+    <string name="update_unable_installer">Unable to start installer</string>
+    <string name="update_sha_mismatch">SHA-256 mismatch; the download was discarded.</string>
+    <string name="update_requires_api">This update requires Android API %d.</string>
+    <string name="update_installed">Update installed</string>
+    <string name="media_notification_channel">Playback</string>
+
+    <plurals name="lecture_count">
+        <item quantity="one">%d lecture</item>
+        <item quantity="other">%d lectures</item>
+    </plurals>
+    <plurals name="series_count">
+        <item quantity="one">%d series</item>
+        <item quantity="other">%d series</item>
+    </plurals>
+    <plurals name="lesson_count">
+        <item quantity="one">%d lesson</item>
+        <item quantity="other">%d lessons</item>
+    </plurals>
+    <plurals name="keyword_count">
+        <item quantity="one">%d keyword</item>
+        <item quantity="other">%d keywords</item>
+    </plurals>
+    <plurals name="scripture_count">
+        <item quantity="one">%d scripture</item>
+        <item quantity="other">%d scripture</item>
+    </plurals>
 </resources>

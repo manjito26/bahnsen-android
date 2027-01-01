@@ -13,6 +13,7 @@ import com.bahnseninstitute.android.data.repo.TranscriptRepository
 import com.bahnseninstitute.android.data.update.AppUpdater
 import com.bahnseninstitute.android.data.update.createAppUpdater
 import com.bahnseninstitute.android.player.PlayerController
+import com.bahnseninstitute.android.ui.language.AppLanguage
 
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
@@ -22,7 +23,12 @@ class AppContainer(context: Context) {
     val progressRepository = ProgressRepository(database)
     val offlineSettings = OfflineSettings(appContext)
     val offlineRepository = OfflineRepository.create(appContext, database, api, offlineSettings)
-    val transcriptRepository = TranscriptRepository(database, api, offlineRepository)
+    val transcriptRepository = TranscriptRepository(
+        database,
+        api,
+        offlineRepository,
+        mediaLanguage = { AppLanguage.mediaCode() },
+    )
     val searchRepository = SearchRepository(api)
     val studyRepository = StudyRepository(api)
     val playerController = PlayerController(

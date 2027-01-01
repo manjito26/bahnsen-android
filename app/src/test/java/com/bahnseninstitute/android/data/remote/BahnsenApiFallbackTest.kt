@@ -178,4 +178,110 @@ class BahnsenApiFallbackTest {
         assertThat(original.first()).contains("/v1/")
         assertThat(original.none { it.contains("/v2/audio/") && it.endsWith(".mp3") }).isTrue()
     }
+
+    @Test
+    fun probeSpanishAudioReadsLocationWithoutFollowingRedirect() {
+        val location =
+            "https://f005.backblazeb2.com/file/bahnsen-institute-media/es/v1/A%20Godly%20Attitude/file.mp3"
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(302)
+                .setHeader("Location", location)
+                .setBody("redirect html"),
+        )
+        val probe = api.probeSpanishAudio("A Godly Attitude/file.mp3")
+        assertThat(probe.reachable).isTrue()
+        assertThat(probe.spanishVoice).isTrue()
+        assertThat(probe.location).contains("/bahnsen-institute-media/es/")
+        assertThat(server.requestCount).isEqualTo(1)
+        val recorded = server.takeRequest()
+        assertThat(recorded.method).isEqualTo("GET")
+        assertThat(recorded.path).contains("/collection/audio/")
+        assertThat(recorded.path).contains("lang=es")
+        assertThat(recorded.path).contains(".mp3")
+    }
+
+    @Test
+    fun probeSpanishAudioEnglishOriginalIsNotSpanishVoice() {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(302)
+                .setHeader(
+                    "Location",
+                    "https://f005.backblazeb2.com/file/bahnsen-institute-media/v1/1%20Peter/1_Peter_11_1_of_42.mp3",
+                ),
+        )
+        val probe = api.probeSpanishAudio("1 Peter/1_Peter_11_1_of_42.mp3")
+        assertThat(probe.reachable).isTrue()
+        assertThat(probe.spanishVoice).isFalse()
+    }
+
+    @Test
+    fun resolvePlaybackSpanishUsesAudioRouteLocationNotPlaybackFields() {
+        server.enqueue(MockResponse().setBody(LIVE_PLAYBACK_COLLECTION_STREAM.trimIndent()))
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(302)
+                .setHeader(
+                    "Location",
+                    "https://f005.backblazeb2.com/file/bahnsen-institute-media/es/v1/1%20Peter/1_Peter_11_1_of_42.mp3",
+                ),
+        )
+        val resolution = api.resolvePlayback("1 Peter/1_Peter_11_1_of_42.mp3", lang = MediaLang.ES)
+        assertThat(resolution.spanishVoice).isTrue()
+        assertThat(resolution.audioFallback.first()).contains("/bahnsen-institute-media/es/")
+        val playbackReq = server.takeRequest()
+        assertThat(playbackReq.path).contains("/playback")
+        assertThat(playbackReq.path).doesNotContain("lang=es")
+        val probeReq = server.takeRequest()
+        assertThat(probeReq.path).contains("/audio/")
+        assertThat(probeReq.path).contains("lang=es")
+    }
+
+    @Test
+    fun fetchTranscriptFallbackHeaderOneIsTheOnlyMissingNotice() {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setHeader("X-Transcript-Lang", "en")
+                .setHeader("X-Transcript-Fallback", "1")
+                .setBody("1\n00:00:00,000 --> 00:00:01,000\nEnglish srt\n"),
+        )
+        val fetched = api.fetchTranscriptWithSource(
+            "a.mp3",
+            listOf(server.url("/collection/audio/a.srt?lang=es").toString()),
+        )
+        assertThat(fetched.isFallback).isTrue()
+        assertThat(fetched.srtText).contains("English srt")
+    }
+
+    @Test
+    fun fetchTranscriptFallbackHeaderZeroDoesNotWarn() {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setHeader("X-Transcript-Lang", "es")
+                .setHeader("X-Transcript-Fallback", "0")
+                .setBody("1\n00:00:00,000 --> 00:00:01,000\nSpanish srt\n"),
+        )
+        val fetched = api.fetchTranscriptWithSource(
+            "a.mp3",
+            listOf(server.url("/collection/audio/a.srt?lang=es").toString()),
+        )
+        assertThat(fetched.isFallback).isFalse()
+    }
+
+    @Test
+    fun fetchTranscriptWithoutFallbackHeaderDoesNotWarnEvenForEnglishUrl() {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setBody("1\n00:00:00,000 --> 00:00:01,000\nPlain srt\n"),
+        )
+        val fetched = api.fetchTranscriptWithSource(
+            "a.mp3",
+            listOf(server.url("/collection/audio/a.srt?lang=es").toString()),
+        )
+        assertThat(fetched.isFallback).isFalse()
+    }
 }

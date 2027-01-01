@@ -1,9 +1,11 @@
 package com.bahnseninstitute.android.ui.library
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,10 +27,17 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.DownloadDone
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import com.bahnseninstitute.android.ui.language.AppLanguageOption
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -35,6 +45,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import com.bahnseninstitute.android.R
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -145,36 +157,63 @@ fun SearchPlayerToggle(
     selected: PhoneTab,
     onSelect: (PhoneTab) -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
+    val chipPad = if (compact) 8.dp else 10.dp
+    val trackHeight = if (compact) 30.dp else 34.dp
+    val chipHeight = if (compact) 24.dp else 26.dp
+    val font = if (compact) 9.sp else 10.sp
     Row(
         modifier
             .testTag(LibraryTags.HEADER_TAB_PILL)
-            .height(34.dp)
+            .height(trackHeight)
             .clip(RoundedCornerShape(999.dp))
             .background(Portal.HeaderNavBg)
             .border(1.dp, Portal.HeaderNavBorder, RoundedCornerShape(999.dp))
             .padding(horizontal = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PhoneTabChip("SEARCH", selected == PhoneTab.Search, LibraryTags.HEADER_SEARCH_TAB) {
+        PhoneTabChip(
+            label = stringResource(R.string.tab_search),
+            selected = selected == PhoneTab.Search,
+            testTag = LibraryTags.HEADER_SEARCH_TAB,
+            chipHeight = chipHeight,
+            chipPad = chipPad,
+            fontSize = font,
+        ) {
             onSelect(PhoneTab.Search)
         }
-        PhoneTabChip("PLAYER", selected == PhoneTab.Player, LibraryTags.HEADER_PLAYER_TAB) {
+        PhoneTabChip(
+            label = stringResource(R.string.tab_player),
+            selected = selected == PhoneTab.Player,
+            testTag = LibraryTags.HEADER_PLAYER_TAB,
+            chipHeight = chipHeight,
+            chipPad = chipPad,
+            fontSize = font,
+        ) {
             onSelect(PhoneTab.Player)
         }
     }
 }
 
 @Composable
-private fun PhoneTabChip(label: String, selected: Boolean, testTag: String, onClick: () -> Unit) {
+private fun PhoneTabChip(
+    label: String,
+    selected: Boolean,
+    testTag: String,
+    chipHeight: Dp,
+    chipPad: Dp,
+    fontSize: TextUnit,
+    onClick: () -> Unit,
+) {
     Box(
         Modifier
             .testTag(testTag)
-            .height(26.dp)
+            .height(chipHeight)
             .clip(RoundedCornerShape(999.dp))
             .background(if (selected) Portal.Amber else Color.Transparent)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 10.dp),
+            .padding(horizontal = chipPad),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -182,10 +221,78 @@ private fun PhoneTabChip(label: String, selected: Boolean, testTag: String, onCl
             color = if (selected) Portal.PlayGoldOn else Portal.HeaderNavMuted,
             fontFamily = DmSansFamily,
             fontWeight = FontWeight.Bold,
-            fontSize = 10.sp,
-            letterSpacing = 0.3.sp,
+            fontSize = fontSize,
+            letterSpacing = 0.2.sp,
             maxLines = 1,
         )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun LanguageChip(
+    spanish: Boolean,
+    onSelect: (AppLanguageOption) -> Unit,
+    onLongPress: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val label = if (spanish) stringResource(R.string.language_chip_es) else stringResource(R.string.language_chip_en)
+    val description = stringResource(R.string.language_chip_cd)
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        Box(
+            Modifier
+                .testTag(LibraryTags.HEADER_LANGUAGE)
+                .width(49.dp)
+                .height(28.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(Portal.HeaderNavBg)
+                .border(1.dp, Portal.HeaderNavBorder, RoundedCornerShape(999.dp))
+                .combinedClickable(
+                    role = Role.Button,
+                    onClickLabel = description,
+                    onClick = { open = true },
+                    onLongClickLabel = description,
+                    onLongClick = onLongPress,
+                )
+                .semantics {
+                    this.role = Role.Button
+                    this.contentDescription = description
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                label,
+                color = Portal.VersionText,
+                fontFamily = DmSansFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 9.sp,
+                letterSpacing = 0.2.sp,
+                maxLines = 1,
+            )
+        }
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            modifier = Modifier.testTag(LibraryTags.HEADER_LANGUAGE_MENU),
+        ) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.language_english)) },
+                onClick = {
+                    onSelect(AppLanguageOption.English)
+                    open = false
+                },
+                modifier = Modifier.testTag(LibraryTags.HEADER_LANGUAGE_EN),
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.language_spanish)) },
+                onClick = {
+                    onSelect(AppLanguageOption.Spanish)
+                    open = false
+                },
+                modifier = Modifier.testTag(LibraryTags.HEADER_LANGUAGE_ES),
+            )
+        }
     }
 }
 
@@ -216,7 +323,7 @@ fun SlimSeekBar(
             .testTag(LibraryTags.PLAYER_SEEK)
             .semantics(mergeDescendants = true) {
                 progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
-                contentDescription = "Seek"
+                contentDescription = stringResource(R.string.seek)
                 if (!enabled) disabled()
                 setProgress { target ->
                     if (!enabled) return@setProgress false
@@ -437,7 +544,7 @@ fun OfflineSaveControl(
         modifier = modifier,
         pressed = saved,
         testTag = testTag,
-        contentDescription = if (saved) "Remove offline copy" else "Save offline",
+        contentDescription = if (saved) stringResource(R.string.remove_offline) else stringResource(R.string.save_offline),
         size = 30.dp,
         containerColor = if (saved) Portal.CrimsonSoft else Color.White,
         borderColor = if (saved) Color(0x388B0000) else Portal.ToggleBorder,
@@ -463,7 +570,7 @@ fun OfflineSaveControl(
 
 @Composable
 fun OfflinePill(
-    label: String = "Offline",
+    label: String = stringResource(R.string.offline),
     modifier: Modifier = Modifier,
 ) {
     Box(

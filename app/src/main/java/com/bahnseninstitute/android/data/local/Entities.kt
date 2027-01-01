@@ -45,12 +45,17 @@ data class PlaybackProgressEntity(
     val lastPlayedAt: Long,
 )
 
-@Entity(tableName = "transcript_cache")
+@Entity(
+    tableName = "transcript_cache",
+    primaryKeys = ["mp3Path", "language"],
+)
 data class TranscriptCacheEntity(
-    @PrimaryKey val mp3Path: String,
+    val mp3Path: String,
     val srtText: String,
     val fetchedAt: Long,
     val sourceUrl: String = "",
+    val language: String = "en",
+    val isFallback: Boolean = false,
 )
 
 @Entity(tableName = "meta")
@@ -59,9 +64,12 @@ data class MetaEntity(
     val value: String,
 )
 
-@Entity(tableName = "offline_media")
+@Entity(
+    tableName = "offline_media",
+    primaryKeys = ["mp3Path", "language"],
+)
 data class OfflineMediaEntity(
-    @PrimaryKey val mp3Path: String,
+    val mp3Path: String,
     val title: String,
     val seriesName: String,
     val pinned: Boolean,
@@ -74,6 +82,7 @@ data class OfflineMediaEntity(
     val pending: Boolean = false,
     val downloadPercent: Int = 0,
     val lastAccessAt: Long = cachedAt,
+    val language: String = "en",
 ) {
     val playable: Boolean get() = !pending && audioPath.isNotBlank() && downloadPercent >= 100
 }

@@ -10,6 +10,8 @@ class TranscriptCacheMigrationTest {
         assertThat(AppDatabase.MIGRATION_3_4.startVersion).isEqualTo(3)
         assertThat(AppDatabase.MIGRATION_3_4.endVersion).isEqualTo(4)
         assertThat(AppDatabase.TRANSCRIPT_CACHE_INVALIDATION_SQL).isEqualTo("DELETE FROM transcript_cache")
+        assertThat(AppDatabase.MIGRATION_4_5.startVersion).isEqualTo(4)
+        assertThat(AppDatabase.MIGRATION_4_5.endVersion).isEqualTo(5)
     }
 
     @Test

@@ -5,16 +5,16 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.graphics.Color as AndroidColor
-import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.mutableStateOf
 import com.bahnseninstitute.android.ui.BahnsenRoot
 import com.bahnseninstitute.android.ui.theme.BahnsenTheme
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
     private val openNowPlaying = mutableStateOf(false)
     private val permission = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),

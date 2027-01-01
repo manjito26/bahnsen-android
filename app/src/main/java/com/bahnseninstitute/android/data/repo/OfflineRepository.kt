@@ -1,6 +1,7 @@
 package com.bahnseninstitute.android.data.repo
 
 import android.content.Context
+import com.bahnseninstitute.android.R
 import com.bahnseninstitute.android.data.local.AppDatabase
 import com.bahnseninstitute.android.data.local.OfflineMediaDao
 import com.bahnseninstitute.android.data.local.OfflineMediaEntity
@@ -11,7 +12,9 @@ import com.bahnseninstitute.android.data.offline.OfflineSettings
 import com.bahnseninstitute.android.data.offline.formatLectureCount
 import com.bahnseninstitute.android.data.offline.formatStorage
 import com.bahnseninstitute.android.data.remote.BahnsenApi
+import com.bahnseninstitute.android.data.remote.MediaLang
 import com.bahnseninstitute.android.data.remote.PlaybackFallback
+import com.bahnseninstitute.android.ui.language.AppLanguage as AppLanguageSetting
 import com.bahnseninstitute.android.util.runCatchingNonCancellation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -33,8 +36,10 @@ class OfflineRepository(
     private val settings: OfflinePreferences,
     private val mediaRoot: File,
     private val clock: EpochClock = EpochClock { System.currentTimeMillis() },
-    private val transcriptCache: (suspend (mp3Path: String, srt: String, sourceUrl: String) -> Unit)? = null,
+    private val transcriptCache: (suspend (mp3Path: String, srt: String, sourceUrl: String, language: String, isFallback: Boolean) -> Unit)? = null,
     private val preferRendered: () -> Boolean = { true },
+    private val mediaLanguage: () -> String = { MediaLang.EN },
+    private val appContext: Context? = null,
 ) {
     private val mutex = Mutex()
     private val inFlight = mutableSetOf<String>()
@@ -45,23 +50,26 @@ class OfflineRepository(
 
     fun observeAll(): Flow<List<OfflineMediaEntity>> = dao.observeAll()
 
-    suspend fun get(mp3Path: String): OfflineMediaEntity? = dao.get(mp3Path)
+    suspend fun get(mp3Path: String, language: String = mediaLanguage()): OfflineMediaEntity? =
+        dao.get(mp3Path, MediaLang.normalize(language))
 
-    suspend fun localMedia(mp3Path: String): OfflineMediaEntity? = withContext(Dispatchers.IO) {
-        pruneExpired()
-        val entry = dao.get(mp3Path) ?: return@withContext null
-        val file = File(entry.audioPath)
-        if (!OfflineCachePolicy.isLocallyPlayable(entry, file.exists(), file.length())) {
-            return@withContext null
-        }
-        touch(entry)
-        entry
-    }
-
-    suspend fun localAudioFile(mp3Path: String, preferRendered: Boolean? = null): File? =
+    suspend fun localMedia(mp3Path: String, language: String = mediaLanguage()): OfflineMediaEntity? =
         withContext(Dispatchers.IO) {
-            val entry = localMedia(mp3Path) ?: return@withContext null
+            pruneExpired()
+            val entry = dao.get(mp3Path, MediaLang.normalize(language)) ?: return@withContext null
+            val file = File(entry.audioPath)
+            if (!OfflineCachePolicy.isLocallyPlayable(entry, file.exists(), file.length())) {
+                return@withContext null
+            }
+            touch(entry)
+            entry
+        }
+
+    suspend fun localAudioFile(mp3Path: String, preferRendered: Boolean? = null, language: String = mediaLanguage()): File? =
+        withContext(Dispatchers.IO) {
+            val entry = localMedia(mp3Path, language) ?: return@withContext null
             if (preferRendered != null &&
+                !MediaLang.isSpanish(language) &&
                 !PlaybackFallback.matchesRequestedVersion(entry.audioVersion, preferRendered)
             ) {
                 return@withContext null
@@ -69,13 +77,14 @@ class OfflineRepository(
             File(entry.audioPath)
         }
 
-    suspend fun localSrtText(mp3Path: String): String? = withContext(Dispatchers.IO) {
-        val entry = dao.get(mp3Path) ?: return@withContext null
-        val path = entry.srtPath ?: return@withContext null
-        val file = File(path)
-        if (!file.exists() || file.length() <= 0L) return@withContext null
-        file.readText(Charsets.UTF_8).takeIf { it.isNotBlank() }
-    }
+    suspend fun localSrtText(mp3Path: String, language: String = mediaLanguage()): String? =
+        withContext(Dispatchers.IO) {
+            val entry = dao.get(mp3Path, MediaLang.normalize(language)) ?: return@withContext null
+            val path = entry.srtPath ?: return@withContext null
+            val file = File(path)
+            if (!file.exists() || file.length() <= 0L) return@withContext null
+            file.readText(Charsets.UTF_8).takeIf { it.isNotBlank() }
+        }
 
     suspend fun usageLabel(): String = withContext(Dispatchers.IO) {
         val ready = dao.getAll().count { it.playable }
@@ -96,9 +105,11 @@ class OfflineRepository(
         pin: Boolean,
         onProgress: ((Int) -> Unit)? = null,
     ) = withContext(Dispatchers.IO) {
+        val language = MediaLang.normalize(mediaLanguage())
+        val flightKey = "$language|$mp3Path"
         mutex.withLock {
-            if (mp3Path in inFlight) return@withContext
-            val existing = dao.get(mp3Path)
+            if (flightKey in inFlight) return@withContext
+            val existing = dao.get(mp3Path, language)
             val audio = existing?.let { File(it.audioPath) }
             if (existing != null &&
                 OfflineCachePolicy.isLocallyPlayable(existing, audio?.exists() == true, audio?.length() ?: 0L)
@@ -114,19 +125,19 @@ class OfflineRepository(
                 }
                 return@withContext
             }
-            inFlight += mp3Path
+            inFlight += flightKey
         }
         try {
-            downloadInternal(mp3Path, title, seriesName, pin, onProgress)
+            downloadInternal(mp3Path, title, seriesName, pin, onProgress, language)
         } finally {
-            mutex.withLock { inFlight -= mp3Path }
+            mutex.withLock { inFlight -= flightKey }
             setProgress(mp3Path, null)
-            if (_status.value.startsWith("Saving")) _status.value = ""
+            if (_status.value.startsWith("Saving") || _status.value.startsWith("Guardando")) _status.value = ""
         }
     }
 
     suspend fun remove(mp3Path: String) = withContext(Dispatchers.IO) {
-        deleteEntry(dao.get(mp3Path))
+        deleteEntry(dao.get(mp3Path, MediaLang.normalize(mediaLanguage())))
     }
 
     suspend fun togglePinOrDownload(
@@ -168,9 +179,10 @@ class OfflineRepository(
         seriesName: String,
         pin: Boolean,
         onProgress: ((Int) -> Unit)?,
+        language: String,
     ) {
         val now = clock.now()
-        val dir = lectureDir(mp3Path)
+        val dir = lectureDir(mp3Path, language)
         dir.mkdirs()
         val audioDest = File(dir, "audio.mp3")
         val srtDest = File(dir, "transcript.srt")
@@ -189,20 +201,24 @@ class OfflineRepository(
                 pending = true,
                 downloadPercent = 0,
                 lastAccessAt = now,
+                language = language,
             ),
         )
         setProgress(mp3Path, 0)
-        _status.value = "Saving offline… 0%"
+        _status.value = savingStatus(0)
         try {
-            val resolution = api.resolvePlayback(mp3Path)
+            val resolution = api.resolvePlayback(mp3Path, language)
             val portalMedia = resolution.mediaPath?.let { api.audioUrl(it).toString() }
                 ?: api.audioUrl(mp3Path).toString()
+            val spanish = MediaLang.isSpanish(language)
             val audioUrls = PlaybackFallback.mp3DownloadChain(
                 resolution,
-                preferRendered = preferRendered() && resolution.hasRenderedAudio,
+                preferRendered = !spanish && preferRendered() && resolution.hasRenderedAudio,
                 portalMediaUrl = portalMedia,
             )
-            if (audioUrls.isEmpty()) error("Audio is not available for this lecture.")
+            if (audioUrls.isEmpty()) {
+                error(appContext?.getString(R.string.audio_not_available) ?: "Audio is not available for this lecture.")
+            }
             val downloaded = api.downloadFirstSuccessful(audioUrls, audioDest) { got, total ->
                 val pct = if (total != null && total > 0) {
                     ((got * 100) / total).toInt().coerceIn(0, 99)
@@ -211,13 +227,13 @@ class OfflineRepository(
                 }
                 setProgress(mp3Path, pct)
                 onProgress?.invoke(pct)
-                _status.value = "Saving offline… $pct%"
+                _status.value = savingStatus(pct)
             }
             evictForIncoming(downloaded.bytes, keepPath = mp3Path)
             var srtPath: String? = null
             val srtRel = resolution.srtPath
                 ?: mp3Path.replace(Regex("\\.mp3$", RegexOption.IGNORE_CASE), ".srt")
-            val useRendered = preferRendered() && resolution.hasRenderedAudio
+            val useRendered = !spanish && preferRendered() && resolution.hasRenderedAudio
             val srtUrls = PlaybackFallback.transcriptChain(
                 resolution,
                 api.audioUrl(srtRel).toString(),
@@ -228,7 +244,7 @@ class OfflineRepository(
                 if (fetched.srtText.isNotBlank()) {
                     srtDest.writeText(fetched.srtText, Charsets.UTF_8)
                     srtPath = srtDest.absolutePath
-                    transcriptCache?.invoke(mp3Path, fetched.srtText, fetched.actualUrl)
+                    transcriptCache?.invoke(mp3Path, fetched.srtText, fetched.actualUrl, language, fetched.isFallback)
                 }
             }
             val doneAt = clock.now()
@@ -247,6 +263,7 @@ class OfflineRepository(
                     pending = false,
                     downloadPercent = 100,
                     lastAccessAt = doneAt,
+                    language = language,
                 ),
             )
             setProgress(mp3Path, 100)
@@ -278,15 +295,18 @@ class OfflineRepository(
         runCatching { File(entry.audioPath + ".part").delete() }
         entry.srtPath?.let { runCatching { File(it).delete() } }
         File(entry.audioPath).parentFile?.delete()
-        dao.delete(entry.mp3Path)
+        dao.delete(entry.mp3Path, entry.language)
     }
 
-    private fun lectureDir(mp3Path: String): File {
+    private fun lectureDir(mp3Path: String, language: String = MediaLang.EN): File {
         val digest = MessageDigest.getInstance("SHA-1")
             .digest(mp3Path.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
-        return File(mediaRoot, digest)
+        return File(File(mediaRoot, digest), MediaLang.normalize(language))
     }
+
+    private fun savingStatus(percent: Int): String =
+        appContext?.getString(R.string.saving_offline_percent, percent) ?: "Saving offline… $percent%"
 
     private fun setProgress(mp3Path: String, percent: Int?) {
         val next = _progress.value.toMutableMap()
@@ -310,9 +330,16 @@ class OfflineRepository(
                 api = api,
                 settings = settings,
                 mediaRoot = root,
-                transcriptCache = { path, srt, sourceUrl ->
+                transcriptCache = { path, srt, sourceUrl, language, isFallback ->
                     db.transcriptDao().upsert(
-                        TranscriptCacheEntity(path, srt, System.currentTimeMillis(), sourceUrl),
+                        TranscriptCacheEntity(
+                            mp3Path = path,
+                            srtText = srt,
+                            fetchedAt = System.currentTimeMillis(),
+                            sourceUrl = sourceUrl,
+                            language = language,
+                            isFallback = isFallback,
+                        ),
                     )
                 },
                 preferRendered = {
@@ -320,6 +347,8 @@ class OfflineRepository(
                         .getSharedPreferences("playback", Context.MODE_PRIVATE)
                         .getBoolean("prefer_rendered", true)
                 },
+                mediaLanguage = { AppLanguageSetting.mediaCode() },
+                appContext = context.applicationContext,
             )
         }
     }

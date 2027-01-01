@@ -82,6 +82,10 @@ object PlaybackParser {
             audioFallback = PlaybackFallback.distinctNormalized(dto.audioFallback),
             renderedAudioFallback = PlaybackFallback.distinctNormalized(dto.renderedAudioFallback),
             transcriptFallback = PlaybackFallback.distinctNormalized(dto.transcriptFallback),
+            esV1AudioUrl = MediaUrlNormalizer.normalize(dto.esV1AudioUrl),
+            esV1SrtUrl = MediaUrlNormalizer.normalize(dto.esV1SrtUrl),
+            esV2SrtUrl = MediaUrlNormalizer.normalize(dto.esV2SrtUrl),
+            mediaLang = MediaLang.normalize(dto.lang ?: dto.audioLang ?: dto.transcriptLang),
         )
         if (!resolution.hasAudio) {
             return unavailable(mp3Path)

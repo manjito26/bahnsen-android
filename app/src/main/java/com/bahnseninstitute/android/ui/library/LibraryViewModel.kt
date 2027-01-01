@@ -2,6 +2,8 @@ package com.bahnseninstitute.android.ui.library
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
+import com.bahnseninstitute.android.FeatureFlags
+import com.bahnseninstitute.android.R
 import androidx.lifecycle.viewModelScope
 import com.bahnseninstitute.android.BahnsenApplication
 import com.bahnseninstitute.android.data.bible.BibleCanon
@@ -16,7 +18,10 @@ import com.bahnseninstitute.android.data.remote.PassageParser
 import com.bahnseninstitute.android.data.remote.SearchResults
 import com.bahnseninstitute.android.data.remote.StudyPanel
 import com.bahnseninstitute.android.data.remote.WcfCatalogDto
+import com.bahnseninstitute.android.data.remote.MediaLang
 import com.bahnseninstitute.android.data.srt.SrtCue
+import com.bahnseninstitute.android.data.srt.TranslatedCueSync
+import com.bahnseninstitute.android.ui.language.AppLanguage
 import com.bahnseninstitute.android.player.NowPlaying
 import com.bahnseninstitute.android.util.onFailureExceptCancellation
 import com.bahnseninstitute.android.util.runCatchingNonCancellation
@@ -45,6 +50,7 @@ data class LibraryUiState(
     val readMode: Boolean = true,
     val readFontScale: Float = 1f,
     val cues: List<SrtCue> = emptyList(),
+    val spanishTranscriptMissing: Boolean = false,
     val panel: StudyPanel = StudyPanel.Bible,
     val kjvMode: KjvMode = KjvMode.Auto,
     val translation: String = "nkjv",
@@ -69,11 +75,11 @@ data class LibraryUiState(
     val showingOfflineLibrary: Boolean get() = networkOffline || offlineFilter
     val searchEnabled: Boolean get() = !networkOffline
 
-    fun isSaved(mp3Path: String): Boolean =
-        offlineLectures.any { it.mp3Path == mp3Path && it.playable }
+    fun isSaved(mp3Path: String, language: String = AppLanguage.mediaCode()): Boolean =
+        offlineLectures.any { it.mp3Path == mp3Path && it.language == language && it.playable }
 
-    fun isPinned(mp3Path: String): Boolean =
-        offlineLectures.any { it.mp3Path == mp3Path && it.pinned && it.playable }
+    fun isPinned(mp3Path: String, language: String = AppLanguage.mediaCode()): Boolean =
+        offlineLectures.any { it.mp3Path == mp3Path && it.language == language && it.pinned && it.playable }
 
     fun downloadPercentFor(mp3Path: String): Int? = downloadPercent[mp3Path]
 }
@@ -102,6 +108,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private var lastFollowedCue = -1
     private var lastMetaPath: String? = null
     private var lastTranscriptKey: String? = null
+    private var rawCues: List<SrtCue> = emptyList()
+    private var lastSyncedDurationMs: Long = -1L
     private val connectivity = ConnectivityMonitor(
         getApplication(),
         viewModelScope,
@@ -116,13 +124,18 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             readMode = TranscriptStagePref.isReadMode(prefs.getString(TranscriptStagePref.KEY, TranscriptStagePref.DEFAULT)),
             readFontScale = prefs.getFloat("read_font", 1f),
         )
-        viewModelScope.launch {
-            container.studyRepository.wcfCatalog().onSuccess { cat ->
-                _ui.value = _ui.value.copy(wcfCatalog = cat)
+        if (FeatureFlags.SCRIPTURE_READER_ENABLED) {
+            viewModelScope.launch {
+                container.studyRepository.wcfCatalog().onSuccess { cat ->
+                    _ui.value = _ui.value.copy(wcfCatalog = cat)
+                }
+                container.studyRepository.institutesCatalog("beveridge").onSuccess { cat ->
+                    _ui.value = _ui.value.copy(institutesCatalog = cat)
+                }
             }
-            container.studyRepository.institutesCatalog("beveridge").onSuccess { cat ->
-                _ui.value = _ui.value.copy(institutesCatalog = cat)
-            }
+        }
+        if (nowPlaying.value.hasMedia && nowPlaying.value.mediaLang != AppLanguage.mediaCode()) {
+            container.playerController.reapplyLanguage()
         }
         viewModelScope.launch {
             nowPlaying.collect { np ->
@@ -130,14 +143,18 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                     lastMetaPath = np.mp3Path
                     lastTranscriptKey = transcriptKey(np)
                     lastFollowedCue = -1
-                    loadTranscript(np.mp3Path, np.transcriptFallback)
+                    lastSyncedDurationMs = -1L
+                    loadTranscript(np.mp3Path, np.transcriptFallback, np.durationMs)
                     loadMeta(np.mp3Path, np.bibleText)
                 } else if (np.mp3Path.isNotBlank()) {
                     val key = transcriptKey(np)
                     if (key != lastTranscriptKey) {
                         lastTranscriptKey = key
                         lastFollowedCue = -1
-                        loadTranscript(np.mp3Path, np.transcriptFallback)
+                        lastSyncedDurationMs = -1L
+                        loadTranscript(np.mp3Path, np.transcriptFallback, np.durationMs)
+                    } else {
+                        syncTranslatedCues(np.durationMs)
                     }
                 }
                 followCaption(np.captionPositionMs)
@@ -203,12 +220,12 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     fun search(phrase: String = _ui.value.query) {
         if (!_ui.value.searchEnabled) {
-            _ui.value = _ui.value.copy(searchError = "Search needs a network connection.")
+            _ui.value = _ui.value.copy(searchError = getApplication<Application>().getString(R.string.search_needs_network))
             return
         }
         val q = phrase.trim()
         if (q.length < 2) {
-            _ui.value = _ui.value.copy(searchError = "Type at least two characters.")
+            _ui.value = _ui.value.copy(searchError = getApplication<Application>().getString(R.string.search_min_chars))
             return
         }
         _ui.value = _ui.value.copy(query = q, searching = true, searched = true, searchError = null)
@@ -282,7 +299,12 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch { container.progressRepository.clear() }
     }
 
+    fun onMediaLanguageChanged() {
+        container.playerController.reapplyLanguage()
+    }
+
     fun setStudyPanel(panel: StudyPanel) {
+        if (!FeatureFlags.SCRIPTURE_READER_ENABLED) return
         when (panel) {
             StudyPanel.Bible -> {
                 _ui.value = _ui.value.copy(panel = StudyPanel.Bible, kjvMode = KjvMode.Manual)
@@ -310,6 +332,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun setBibleExpanded(open: Boolean) {
+        if (!FeatureFlags.SCRIPTURE_READER_ENABLED) return
         _ui.value = _ui.value.copy(bibleExpanded = open)
     }
 
@@ -326,10 +349,12 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun cycleTranslation() {
+        if (!FeatureFlags.SCRIPTURE_READER_ENABLED) return
         setTranslation(PassageParser.nextTranslation(_ui.value.translation))
     }
 
     fun setTranslation(code: String) {
+        if (!FeatureFlags.SCRIPTURE_READER_ENABLED) return
         val next = code.lowercase()
         _ui.value = _ui.value.copy(translation = next, kjvMode = KjvMode.Manual, panel = StudyPanel.Bible)
         prefs().edit().putString("translation", next).apply()
@@ -337,6 +362,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun cycleKjvMode() {
+        if (!FeatureFlags.SCRIPTURE_READER_ENABLED) return
         val next = when (_ui.value.kjvMode) {
             KjvMode.Auto -> KjvMode.Manual
             KjvMode.Manual -> KjvMode.Hide
@@ -347,21 +373,25 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun setBook(name: String) {
+        if (!FeatureFlags.SCRIPTURE_READER_ENABLED) return
         _ui.value = _ui.value.copy(book = name, chapter = 1, verse = 1, kjvMode = KjvMode.Manual, panel = StudyPanel.Bible)
         reloadPassage()
     }
 
     fun setChapter(chapter: Int) {
+        if (!FeatureFlags.SCRIPTURE_READER_ENABLED) return
         _ui.value = _ui.value.copy(chapter = chapter, verse = 1, kjvMode = KjvMode.Manual, panel = StudyPanel.Bible)
         reloadPassage()
     }
 
     fun setVerse(verse: Int) {
+        if (!FeatureFlags.SCRIPTURE_READER_ENABLED) return
         _ui.value = _ui.value.copy(verse = verse, kjvMode = KjvMode.Manual, panel = StudyPanel.Bible)
         reloadPassage()
     }
 
     fun setWcf(chapter: Int, section: Int) {
+        if (!FeatureFlags.SCRIPTURE_READER_ENABLED) return
         _ui.value = _ui.value.copy(
             panel = StudyPanel.Wcf,
             wcfChapter = chapter,
@@ -377,6 +407,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun setInstitutes(book: Int, chapter: Int, version: String = _ui.value.institutesVersion) {
+        if (!FeatureFlags.SCRIPTURE_READER_ENABLED) return
         _ui.value = _ui.value.copy(
             panel = StudyPanel.Institutes,
             institutesBook = book,
@@ -461,16 +492,36 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         )
     }
 
-    private fun loadTranscript(path: String, fallbackUrls: List<String> = emptyList()) {
+    private fun loadTranscript(path: String, fallbackUrls: List<String> = emptyList(), durationMs: Long = 0L) {
         transcriptJob?.cancel()
         transcriptJob = viewModelScope.launch {
-            container.transcriptRepository.cuesFor(path, fallbackUrls).onSuccess {
-                _ui.value = _ui.value.copy(cues = it)
+            container.transcriptRepository.load(path, fallbackUrls).onSuccess { loaded ->
+                rawCues = loaded.cues
+                lastSyncedDurationMs = -1L
+                val spanish = MediaLang.isSpanish(AppLanguage.mediaCode())
+                val synced = if (spanish) TranslatedCueSync.maybeResync(rawCues, durationMs) else rawCues
+                if (synced !== rawCues) lastSyncedDurationMs = durationMs
+                _ui.value = _ui.value.copy(
+                    cues = synced,
+                    spanishTranscriptMissing = spanish && loaded.isSpanishFallback,
+                )
             }
         }
     }
 
+    private fun syncTranslatedCues(durationMs: Long) {
+        if (!MediaLang.isSpanish(AppLanguage.mediaCode())) return
+        if (rawCues.size < 2 || durationMs < TranslatedCueSync.MIN_DURATION_MS) return
+        if (lastSyncedDurationMs == durationMs) return
+        val synced = TranslatedCueSync.maybeResync(rawCues, durationMs)
+        lastSyncedDurationMs = durationMs
+        if (synced != _ui.value.cues) {
+            _ui.value = _ui.value.copy(cues = synced)
+        }
+    }
+
     private fun loadMeta(path: String, bibleText: String?) {
+        if (!FeatureFlags.SCRIPTURE_READER_ENABLED) return
         viewModelScope.launch {
             val meta = container.studyRepository.sermonMeta(path).getOrNull()
             val panel = when {
@@ -521,6 +572,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun followCaption(positionMs: Long, force: Boolean = false) {
+        if (!FeatureFlags.SCRIPTURE_READER_ENABLED) return
         val state = _ui.value
         if (state.kjvMode != KjvMode.Auto || state.readMode) return
         val cues = state.cues
@@ -566,9 +618,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun transcriptKey(np: NowPlaying): String =
-        "${np.mp3Path}|${np.renderedAudioEnabled}|${np.transcriptFallback.firstOrNull().orEmpty()}"
+        "${np.mp3Path}|${np.mediaLang}|${np.renderedAudioEnabled}|${np.transcriptFallback.firstOrNull().orEmpty()}"
 
     private fun reloadPassage(verse: Int? = _ui.value.verse, end: Int? = null) {
+        if (!FeatureFlags.SCRIPTURE_READER_ENABLED) return
         val state = _ui.value
         viewModelScope.launch {
             _ui.value = _ui.value.copy(passageLoading = true)
