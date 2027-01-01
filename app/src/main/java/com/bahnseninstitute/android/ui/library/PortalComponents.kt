@@ -1,13 +1,12 @@
 package com.bahnseninstitute.android.ui.library
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,6 +49,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.PopupProperties
 import com.bahnseninstitute.android.ui.theme.DmSansFamily
 import com.bahnseninstitute.android.ui.theme.Portal
 
@@ -118,7 +119,6 @@ fun PortalButton(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CompactCircleButton(
     onClick: () -> Unit,
@@ -136,17 +136,18 @@ fun CompactCircleButton(
     val bg = containerColor ?: if (pressed) Portal.CrimsonSoft else Color.White
     val border = borderColor ?: if (pressed) Color(0x388B0000) else Portal.ToggleBorder
     val haptics = LocalHapticFeedback.current
-    val clickMod = if (onLongClick != null) {
-        Modifier.combinedClickable(
-            role = Role.Button,
-            onClickLabel = contentDescription,
-            onClick = onClick,
-            onLongClickLabel = onLongClickLabel,
-            onLongClick = {
-                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                onLongClick()
-            },
-        )
+    val longPress = onLongClick
+    val longPressLabel = onLongClickLabel
+    val clickMod = if (longPress != null) {
+        Modifier.pointerInput(onClick, longPress) {
+            detectTapGestures(
+                onLongPress = {
+                    longPress()
+                    runCatching { haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
+                },
+                onTap = { onClick() },
+            )
+        }
     } else {
         Modifier.clickable(
             role = Role.Button,
@@ -162,16 +163,22 @@ fun CompactCircleButton(
             .background(bg)
             .border(1.dp, border, CircleShape)
             .then(clickMod)
-            .semantics {
+            .semantics(mergeDescendants = true) {
                 this.role = Role.Button
                 this.contentDescription = contentDescription
-                if (onLongClick != null && !onLongClickLabel.isNullOrBlank()) {
-                    customActions = listOf(
-                        CustomAccessibilityAction(onLongClickLabel) {
-                            onLongClick()
-                            true
-                        },
-                    )
+                if (longPress != null) {
+                    onLongClick(label = longPressLabel) {
+                        longPress()
+                        true
+                    }
+                    if (!longPressLabel.isNullOrBlank()) {
+                        customActions = listOf(
+                            CustomAccessibilityAction(longPressLabel) {
+                                longPress()
+                                true
+                            },
+                        )
+                    }
                 }
             },
         contentAlignment = Alignment.Center,
@@ -265,6 +272,7 @@ fun LanguagePickerMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
         offset = DpOffset((-180).dp, 4.dp),
+        properties = PopupProperties(focusable = true, clippingEnabled = false),
         modifier = modifier.testTag(LibraryTags.HEADER_LANGUAGE_MENU),
     ) {
         DropdownMenuItem(

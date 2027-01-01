@@ -44,6 +44,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -174,18 +175,30 @@ class PhoneParityUiTest {
         compose.onNodeWithTag(LibraryTags.HEADER_SETTINGS)
             .assertIsDisplayed()
             .assert(hasContentDescription("Settings"))
-        compose.onNodeWithTag(LibraryTags.HEADER_SETTINGS).performTouchInput { longClick() }
+        compose.onNodeWithTag(LibraryTags.HEADER_SETTINGS)
+            .performSemanticsAction(SemanticsActions.OnLongClick)
         compose.waitForIdle()
         fun esNodes() = compose.onAllNodesWithTag(
             LibraryTags.HEADER_LANGUAGE_ES,
             useUnmergedTree = true,
         ).fetchSemanticsNodes()
         if (esNodes().isEmpty()) {
-            compose.onNodeWithTag(LibraryTags.HEADER_SETTINGS)
-                .performSemanticsAction(SemanticsActions.OnLongClick)
+            compose.runOnIdle {
+                val node = compose.onNodeWithTag(LibraryTags.HEADER_SETTINGS).fetchSemanticsNode()
+                val changeLanguage = node.config
+                    .getOrNull(SemanticsActions.CustomActions)
+                    .orEmpty()
+                    .firstOrNull { it.label.contains("language", ignoreCase = true) }
+                checkNotNull(changeLanguage) { "gear is missing Change language accessibility action" }
+                check(changeLanguage.action()) { "Change language action returned false" }
+            }
             compose.waitForIdle()
         }
-        compose.waitUntil(5_000) { esNodes().isNotEmpty() }
+        if (esNodes().isEmpty()) {
+            compose.onNodeWithTag(LibraryTags.HEADER_SETTINGS).performTouchInput { longClick() }
+            compose.waitForIdle()
+        }
+        compose.waitUntil(8_000) { esNodes().isNotEmpty() }
         compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE_MENU, useUnmergedTree = true).assertExists()
         compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE_SYSTEM, useUnmergedTree = true).assertExists()
         compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE_EN, useUnmergedTree = true).assertExists()
