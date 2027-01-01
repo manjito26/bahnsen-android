@@ -16,13 +16,16 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
+import com.bahnseninstitute.android.R
 import com.bahnseninstitute.android.data.local.LessonEntity
 import com.bahnseninstitute.android.data.offline.AutoCacheTracker
 import com.bahnseninstitute.android.data.remote.BahnsenApi
 import com.bahnseninstitute.android.data.remote.EnhanceStatus
+import com.bahnseninstitute.android.data.remote.MediaLang
 import com.bahnseninstitute.android.data.remote.PlaybackFallback
 import com.bahnseninstitute.android.data.remote.PlaybackMode
 import com.bahnseninstitute.android.data.remote.PlaybackResolution
+import com.bahnseninstitute.android.ui.language.AppLanguage
 import com.bahnseninstitute.android.data.remote.SourceFallbackWalker
 import com.bahnseninstitute.android.data.repo.OfflineRepository
 import com.bahnseninstitute.android.data.repo.ProgressRepository
@@ -68,6 +71,8 @@ data class NowPlaying(
     val v2AudioAvailable: Boolean = false,
     val renderedAudioEnabled: Boolean = false,
     val transcriptFallback: List<String> = emptyList(),
+    val mediaLang: String = MediaLang.EN,
+    val spanishVoice: Boolean = false,
 ) {
     val captionPositionMs: Long
         get() = if (enhanceEnabled && usingStream) {
@@ -128,11 +133,11 @@ class PlayerController(
     fun playPause() {
         val c = controller
         if (c == null) {
-            _userMessage.value = "Player is still starting…"
+            _userMessage.value = appContext.getString(R.string.player_still_starting)
             return
         }
         if (!_nowPlaying.value.hasMedia) {
-            _userMessage.value = "Pick a lecture to play."
+            _userMessage.value = appContext.getString(R.string.pick_a_lecture)
             return
         }
         if (c.isPlaying) c.pause() else c.play()
@@ -183,11 +188,13 @@ class PlayerController(
     }
 
     fun toggleEnhance() {
+        if (AppLanguage.isSpanish()) return
         if (_nowPlaying.value.renderedAudioEnabled) return
         val next = !_nowPlaying.value.enhanceEnabled
+        playbackPrefs().edit().putBoolean(PREF_ENHANCE, next).apply()
         val req = lastMeta
         if (req == null) {
-            _userMessage.value = "Play a lecture first to use Enhance."
+            _userMessage.value = appContext.getString(R.string.play_first_enhance)
             return
         }
         playInternal(
@@ -200,6 +207,7 @@ class PlayerController(
     }
 
     fun toggleRenderedAudio() {
+        if (AppLanguage.isSpanish()) return
         if (!_nowPlaying.value.v2AudioAvailable) return
         val next = !_nowPlaying.value.renderedAudioEnabled
         playbackPrefs().edit().putBoolean(PREF_RENDERED, next).apply()
@@ -211,7 +219,7 @@ class PlayerController(
                 enhanceEnabled = if (next) false else np.enhanceEnabled,
                 enhancePending = if (next) false else np.enhancePending,
             )
-            _userMessage.value = "Play a lecture first to switch audio."
+            _userMessage.value = appContext.getString(R.string.play_first_audio)
             return
         }
         val wasPlaying = controller?.isPlaying ?: np.isPlaying
@@ -242,7 +250,7 @@ class PlayerController(
     fun shareLectureText() {
         val path = _nowPlaying.value.mp3Path
         if (path.isBlank()) {
-            _userMessage.value = "No file loaded to download text."
+            _userMessage.value = appContext.getString(R.string.no_file_download_text)
             return
         }
         scope.launch {
@@ -254,13 +262,16 @@ class PlayerController(
                     putExtra(Intent.EXTRA_TEXT, text)
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
-                appContext.startActivity(Intent.createChooser(send, "Download Text").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                appContext.startActivity(
+                    Intent.createChooser(send, appContext.getString(R.string.download_text_chooser))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
             } catch (t: Throwable) {
                 t.rethrowIfCancellation()
                 val url = api.downloadTxtWebUrl(path)
                 val view = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 runCatching { appContext.startActivity(view) }
-                    .onFailure { _userMessage.value = t.message ?: "Unable to download text." }
+                    .onFailure { _userMessage.value = t.message ?: appContext.getString(R.string.unable_download_text) }
             }
         }
     }
@@ -304,14 +315,28 @@ class PlayerController(
         )
     }
 
+    fun reapplyLanguage() {
+        val req = lastMeta ?: return
+        if (!_nowPlaying.value.hasMedia) return
+        playInternal(
+            req.copy(
+                startAtMs = _nowPlaying.value.positionMs,
+                playWhenReady = controller?.isPlaying ?: _nowPlaying.value.isPlaying,
+                enhance = null,
+                preferRendered = null,
+            ),
+        )
+    }
+
     private fun playInternal(request: LessonPlayRequest) {
         scope.launch {
             _busy.value = true
-            val preferRendered = request.preferRendered
-                ?: playbackPrefs().getBoolean(PREF_RENDERED, true)
+            val savedRendered = playbackPrefs().getBoolean(PREF_RENDERED, true)
+            val savedEnhance = playbackPrefs().getBoolean(PREF_ENHANCE, false)
+            val preferRendered = request.preferRendered ?: savedRendered
             val knownHasRendered = lastResolution?.takeIf { it.mp3Path == request.mp3Path }?.hasRenderedAudio == true
                 || (_nowPlaying.value.mp3Path == request.mp3Path && _nowPlaying.value.v2AudioAvailable)
-            val requestedEnhance = request.enhance ?: _nowPlaying.value.enhanceEnabled
+            val requestedEnhance = request.enhance ?: savedEnhance
             var enhanceOn = requestedEnhance && !(preferRendered && knownHasRendered)
             if (request.preserveEnhance || requestedEnhance || enhanceOn) {
                 _nowPlaying.value = _nowPlaying.value.copy(enhancePending = enhanceOn, enhanceEnabled = enhanceOn)
@@ -329,16 +354,19 @@ class PlayerController(
                 val storedSpeed = playbackPrefs().getFloat("speed", 1f)
                 val speed = nearestSpeed(storedSpeed)
 
-                val resolution = lastResolution?.takeIf { it.mp3Path == request.mp3Path }
-                    ?: withContext(Dispatchers.IO) {
-                        runCatching { api.resolvePlayback(request.mp3Path) }.getOrNull()
-                    }
+                val mediaLang = AppLanguage.mediaCode()
+                val spanish = MediaLang.isSpanish(mediaLang)
+                val resolution = lastResolution?.takeIf {
+                    it.mp3Path == request.mp3Path && it.mediaLang == mediaLang
+                } ?: withContext(Dispatchers.IO) {
+                    runCatching { api.resolvePlayback(request.mp3Path, mediaLang) }.getOrNull()
+                }
                 if (resolution != null) lastResolution = resolution
-                val useRendered = PlaybackSourcePolicy.useRendered(preferRendered, resolution)
-                enhanceOn = requestedEnhance && !useRendered
+                val useRendered = !spanish && PlaybackSourcePolicy.useRendered(preferRendered, resolution)
+                enhanceOn = !spanish && requestedEnhance && !useRendered
 
                 val local = if (!enhanceOn) {
-                    withContext(Dispatchers.IO) { offlineRepository.localMedia(request.mp3Path) }
+                    withContext(Dispatchers.IO) { offlineRepository.localMedia(request.mp3Path, mediaLang) }
                 } else {
                     null
                 }
@@ -352,7 +380,7 @@ class PlayerController(
                     val localFile = File(local.audioPath)
                     sourceWalker.reset(emptyList())
                     lastMeta = request.copy(
-                        enhance = false,
+                        enhance = requestedEnhance,
                         startAtMs = startAt,
                         preferRendered = preferRendered,
                     )
@@ -373,6 +401,7 @@ class PlayerController(
                     } else {
                         emptyList()
                     }
+                    val localSpanishVoice = local.audioVersion == MediaLang.AUDIO_ES
                     _nowPlaying.value = _nowPlaying.value.copy(
                         mp3Path = request.mp3Path,
                         title = request.title,
@@ -394,19 +423,21 @@ class PlayerController(
                             resolution,
                             local.audioVersion,
                         ),
-                        renderedAudioEnabled = PlaybackSourcePolicy.renderedAudioEnabled(
+                        renderedAudioEnabled = !spanish && PlaybackSourcePolicy.renderedAudioEnabled(
                             resolution = resolution,
                             preferRendered = preferRendered,
                             localVersion = local.audioVersion,
                             playingLocal = true,
                         ),
                         transcriptFallback = transcriptFallback,
+                        mediaLang = mediaLang,
+                        spanishVoice = spanish && (localSpanishVoice || resolution?.spanishVoice == true),
                     )
                     return@launch
                 }
 
                 if (resolution == null) {
-                    _userMessage.value = "Unable to start playback."
+                    _userMessage.value = appContext.getString(R.string.unable_start_playback)
                     return@launch
                 }
                 if (enhanceOn) {
@@ -434,13 +465,13 @@ class PlayerController(
                     )
                 } else {
                     if (!resolution.hasAudio) {
-                        _userMessage.value = "Audio is not available for this lecture."
+                        _userMessage.value = appContext.getString(R.string.audio_not_available)
                         return@launch
                     }
                     val portalMedia = resolution.mediaPath?.let { api.audioUrl(it).toString() }
                     val urls = PlaybackFallback.audioChain(resolution, useRendered, portalMedia)
                     if (urls.isEmpty()) {
-                        _userMessage.value = "Audio is not available for this lecture."
+                        _userMessage.value = appContext.getString(R.string.audio_not_available)
                         return@launch
                     }
                     sourceWalker.reset(urls)
@@ -449,9 +480,9 @@ class PlayerController(
                 }
 
                 lastMeta = request.copy(
-                    enhance = enhanceOn,
+                    enhance = requestedEnhance,
                     startAtMs = startAt,
-                    preferRendered = useRendered,
+                    preferRendered = preferRendered,
                 )
                 val c = awaitController()
                 applyMediaItem(request, uri, mime, startAt, usingStream, c)
@@ -475,13 +506,17 @@ class PlayerController(
                     highlightAtMs = request.highlightAtMs,
                     usingStream = usingStream,
                     positionMs = startAt,
-                    v2AudioAvailable = resolution.hasRenderedAudio,
+                    v2AudioAvailable = !spanish && resolution.hasRenderedAudio,
                     renderedAudioEnabled = useRendered,
                     transcriptFallback = transcriptFallback,
+                    mediaLang = mediaLang,
+                    spanishVoice = spanish && (
+                        resolution.spanishVoice || PlaybackFallback.audioVersionOf(uri) == MediaLang.AUDIO_ES
+                    ),
                 )
             } catch (t: Throwable) {
                 t.rethrowIfCancellation()
-                _userMessage.value = t.message ?: "Unable to start playback."
+                _userMessage.value = t.message ?: appContext.getString(R.string.unable_start_playback)
             } finally {
                 _busy.value = false
             }
@@ -553,7 +588,7 @@ class PlayerController(
         override fun onPlayerError(error: PlaybackException) {
             val nextUrl = sourceWalker.advanceOnFailure()
             if (nextUrl == null) {
-                _userMessage.value = error.message ?: "Unable to play this lecture."
+                _userMessage.value = error.message ?: appContext.getString(R.string.unable_play_lecture)
                 return
             }
             val req = lastMeta ?: return
@@ -701,6 +736,7 @@ class PlayerController(
     companion object {
         const val SKIP_MS = 5_000L
         private const val PREF_RENDERED = "prefer_rendered"
+        private const val PREF_ENHANCE = "prefer_enhance"
         private const val CUE_MATCH_TIMEOUT_MS = 2_000L
         val SPEED_PRESETS = listOf(0.75f, 0.8f, 1.0f, 1.25f, 1.5f)
 

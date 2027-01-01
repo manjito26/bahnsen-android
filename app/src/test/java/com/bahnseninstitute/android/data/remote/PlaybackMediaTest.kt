@@ -259,6 +259,102 @@ class PlaybackFallbackTest {
     }
 
     @Test
+    fun spanishVoiceFromAudioRouteLocationPlaysEsFileThenEnglishOriginal() {
+        val parsed = PlaybackParser.parse(LIVE_PLAYBACK_COLLECTION_STREAM, "1 Peter/1_Peter_11_1_of_42.mp3")
+        val filled = PlaybackFallback.completeLibraryMedia(
+            parsed,
+            "https://www.bahnseninstitute.com/collection/",
+            lang = MediaLang.ES,
+        )
+        val location =
+            "https://f005.backblazeb2.com/file/bahnsen-institute-media/es/v1/1%20Peter/1_Peter_11_1_of_42.mp3"
+        val resolution = PlaybackFallback.applySpanishMedia(
+            filled,
+            SpanishAudioProbe.fromLocation(location),
+        )
+        assertThat(resolution.spanishVoice).isTrue()
+        val audio = PlaybackFallback.audioChain(resolution, preferRendered = true)
+        assertThat(audio[0]).isEqualTo(location)
+        assertThat(PlaybackFallback.audioVersionOf(audio[0])).isEqualTo(MediaLang.AUDIO_ES)
+        assertThat(audio.any { it.contains("/v1/1%20Peter/") && "/es/" !in it }).isTrue()
+        assertThat(audio.none { it.contains("/v2/audio/") && it.endsWith(".mp3") }).isTrue()
+
+        val srt = PlaybackFallback.transcriptChain(
+            resolution,
+            "https://www.bahnseninstitute.com/collection/audio/1%20Peter/1_Peter_11_1_of_42.srt",
+            preferRendered = true,
+        )
+        assertThat(srt[0]).contains("/collection/audio/")
+        assertThat(srt[0]).contains("lang=es")
+        assertThat(srt.none { it.contains("/es/v2/") || it.contains("/es/v1/") }).isTrue()
+    }
+
+    @Test
+    fun spanishModeWithoutVoiceFallsBackToEnglishOriginalNotRendered() {
+        val parsed = PlaybackParser.parse(LIVE_PLAYBACK_COLLECTION_STREAM, "1 Peter/1_Peter_11_1_of_42.mp3")
+        val filled = PlaybackFallback.completeLibraryMedia(
+            parsed,
+            "https://www.bahnseninstitute.com/collection/",
+            lang = MediaLang.ES,
+        )
+        val resolution = PlaybackFallback.applySpanishMedia(
+            filled,
+            SpanishAudioProbe.fromLocation(
+                "https://f005.backblazeb2.com/file/bahnsen-institute-media/v1/1%20Peter/1_Peter_11_1_of_42.mp3",
+            ),
+        )
+        assertThat(resolution.spanishVoice).isFalse()
+        val audio = PlaybackFallback.audioChain(resolution, preferRendered = true)
+        assertThat(audio[0]).contains("/v1/1%20Peter/")
+        assertThat(audio[0]).doesNotContain("/es/")
+        assertThat(audio.none { it.contains("/v2/audio/") && it.endsWith(".mp3") }).isTrue()
+        assertThat(audio.none { it.contains("lang=es") }).isTrue()
+    }
+
+    @Test
+    fun unreachableAudioRouteFallsBackToDirectB2SpanishPaths() {
+        val parsed = PlaybackParser.parse(LIVE_PLAYBACK_COLLECTION_STREAM, "1 Peter/1_Peter_11_1_of_42.mp3")
+        val filled = PlaybackFallback.completeLibraryMedia(
+            parsed,
+            "https://www.bahnseninstitute.com/collection/",
+            lang = MediaLang.ES,
+        )
+        val resolution = PlaybackFallback.applySpanishMedia(filled, SpanishAudioProbe.UNREACHABLE)
+        val audio = PlaybackFallback.audioChain(resolution, preferRendered = false)
+        assertThat(audio[0]).contains("/collection/audio/")
+        assertThat(audio[0]).contains("lang=es")
+        assertThat(audio[1]).contains("/es/v3/audio/1%20Peter/")
+        assertThat(audio[2]).contains("/es/v2/audio/1%20Peter/")
+        assertThat(audio[3]).contains("/es/v1/1%20Peter/")
+        val srt = PlaybackFallback.transcriptChain(
+            resolution,
+            "https://www.bahnseninstitute.com/collection/audio/1%20Peter/1_Peter_11_1_of_42.srt",
+            preferRendered = false,
+        )
+        assertThat(srt[0]).contains("lang=es")
+        assertThat(srt[1]).contains("/es/v2/transcripts/")
+        assertThat(srt[2]).contains("/es/v2/1%20Peter/")
+        assertThat(srt[3]).contains("/es/v1/1%20Peter/")
+    }
+
+    @Test
+    fun spanishVoiceLocationRequiresBahnsenInstituteMediaEsPath() {
+        assertThat(
+            SpanishMedia.isSpanishVoiceLocation(
+                "https://f005.backblazeb2.com/file/bahnsen-institute-media/es/v1/A%20Godly%20Attitude/file.mp3",
+            ),
+        ).isTrue()
+        assertThat(
+            SpanishMedia.isSpanishVoiceLocation(
+                "https://f005.backblazeb2.com/file/bahnsen-institute-media/v1/1%20Peter/file.mp3",
+            ),
+        ).isFalse()
+        assertThat(SpanishMedia.isTranscriptFallback("1")).isTrue()
+        assertThat(SpanishMedia.isTranscriptFallback("0")).isFalse()
+        assertThat(SpanishMedia.isTranscriptFallback(null)).isFalse()
+    }
+
+    @Test
     fun completeLibraryMediaDoesNotOverwriteProvidedFallbackLists() {
         val parsed = PlaybackParser.parse(LIVE_PLAYBACK_V2, "1 Peter/1_Peter_11_1_of_42.mp3")
         val completed = PlaybackFallback.completeLibraryMedia(

@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
@@ -37,8 +38,15 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import android.content.res.Configuration
+import java.util.Locale
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -99,6 +107,86 @@ class PhoneParityUiTest {
     }
 
     @Test
+    fun spanishLocaleShowsBuscaAndOirAndLongPressTogglesLanguagePill() {
+        compose.setContent {
+            SpanishPhoneFrame {
+                LibraryContent(
+                    ui = LibraryUiState(phoneTab = PhoneTab.Search),
+                    series = sampleSeries(),
+                    history = sampleHistory(),
+                    nowPlaying = NowPlaying(),
+                    openedLessons = emptyList(),
+                    actions = LibraryActions(),
+                )
+            }
+        }
+        compose.onNodeWithTag(LibraryTags.HEADER_SEARCH_TAB).assertIsDisplayed()
+        compose.onNode(hasText("BUSCA")).assertIsDisplayed()
+        compose.onNode(hasText("OÍR")).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE)
+            .assertIsDisplayed()
+            .assert(hasText("ES", substring = true))
+        assertHeaderSingleRowBrandAndNav()
+        capture("07-search-home-es")
+    }
+
+    @Test
+    fun languagePillLongPressTogglesEnEs() {
+        compose.setContent {
+            PhoneFrame {
+                LibraryContent(
+                    ui = LibraryUiState(),
+                    series = sampleSeries(),
+                    history = sampleHistory(),
+                    nowPlaying = NowPlaying(),
+                    openedLessons = emptyList(),
+                    actions = LibraryActions(),
+                )
+            }
+        }
+        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE)
+            .assertIsDisplayed()
+            .assert(hasText("EN", substring = true))
+        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE).performTouchInput { longClick() }
+        compose.waitForIdle()
+        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE).assert(hasText("ES", substring = true))
+        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE_EN).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE_ES).assertIsDisplayed()
+    }
+
+    @Test
+    fun spanishPlayerHidesEnhanceAndShowsRolalo() {
+        compose.setContent {
+            SpanishPhoneFrame {
+                LibraryContent(
+                    ui = playerUi(),
+                    series = sampleSeries(),
+                    history = sampleHistory().take(1),
+                    nowPlaying = samplePlaying(isPlaying = false).copy(v2AudioAvailable = true),
+                    openedLessons = sampleLessons(),
+                    actions = LibraryActions(),
+                )
+            }
+        }
+        compose.onNodeWithTag(LibraryTags.PLAYER_ENHANCE).assertDoesNotExist()
+        compose.onNodeWithTag(LibraryTags.PLAYER_AUDIO_PILL).assertDoesNotExist()
+        compose.onNodeWithTag(LibraryTags.PLAYER_ORIGINAL).assertDoesNotExist()
+        compose.onNodeWithTag(LibraryTags.PLAYER_RENDERED).assertDoesNotExist()
+        compose.onNode(hasText("Rólalo")).assertIsDisplayed()
+        compose.onNode(hasText("← Busca")).assertIsDisplayed()
+        compose.onNode(hasText("OÍR")).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.STAGE_READ).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE)
+            .assertIsDisplayed()
+            .assert(hasText("ES", substring = true))
+        compose.onNode(hasText("Lista")).assertIsDisplayed()
+        assertNoBibleDock()
+        capture("08-player-es")
+    }
+
+    @Test
     fun homeFitsPhoneAndExposesSearchPlayerToggle() {
         var clicks = 0
         var tab = PhoneTab.Search
@@ -126,9 +214,11 @@ class PhoneParityUiTest {
         compose.onNodeWithTag(LibraryTags.HEADER_TITLE).assertIsDisplayed()
         compose.onNode(hasText("The Bahnsen Institute")).assertIsDisplayed()
         compose.onNode(hasText("GREG BAHNSEN COLLECTION")).assertIsDisplayed()
-        compose.onNodeWithTag(LibraryTags.HEADER_VERSION).assertIsDisplayed()
-        compose.onNode(hasText("V5.3")).assertIsDisplayed()
-        assertHeaderWrapsBrandAboveNav()
+        compose.onNodeWithTag(LibraryTags.HEADER_VERSION).assertDoesNotExist()
+        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE)
+            .assertIsDisplayed()
+            .assert(hasText("EN", substring = true))
+        assertHeaderSingleRowBrandAndNav()
         compose.onNodeWithTag(LibraryTags.HEADER_SEARCH_TAB).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.HEADER_PLAYER_TAB).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.HEADER_LIST).assertIsDisplayed().performClick()
@@ -313,7 +403,7 @@ class PhoneParityUiTest {
         compose.onNodeWithTag(LibraryTags.MINI_DOCK).assertDoesNotExist()
         assertNoDownloadOnPhone()
         assertNoSermonAudioUi()
-        compose.onNodeWithTag(LibraryTags.PLAYER_BACK_SEARCH).assertIsDisplayed().performClick()
+        compose.onNodeWithTag(LibraryTags.HEADER_SEARCH_TAB).assertIsDisplayed().performClick()
         compose.onNodeWithTag(LibraryTags.PLAYER_SKIP_BACK).assertIsDisplayed().performClick()
         compose.onNodeWithTag(LibraryTags.PLAYER_SKIP_FORWARD).assertIsDisplayed().performClick()
         compose.onNodeWithTag(LibraryTags.PLAYER_PLAY).assertIsDisplayed().performClick()
@@ -328,12 +418,11 @@ class PhoneParityUiTest {
         compose.onNodeWithTag(LibraryTags.PLAYER_SPEED).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.PLAYER_SEEK).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.PLAYER_SAVE_OFFLINE).assertIsDisplayed()
-        compose.onNodeWithTag(LibraryTags.BIBLE_MODE).assertIsDisplayed()
-        compose.onNodeWithTag(LibraryTags.BIBLE_DOCK).assertIsDisplayed()
+        assertNoBibleDock()
         assertPlayerControlsClearOfSeekbar()
         assertNoVerticalOverlap(LibraryTags.PLAYER_SAVE_OFFLINE, LibraryTags.PLAYER_SEEK)
         assertNoVerticalOverlap(LibraryTags.PLAYER_CONTROLS, LibraryTags.PLAYER_SEEK)
-        assertNoVerticalOverlap(LibraryTags.PLAYER_SEEK, LibraryTags.PLAYER_SUBTITLE)
+        assertNoVerticalOverlap(LibraryTags.PLAYER_SUBTITLE, LibraryTags.PLAYER_SEEK)
         assertHeaderButtonsOnScreen(
             LibraryTags.HEADER_SEARCH_TAB,
             LibraryTags.HEADER_PLAYER_TAB,
@@ -376,7 +465,7 @@ class PhoneParityUiTest {
         assertNoVerticalOverlap(LibraryTags.PLAYER_CONTROLS, LibraryTags.PLAYER_SEEK)
         assertNoVerticalOverlap(LibraryTags.PLAYER_SEEK, LibraryTags.PLAYER_AUDIO_PILL)
         assertNoVerticalOverlap(LibraryTags.PLAYER_SEEK, LibraryTags.PLAYER_RENDERED)
-        assertNoVerticalOverlap(LibraryTags.PLAYER_SEEK, LibraryTags.PLAYER_SUBTITLE)
+        assertNoVerticalOverlap(LibraryTags.PLAYER_SUBTITLE, LibraryTags.PLAYER_SEEK)
 
         compose.onNodeWithTag(LibraryTags.PLAYER_ORIGINAL).performClick()
         compose.waitForIdle()
@@ -458,12 +547,11 @@ class PhoneParityUiTest {
     }
 
     @Test
-    fun darkPlayerAndBibleDockButtonsWork() {
+    fun darkPlayerButtonsWorkWithoutScriptureReader() {
         var play = 0
         var enhance = 0
         var skip = 0
         var read = 0
-        var bible = 0
         compose.setContent {
             PhoneFrame {
                 LibraryContent(
@@ -478,7 +566,6 @@ class PhoneParityUiTest {
                         onSeekBack = { skip++ },
                         onSeekForward = { skip++ },
                         onToggleReadMode = { read++ },
-                        onSetBibleExpanded = { bible++ },
                     ),
                 )
             }
@@ -486,23 +573,19 @@ class PhoneParityUiTest {
         compose.onNodeWithTag(LibraryTags.STAGE).assertIsDisplayed()
         assertNoDownloadOnPhone()
         assertNoSermonAudioUi()
+        assertNoBibleDock()
         compose.onNodeWithTag(LibraryTags.PLAYER_SKIP_BACK).assertIsDisplayed().performClick()
         compose.onAllNodesWithTag(LibraryTags.PLAYER_PLAY)[0].assertIsDisplayed().performClick()
         compose.onNodeWithTag(LibraryTags.PLAYER_SKIP_FORWARD).assertIsDisplayed().performClick()
         compose.onNodeWithTag(LibraryTags.PLAYER_ENHANCE).assertIsDisplayed().performClick()
         compose.onNodeWithTag(LibraryTags.PLAYER_VIEW).assertIsDisplayed().performClick()
-        compose.onNodeWithTag(LibraryTags.BIBLE_MODE).assertIsDisplayed().performClick()
         assertPlayerControlsClearOfSeekbar()
         compose.onNodeWithTag(LibraryTags.PLAYER_SPEED).assertIsDisplayed().performClick()
-        compose.onNodeWithTag(LibraryTags.BIBLE_TRANSLATION).assertIsDisplayed().performClick()
-        compose.onNodeWithTag(LibraryTags.BIBLE_PANEL_WCF).assertIsDisplayed()
-        compose.onNodeWithTag(LibraryTags.BIBLE_PANEL_INST).assertIsDisplayed()
         assertNoBooksSection()
         assertTrue(play == 1)
         assertTrue(enhance == 1)
         assertTrue(skip == 2)
         assertTrue(read == 1)
-        assertTrue(bible == 1)
     }
 
     @Test
@@ -548,7 +631,7 @@ class PhoneParityUiTest {
     }
 
     @Test
-    fun studyMenuKeepsTranslationsWithoutBooks() {
+    fun scriptureReaderIsHiddenOnPlayer() {
         compose.setContent {
             PhoneFrame {
                 LibraryContent(
@@ -561,14 +644,10 @@ class PhoneParityUiTest {
                 )
             }
         }
-        compose.onNodeWithTag(LibraryTags.BIBLE_TRANSLATION).assertIsDisplayed().performClick()
-        compose.onNodeWithTag(LibraryTags.BIBLE_PANEL_WCF).assertIsDisplayed()
-        compose.onNodeWithTag(LibraryTags.BIBLE_PANEL_INST).assertIsDisplayed()
-        compose.onAllNodesWithText("NKJV").onFirst().assertIsDisplayed()
-        compose.onAllNodesWithText("KJV").onFirst().assertIsDisplayed()
-        compose.onAllNodesWithText("ASV").onFirst().assertIsDisplayed()
-        compose.onAllNodesWithText("WCF").onFirst().assertIsDisplayed()
-        compose.onAllNodesWithText("Institutes").onFirst().assertIsDisplayed()
+        assertNoBibleDock()
+        compose.onNode(hasText("NKJV")).assertDoesNotExist()
+        compose.onNode(hasText("WCF")).assertDoesNotExist()
+        compose.onNode(hasText("Institutes")).assertDoesNotExist()
         assertNoBooksSection()
     }
 
@@ -603,7 +682,7 @@ class PhoneParityUiTest {
                                 ) {
                                     Text("Settings", color = Color.White)
                                 }
-                                SettingsAboutHeader(versionLabel = "Version 0.6.0 (13)")
+                                SettingsAboutHeader(versionLabel = "Version 0.6.1 (14)")
                                 SettingsLibraryHostItem()
                                 SettingsUpdateSection(updater)
                             }
@@ -782,7 +861,7 @@ class PhoneParityUiTest {
                     ) {
                         Text("Settings", color = Color.White)
                     }
-                    SettingsAboutHeader(versionLabel = "Version 0.6.0 (13)")
+                    SettingsAboutHeader(versionLabel = "Version 0.6.1 (14)")
                     SettingsLibraryHostItem()
                     SettingsUpdateSection(updater)
                     SettingsOfflineStorageCard(
@@ -801,7 +880,7 @@ class PhoneParityUiTest {
         }
         compose.onNodeWithTag(LibraryTags.SETTINGS_ABOUT).assertIsDisplayed()
         compose.onNode(hasText("Bahnsen Collection")).assertIsDisplayed()
-        compose.onNode(hasText("Version 0.6.0 (13)")).assertIsDisplayed()
+        compose.onNode(hasText("Version 0.6.1 (14)")).assertIsDisplayed()
         compose.onNode(hasText("Check for updates")).assertIsDisplayed()
         compose.onNode(hasText("Bahnsen Library")).assertDoesNotExist()
         capture("04-settings")
@@ -820,7 +899,7 @@ class PhoneParityUiTest {
                     Image(
                         painterResource(R.drawable.logo_shield_gold),
                         contentDescription = "Bahnsen Collection",
-                        modifier = Modifier.size(width = 160.dp, height = 218.dp),
+                        modifier = Modifier.size(200.dp),
                     )
                 }
             }
@@ -934,6 +1013,15 @@ class PhoneParityUiTest {
         compose.onNodeWithTag("library.header.sa").assertDoesNotExist()
     }
 
+    private fun assertNoBibleDock() {
+        compose.onNodeWithTag(LibraryTags.BIBLE_DOCK).assertDoesNotExist()
+        compose.onNodeWithTag(LibraryTags.BIBLE_MODE).assertDoesNotExist()
+        compose.onNodeWithTag(LibraryTags.BIBLE_TRANSLATION).assertDoesNotExist()
+        compose.onNodeWithTag(LibraryTags.BIBLE_BOOK).assertDoesNotExist()
+        compose.onNodeWithTag(LibraryTags.BIBLE_CHAPTER).assertDoesNotExist()
+        compose.onNodeWithTag(LibraryTags.BIBLE_VERSE).assertDoesNotExist()
+    }
+
     private fun assertNoBooksSection() {
         compose.onNodeWithTag(LibraryTags.INDEX_BOOKS).assertDoesNotExist()
         compose.onNodeWithTag(LibraryTags.BIBLE_PANEL_BOOKS).assertDoesNotExist()
@@ -969,17 +1057,51 @@ class PhoneParityUiTest {
         )
     }
 
-    private fun assertHeaderWrapsBrandAboveNav() {
+    private fun assertHeaderSingleRowBrandAndNav() {
+        val header = compose.onNodeWithTag(LibraryTags.HEADER).getUnclippedBoundsInRoot()
         val title = compose.onNodeWithTag(LibraryTags.HEADER_TITLE).getUnclippedBoundsInRoot()
         val subtitle = compose.onNodeWithTag(LibraryTags.HEADER_SUBTITLE).getUnclippedBoundsInRoot()
+        val list = compose.onNodeWithTag(LibraryTags.HEADER_LIST).getUnclippedBoundsInRoot()
+        val settings = compose.onNodeWithTag(LibraryTags.HEADER_SETTINGS).getUnclippedBoundsInRoot()
+        val language = compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE).getUnclippedBoundsInRoot()
         val search = compose.onNodeWithTag(LibraryTags.HEADER_SEARCH_TAB).getUnclippedBoundsInRoot()
         assertTrue(
-            "SEARCH|PLAYER must wrap below the brand title (title.bottom=${title.bottom} search.top=${search.top})",
-            search.top >= title.bottom - 2.dp,
+            "List must sit on the brand row (title.top=${title.top} list.top=${list.top})",
+            list.top >= title.top - 8.dp && list.bottom <= subtitle.bottom + 12.dp,
         )
         assertTrue(
-            "SEARCH|PLAYER must wrap below the brand subtitle (subtitle.bottom=${subtitle.bottom} search.top=${search.top})",
-            search.top >= subtitle.bottom - 2.dp,
+            "Settings must sit on the brand row (settings.top=${settings.top})",
+            settings.top >= title.top - 8.dp && settings.bottom <= subtitle.bottom + 12.dp,
+        )
+        assertTrue(
+            "Language chip must sit on the brand row (lang.top=${language.top} title.top=${title.top})",
+            language.top >= title.top - 8.dp && language.bottom <= subtitle.bottom + 12.dp,
+        )
+        assertTrue(
+            "Language chip must sit left of List (lang.right=${language.right} list.left=${list.left})",
+            language.right <= list.left + 1.dp,
+        )
+        val langH = language.bottom - language.top
+        val listH = list.bottom - list.top
+        val settingsH = settings.bottom - settings.top
+        assertTrue(
+            "Header controls must share height (lang=$langH list=$listH settings=$settingsH)",
+            kotlin.math.abs(langH.value - listH.value) <= 2f &&
+                kotlin.math.abs(listH.value - settingsH.value) <= 2f,
+        )
+        val gapLangList = list.left - language.right
+        val gapListSettings = settings.left - list.right
+        assertTrue(
+            "Header control gaps must be equal (lang-list=$gapLangList list-settings=$gapListSettings)",
+            kotlin.math.abs(gapLangList.value - gapListSettings.value) <= 2f,
+        )
+        assertTrue(
+            "Header control gap should be ~8dp (lang-list=$gapLangList)",
+            gapLangList.value in 6f..12f,
+        )
+        assertTrue(
+            "SEARCH|PLAYER must live below the header (header.bottom=${header.bottom} search.top=${search.top})",
+            search.top >= header.bottom - 2.dp,
         )
         val titleWidth = title.right - title.left
         assertTrue("brand title is unreasonably narrow: $titleWidth", titleWidth >= 140.dp)
@@ -1105,6 +1227,22 @@ private class FakeAppUpdater(
 private fun PhoneFrame(content: @androidx.compose.runtime.Composable () -> Unit) {
     BahnsenTheme {
         Box(Modifier.fillMaxSize()) { content() }
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun SpanishPhoneFrame(content: @androidx.compose.runtime.Composable () -> Unit) {
+    val base = LocalContext.current
+    val config = Configuration(base.resources.configuration)
+    config.setLocale(Locale("es"))
+    val esContext = base.createConfigurationContext(config)
+    CompositionLocalProvider(
+        LocalContext provides esContext,
+        LocalConfiguration provides config,
+    ) {
+        BahnsenTheme {
+            Box(Modifier.fillMaxSize()) { content() }
+        }
     }
 }
 

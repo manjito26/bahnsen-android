@@ -1,6 +1,6 @@
 package com.bahnseninstitute.android.ui.settings
 
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,22 +9,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,18 +40,21 @@ import com.bahnseninstitute.android.AppContainer
 import com.bahnseninstitute.android.BuildConfig
 import com.bahnseninstitute.android.R
 import com.bahnseninstitute.android.data.offline.AutoCacheLimit
-import com.bahnseninstitute.android.data.offline.formatLectureCount
 import com.bahnseninstitute.android.data.offline.formatStorage
 import com.bahnseninstitute.android.data.update.AppUpdater
 import com.bahnseninstitute.android.data.update.UpdateUiState
+import com.bahnseninstitute.android.ui.brand.BrandEmblem
+import com.bahnseninstitute.android.ui.brand.rememberBrandSnapshot
+import com.bahnseninstitute.android.ui.language.AppLanguage
+import com.bahnseninstitute.android.ui.language.AppLanguageOption
 import com.bahnseninstitute.android.ui.library.LibraryTags
 import com.bahnseninstitute.android.ui.library.ViewToggle
+import com.bahnseninstitute.android.ui.library.lectureCountLabel
 import com.bahnseninstitute.android.ui.theme.Portal
 import com.bahnseninstitute.android.ui.update.downloadLabel
 import com.bahnseninstitute.android.ui.update.progressFraction
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(container: AppContainer, modifier: Modifier = Modifier) {
     Column(
@@ -64,22 +62,83 @@ fun SettingsScreen(container: AppContainer, modifier: Modifier = Modifier) {
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
     ) {
-        TopAppBar(title = { Text("Settings") })
         SettingsAboutHeader(
-            versionLabel = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+            versionLabel = stringResource(
+                R.string.settings_version,
+                BuildConfig.VERSION_NAME,
+                BuildConfig.VERSION_CODE,
+            ),
         )
         ListItem(
-            headlineContent = { Text("Distribution") },
+            headlineContent = { Text(stringResource(R.string.settings_distribution)) },
             supportingContent = {
-                Text(if (BuildConfig.IN_APP_UPDATES) "Direct APK / Obtainium" else "Play Store")
+                Text(
+                    stringResource(
+                        if (BuildConfig.IN_APP_UPDATES) {
+                            R.string.settings_distribution_direct
+                        } else {
+                            R.string.settings_distribution_play
+                        },
+                    ),
+                )
             },
         )
         SettingsLibraryHostItem()
+        SettingsLanguageSection()
         if (container.appUpdater.supported) {
             SettingsUpdateSection(container.appUpdater)
         }
         SettingsOfflineStorageSection(container)
     }
+}
+
+@Composable
+internal fun SettingsLanguageSection(modifier: Modifier = Modifier) {
+    val selected = AppLanguage.currentOption()
+    Column(
+        modifier
+            .fillMaxWidth()
+            .testTag(LibraryTags.SETTINGS_LANGUAGE)
+            .padding(bottom = 8.dp),
+    ) {
+        Text(
+            stringResource(R.string.settings_language),
+            style = MaterialTheme.typography.titleMedium,
+            color = Portal.Ink,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+        LanguageOptionRow(
+            label = stringResource(R.string.language_system),
+            selected = selected == AppLanguageOption.System,
+            onClick = { AppLanguage.apply(AppLanguageOption.System) },
+        )
+        LanguageOptionRow(
+            label = stringResource(R.string.language_english),
+            selected = selected == AppLanguageOption.English,
+            onClick = { AppLanguage.apply(AppLanguageOption.English) },
+        )
+        LanguageOptionRow(
+            label = stringResource(R.string.language_spanish),
+            selected = selected == AppLanguageOption.Spanish,
+            onClick = { AppLanguage.apply(AppLanguageOption.Spanish) },
+        )
+    }
+}
+
+@Composable
+private fun LanguageOptionRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(label) },
+        trailingContent = {
+            ViewToggle(
+                label = if (selected) "●" else "○",
+                pressed = selected,
+                onClick = onClick,
+                compact = true,
+            )
+        },
+        modifier = Modifier.clickable(onClick = onClick),
+    )
 }
 
 internal fun libraryHostLabel(baseUrl: String): String =
@@ -91,7 +150,7 @@ internal fun SettingsLibraryHostItem(
     modifier: Modifier = Modifier,
 ) {
     ListItem(
-        headlineContent = { Text("Library") },
+        headlineContent = { Text(stringResource(R.string.settings_library)) },
         supportingContent = { Text(hostLabel) },
         modifier = modifier.testTag(LibraryTags.SETTINGS_LIBRARY),
     )
@@ -105,11 +164,9 @@ internal fun SettingsAboutHeader(
 ) {
     ListItem(
         leadingContent = {
-            Image(
-                painterResource(R.drawable.logo_shield_gold),
-                contentDescription = "The Bahnsen Institute",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.size(width = 28.dp, height = 38.dp),
+            BrandEmblem(
+                snapshot = rememberBrandSnapshot(),
+                height = 36.dp,
             )
         },
         headlineContent = { Text(appName) },
@@ -129,7 +186,7 @@ internal fun SettingsOfflineStorageSection(container: AppContainer, modifier: Mo
     val ready = items.count { it.playable }
     val bytes = items.sumOf { it.sizeBytes }
     SettingsOfflineStorageCard(
-        usageLabel = "${formatLectureCount(ready)} · ${formatStorage(bytes)}",
+        usageLabel = "${lectureCountLabel(ready)} · ${formatStorage(bytes)}",
         autoCache = autoCache,
         keepIndefinitely = keepIndefinitely,
         limit = limit,
@@ -172,7 +229,7 @@ internal fun SettingsOfflineStorageCard(
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-            Text("Offline storage", style = MaterialTheme.typography.titleMedium, color = Portal.Ink)
+            Text(stringResource(R.string.offline_storage), style = MaterialTheme.typography.titleMedium, color = Portal.Ink)
             Text(
                 usageLabel,
                 style = MaterialTheme.typography.bodySmall,
@@ -189,14 +246,14 @@ internal fun SettingsOfflineStorageCard(
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    "Auto-cache while listening",
+                    stringResource(R.string.auto_cache_while_listening),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Portal.Ink,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    "Keeps the last 7 days",
+                    stringResource(R.string.keeps_last_7_days),
                     style = MaterialTheme.typography.bodySmall,
                     color = Portal.Muted,
                     maxLines = 1,
@@ -218,18 +275,16 @@ internal fun SettingsOfflineStorageCard(
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    "Keep cached lectures indefinitely",
+                    stringResource(R.string.keep_indefinitely),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Portal.Ink,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    if (keepIndefinitely) {
-                        "Cached lectures never expire automatically"
-                    } else {
-                        "Cached lectures expire after 7 days"
-                    },
+                    stringResource(
+                        if (keepIndefinitely) R.string.keep_indefinitely_on else R.string.keep_indefinitely_off,
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = Portal.Muted,
                     maxLines = 1,
@@ -243,7 +298,7 @@ internal fun SettingsOfflineStorageCard(
             )
         }
         Text(
-            "Auto-cache limit",
+            stringResource(R.string.auto_cache_limit),
             style = MaterialTheme.typography.bodySmall,
             color = Portal.Ink,
             modifier = Modifier.padding(horizontal = 16.dp),
@@ -257,7 +312,7 @@ internal fun SettingsOfflineStorageCard(
         ) {
             AutoCacheLimit.entries.forEach { option ->
                 ViewToggle(
-                    label = option.label,
+                    label = autoCacheLimitLabel(option),
                     pressed = limit == option,
                     onClick = { onLimitChange(option) },
                     compact = true,
@@ -273,7 +328,7 @@ internal fun SettingsOfflineStorageCard(
                 .height(40.dp)
                 .testTag(LibraryTags.SETTINGS_OFFLINE_CLEAR_CACHE),
         ) {
-            Text("Clear auto-cache", fontSize = 13.sp)
+            Text(stringResource(R.string.clear_auto_cache), fontSize = 13.sp)
         }
         Button(
             onClick = onClearAll,
@@ -287,7 +342,7 @@ internal fun SettingsOfflineStorageCard(
                 .height(40.dp)
                 .testTag(LibraryTags.SETTINGS_OFFLINE_CLEAR_ALL),
         ) {
-            Text("Clear all downloads", fontSize = 13.sp)
+            Text(stringResource(R.string.clear_all_downloads), fontSize = 13.sp)
         }
     }
 }
@@ -301,8 +356,8 @@ internal fun SettingsUpdateSection(updater: AppUpdater, modifier: Modifier = Mod
 
     Column(modifier.fillMaxWidth()) {
         ListItem(
-            headlineContent = { Text("In-app updates") },
-            supportingContent = { Text(settingsUpdateStatus(updateState)) },
+            headlineContent = { Text(stringResource(R.string.in_app_updates)) },
+            supportingContent = { Text(localizedUpdateStatus(updateState)) },
         )
         Button(
             onClick = { updater.checkAsync(force = true) },
@@ -312,30 +367,30 @@ internal fun SettingsUpdateSection(updater: AppUpdater, modifier: Modifier = Mod
                 .padding(horizontal = 16.dp)
                 .testTag(LibraryTags.SETTINGS_CHECK),
         ) {
-            Text("Check for updates")
+            Text(stringResource(R.string.check_for_updates))
         }
         when (val s = updateState) {
             is UpdateUiState.Available -> {
                 Spacer(Modifier.height(8.dp))
                 CrimsonAction(
-                    "Update now",
+                    stringResource(R.string.update_now),
                     onClick = { updater.downloadAsync() },
                     testTag = LibraryTags.SETTINGS_UPDATE_NOW,
                 )
             }
             is UpdateUiState.Downloading -> {
                 SettingsProgress(
-                    label = downloadLabel(s.downloaded, s.total),
+                    label = localizedDownloadLabel(s.downloaded, s.total),
                     progress = progressFraction(s.downloaded, s.total),
                 )
             }
             is UpdateUiState.Verifying -> {
-                SettingsProgress(label = "Verifying SHA-256…", progress = null)
+                SettingsProgress(label = stringResource(R.string.update_verifying), progress = null)
             }
             is UpdateUiState.ReadyToInstall -> {
                 Spacer(Modifier.height(8.dp))
                 CrimsonAction(
-                    "Install now",
+                    stringResource(R.string.install_now),
                     onClick = { updater.install() },
                     testTag = LibraryTags.SETTINGS_INSTALL,
                 )
@@ -343,7 +398,7 @@ internal fun SettingsUpdateSection(updater: AppUpdater, modifier: Modifier = Mod
             is UpdateUiState.NeedsInstallPermission -> {
                 Spacer(Modifier.height(8.dp))
                 CrimsonAction(
-                    "Allow unknown apps",
+                    stringResource(R.string.allow_unknown_apps),
                     onClick = { updater.install() },
                     testTag = LibraryTags.SETTINGS_ALLOW_UNKNOWN,
                 )
@@ -399,6 +454,37 @@ private fun SettingsProgress(label: String, progress: Float?) {
                 trackColor = Portal.Line,
             )
         }
+    }
+}
+
+@Composable
+private fun autoCacheLimitLabel(limit: AutoCacheLimit): String = when (limit) {
+    AutoCacheLimit.MB_500 -> stringResource(R.string.limit_500_mb)
+    AutoCacheLimit.GB_1 -> stringResource(R.string.limit_1_gb)
+    AutoCacheLimit.GB_2 -> stringResource(R.string.limit_2_gb)
+    AutoCacheLimit.Unlimited -> stringResource(R.string.limit_unlimited)
+}
+
+@Composable
+internal fun localizedUpdateStatus(state: UpdateUiState): String = when (state) {
+    UpdateUiState.Checking -> stringResource(R.string.update_checking)
+    UpdateUiState.UpToDate -> stringResource(R.string.update_up_to_date)
+    is UpdateUiState.Available -> stringResource(R.string.update_version_available, state.release.versionName)
+    is UpdateUiState.Downloading -> localizedDownloadLabel(state.downloaded, state.total)
+    is UpdateUiState.Verifying -> stringResource(R.string.update_verifying)
+    is UpdateUiState.ReadyToInstall -> stringResource(R.string.update_ready_to_install, state.release.versionName)
+    is UpdateUiState.NeedsInstallPermission -> stringResource(R.string.update_needs_unknown)
+    is UpdateUiState.Error -> state.message
+    else -> stringResource(R.string.update_idle_hint)
+}
+
+@Composable
+private fun localizedDownloadLabel(downloaded: Long, total: Long): String {
+    val percent = if (total > 0) ((downloaded * 100) / total).toInt().coerceIn(0, 100) else null
+    return if (percent != null) {
+        stringResource(R.string.update_downloading_percent, percent)
+    } else {
+        stringResource(R.string.update_downloading)
     }
 }
 

@@ -21,7 +21,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         MetaEntity::class,
         OfflineMediaEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -79,9 +79,70 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS transcript_cache_new (
+                        mp3Path TEXT NOT NULL,
+                        srtText TEXT NOT NULL,
+                        fetchedAt INTEGER NOT NULL,
+                        sourceUrl TEXT NOT NULL,
+                        language TEXT NOT NULL,
+                        isFallback INTEGER NOT NULL,
+                        PRIMARY KEY(mp3Path, language)
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    """
+                    INSERT INTO transcript_cache_new (mp3Path, srtText, fetchedAt, sourceUrl, language, isFallback)
+                    SELECT mp3Path, srtText, fetchedAt, sourceUrl, 'en', 0 FROM transcript_cache
+                    """.trimIndent(),
+                )
+                db.execSQL("DROP TABLE transcript_cache")
+                db.execSQL("ALTER TABLE transcript_cache_new RENAME TO transcript_cache")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS offline_media_new (
+                        mp3Path TEXT NOT NULL,
+                        title TEXT NOT NULL,
+                        seriesName TEXT NOT NULL,
+                        pinned INTEGER NOT NULL,
+                        cachedAt INTEGER NOT NULL,
+                        expiresAt INTEGER,
+                        sizeBytes INTEGER NOT NULL,
+                        audioPath TEXT NOT NULL,
+                        srtPath TEXT,
+                        audioVersion TEXT NOT NULL,
+                        pending INTEGER NOT NULL,
+                        downloadPercent INTEGER NOT NULL,
+                        lastAccessAt INTEGER NOT NULL,
+                        language TEXT NOT NULL,
+                        PRIMARY KEY(mp3Path, language)
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    """
+                    INSERT INTO offline_media_new (
+                        mp3Path, title, seriesName, pinned, cachedAt, expiresAt, sizeBytes,
+                        audioPath, srtPath, audioVersion, pending, downloadPercent, lastAccessAt, language
+                    )
+                    SELECT mp3Path, title, seriesName, pinned, cachedAt, expiresAt, sizeBytes,
+                        audioPath, srtPath, audioVersion, pending, downloadPercent, lastAccessAt, 'en'
+                    FROM offline_media
+                    """.trimIndent(),
+                )
+                db.execSQL("DROP TABLE offline_media")
+                db.execSQL("ALTER TABLE offline_media_new RENAME TO offline_media")
+            }
+        }
+
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "bahnsen.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .fallbackToDestructiveMigration()
                 .build()
     }

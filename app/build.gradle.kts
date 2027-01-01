@@ -9,8 +9,8 @@ plugins {
 fun propOr(name: String, fallback: String): String =
     (project.findProperty(name) as String?)?.removePrefix("v")?.takeIf { it.isNotBlank() } ?: fallback
 
-val appVersionName = propOr("versionName", "0.6.0")
-val appVersionCode = propOr("versionCode", "13").toInt()
+val appVersionName = propOr("versionName", "0.6.1")
+val appVersionCode = propOr("versionCode", "14").toInt()
 
 android {
     namespace = "com.bahnseninstitute.android"
@@ -122,6 +122,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.androidx.lifecycle.service)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.appcompat)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)

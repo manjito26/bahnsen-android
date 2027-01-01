@@ -101,6 +101,12 @@ data class PlaybackDto(
     @SerialName("audio_fallback") val audioFallback: List<String> = emptyList(),
     @SerialName("rendered_audio_fallback") val renderedAudioFallback: List<String> = emptyList(),
     @SerialName("transcript_fallback") val transcriptFallback: List<String> = emptyList(),
+    @SerialName("es_v1_audio_url") val esV1AudioUrl: String? = null,
+    @SerialName("es_v1_srt_url") val esV1SrtUrl: String? = null,
+    @SerialName("es_v2_srt_url") val esV2SrtUrl: String? = null,
+    val lang: String? = null,
+    @SerialName("transcript_lang") val transcriptLang: String? = null,
+    @SerialName("audio_lang") val audioLang: String? = null,
 )
 
 @Serializable
@@ -329,6 +335,11 @@ data class PlaybackResolution(
     val audioFallback: List<String> = emptyList(),
     val renderedAudioFallback: List<String> = emptyList(),
     val transcriptFallback: List<String> = emptyList(),
+    val esV1AudioUrl: String? = null,
+    val esV1SrtUrl: String? = null,
+    val esV2SrtUrl: String? = null,
+    val mediaLang: String = MediaLang.EN,
+    val spanishVoice: Boolean = false,
 ) {
     val hasRenderedAudio: Boolean get() = v2Audio || renderedAudio
 
@@ -401,3 +412,25 @@ data class EnhanceStatus(
 enum class StudyPanel { Bible, Wcf, Institutes }
 
 enum class KjvMode { Auto, Manual, Hide }
+
+@Serializable
+data class BrandLogoUrls(
+    val svg: String? = null,
+    val png: String? = null,
+    @SerialName("png_512") val png512: String? = null,
+    @SerialName("png_192") val png192: String? = null,
+    @SerialName("favicon_32") val favicon32: String? = null,
+    @SerialName("apple_touch_icon") val appleTouchIcon: String? = null,
+)
+
+@Serializable
+data class BrandDto(
+    @SerialName("site_name") val siteName: String? = null,
+    val subtitle: String? = null,
+    val logo: BrandLogoUrls = BrandLogoUrls(),
+    @SerialName("logo_versioned") val logoVersioned: BrandLogoUrls = BrandLogoUrls(),
+    @SerialName("logo_height") val logoHeight: Int = 46,
+    @SerialName("logo_gap") val logoGap: Int = 11,
+    val version: String = "",
+    @SerialName("updated_at") val updatedAt: String? = null,
+)

@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Colección Bahnsen</string>
+
+    <string name="tab_search">BUSCA</string>
+    <string name="tab_player">OÍR</string>
+    <string name="list">Lista</string>
+    <string name="offline">Sin conexión</string>
+    <string name="split_view">Vista dividida</string>
+    <string name="settings">Ajustes</string>
+    <string name="language_chip_cd">Idioma</string>
+    <string name="language_select">Seleccionar idioma</string>
+    <string name="language_long_press_hint">Mantén pulsado para cambiar el idioma</string>
+    <string name="transcript_unavailable">Transcripción en español aún no disponible — mostrando en inglés.</string>
+
+    <string name="search_listen_read">Buscar · Escuchar · Leer</string>
+    <string name="search_hint">Conferencia, frase o versículo…</string>
+    <string name="search">Buscar</string>
+    <string name="clear">BORRAR</string>
+    <string name="search_needs_network">La búsqueda necesita conexión a internet.</string>
+    <string name="search_min_chars">Escribe al menos dos caracteres.</string>
+
+    <string name="continue_listening">Seguir escuchando</string>
+    <string name="clear_continue">Borrar</string>
+    <string name="remove_continue">Quitar</string>
+
+    <string name="index">Índice</string>
+    <string name="matches">Resultados</string>
+    <string name="offline_lectures">Conferencias sin conexión</string>
+    <string name="back_to_series">← Series</string>
+    <string name="save_series">Guardar serie</string>
+    <string name="section_series">Series</string>
+    <string name="section_lessons">Lecciones</string>
+    <string name="section_keywords">Palabras clave</string>
+    <string name="more_to_come">PRÓXIMAMENTE</string>
+    <string name="play">Rólalo</string>
+    <string name="pause">Pausa</string>
+    <string name="no_matches">Sin resultados</string>
+    <string name="count_joiner">%1$s · %2$s</string>
+    <string name="opened_count">%1$s · %2$s</string>
+
+    <string name="offline_saved_on_device">%s guardadas en este dispositivo</string>
+    <string name="no_lectures_cached">Aún no hay conferencias guardadas</string>
+    <string name="no_lectures_cached_hint">Escucha unos segundos para descargar, o pulsa Guardar en una conferencia.</string>
+    <string name="saved_offline">Guardada sin conexión</string>
+    <string name="available_offline">Disponible sin conexión</string>
+    <string name="saving_offline_percent">Guardando sin conexión… %d%%</string>
+    <string name="save_offline">Guardar sin conexión</string>
+    <string name="remove_offline">Quitar copia sin conexión</string>
+
+    <string name="now_playing">REPRODUCIENDO</string>
+    <string name="nothing_loaded">Nada cargado</string>
+    <string name="back_search">← Busca</string>
+    <string name="seek">Buscar posición</string>
+    <string name="skip_back">Atrás 5 segundos</string>
+    <string name="skip_forward">Adelante 5 segundos</string>
+    <string name="enhance">Mejorar</string>
+    <string name="original">Original</string>
+    <string name="rendered">Procesado</string>
+    <string name="original_audio">Audio original</string>
+    <string name="rendered_audio">Audio procesado</string>
+    <string name="original_audio_cd">Audio original</string>
+    <string name="rendered_audio_cd">Audio procesado</string>
+    <string name="download_text_line1">Descargar</string>
+    <string name="download_text_line2">Texto</string>
+    <string name="download_text_chooser">Descargar texto</string>
+    <string name="view_mode">Ver</string>
+    <string name="read_mode">Leer</string>
+    <string name="stage_empty">Busca o elige una serie para reproducir.</string>
+    <string name="open_bible">Abrir pasaje bíblico</string>
+    <string name="study_panel">Panel de estudio %s</string>
+    <string name="institutes">Institución</string>
+    <string name="wcf_chapter">Cap. %d</string>
+    <string name="wcf_section">§ %d</string>
+    <string name="institutes_book">Libro %d</string>
+    <string name="player_still_starting">El reproductor aún se está iniciando…</string>
+    <string name="pick_a_lecture">Elige una conferencia para reproducir.</string>
+    <string name="play_first_enhance">Reproduce una conferencia para usar Mejorar.</string>
+    <string name="play_first_audio">Reproduce una conferencia para cambiar el audio.</string>
+    <string name="no_file_download_text">No hay ningún archivo para descargar el texto.</string>
+    <string name="unable_download_text">No se pudo descargar el texto.</string>
+    <string name="unable_start_playback">No se pudo iniciar la reproducción.</string>
+    <string name="audio_not_available">El audio de esta conferencia no está disponible.</string>
+    <string name="unable_play_lecture">No se pudo reproducir esta conferencia.</string>
+
+    <string name="settings_version">Versión %1$s (%2$d)</string>
+    <string name="settings_distribution">Distribución</string>
+    <string name="settings_distribution_direct">APK directo / Obtainium</string>
+    <string name="settings_distribution_play">Play Store</string>
+    <string name="settings_library">Biblioteca</string>
+    <string name="settings_language">Idioma</string>
+    <string name="language_system">Predeterminado del sistema</string>
+    <string name="language_english">English</string>
+    <string name="language_spanish">Español</string>
+    <string name="offline_storage">Almacenamiento sin conexión</string>
+    <string name="auto_cache_while_listening">Guardar al escuchar</string>
+    <string name="keeps_last_7_days">Conserva los últimos 7 días</string>
+    <string name="keep_indefinitely">Conservar conferencias indefinidamente</string>
+    <string name="keep_indefinitely_on">Las conferencias guardadas no caducan solas</string>
+    <string name="keep_indefinitely_off">Las conferencias guardadas caducan a los 7 días</string>
+    <string name="auto_cache_limit">Límite de caché automática</string>
+    <string name="limit_unlimited">Ilimitado</string>
+    <string name="clear_auto_cache">Borrar caché automática</string>
+    <string name="clear_all_downloads">Borrar todas las descargas</string>
+    <string name="in_app_updates">Actualizaciones en la app</string>
+    <string name="check_for_updates">Buscar actualizaciones</string>
+    <string name="update_now">Actualizar</string>
+    <string name="install_now">Instalar ahora</string>
+    <string name="install">Instalar</string>
+    <string name="allow_unknown_apps">Permitir apps desconocidas</string>
+    <string name="allow">Permitir</string>
+    <string name="no_thanks">No, gracias</string>
+    <string name="dismiss">Cerrar</string>
+    <string name="update_checking">Comprobando…</string>
+    <string name="update_up_to_date">Ya tienes la versión más reciente</string>
+    <string name="update_version_available">La versión %s está disponible</string>
+    <string name="update_banner_available">v%s disponible</string>
+    <string name="update_banner_ready">v%s lista</string>
+    <string name="update_verifying">Verificando SHA-256…</string>
+    <string name="update_ready_to_install">Lista para instalar %s</string>
+    <string name="update_needs_unknown">Permite instalar apps desconocidas para continuar</string>
+    <string name="update_idle_hint">Consulta GitHub Releases como máximo cada 12 horas</string>
+    <string name="update_downloading_percent">Descargando %d%%</string>
+    <string name="update_downloading">Descargando…</string>
+    <string name="update_unable_check">No se pudieron buscar actualizaciones</string>
+    <string name="update_download_failed">Error en la descarga</string>
+    <string name="update_apk_missing">Falta el APK descargado.</string>
+    <string name="update_unable_installer">No se pudo iniciar el instalador</string>
+    <string name="update_sha_mismatch">El SHA-256 no coincide; se descartó la descarga.</string>
+    <string name="update_requires_api">Esta actualización requiere Android API %d.</string>
+    <string name="update_installed">Actualización instalada</string>
+    <string name="media_notification_channel">Reproducción</string>
+
+    <plurals name="lecture_count">
+        <item quantity="one">%d conferencia</item>
+        <item quantity="other">%d conferencias</item>
+    </plurals>
+    <plurals name="series_count">
+        <item quantity="one">%d serie</item>
+        <item quantity="other">%d series</item>
+    </plurals>
+    <plurals name="lesson_count">
+        <item quantity="one">%d lección</item>
+        <item quantity="other">%d lecciones</item>
+    </plurals>
+    <plurals name="keyword_count">
+        <item quantity="one">%d palabra clave</item>
+        <item quantity="other">%d palabras clave</item>
+    </plurals>
+    <plurals name="scripture_count">
+        <item quantity="one">%d pasaje</item>
+        <item quantity="other">%d pasajes</item>
+    </plurals>
+</resources>

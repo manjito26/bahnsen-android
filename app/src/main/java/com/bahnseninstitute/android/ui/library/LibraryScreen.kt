@@ -1,6 +1,5 @@
 package com.bahnseninstitute.android.ui.library
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -37,18 +35,20 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -58,14 +58,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.bahnseninstitute.android.FeatureFlags
 import com.bahnseninstitute.android.R
+import com.bahnseninstitute.android.data.brand.BrandSnapshot
+import com.bahnseninstitute.android.ui.brand.BrandEmblem
+import com.bahnseninstitute.android.ui.brand.rememberBrandSnapshot
 import com.bahnseninstitute.android.data.listen.ListenHistory
 import com.bahnseninstitute.android.data.local.ContinueItem
 import com.bahnseninstitute.android.data.local.LessonWithProgress
 import com.bahnseninstitute.android.data.local.OfflineMediaEntity
 import com.bahnseninstitute.android.data.local.SeriesEntity
-import com.bahnseninstitute.android.data.offline.formatLectureCount
 import com.bahnseninstitute.android.data.remote.SearchHit
+import com.bahnseninstitute.android.ui.language.AppLanguage
+import com.bahnseninstitute.android.ui.language.AppLanguageOption
 import com.bahnseninstitute.android.player.NowPlaying
 import com.bahnseninstitute.android.ui.settings.SettingsScreen
 import com.bahnseninstitute.android.ui.theme.ApplySystemBars
@@ -109,11 +114,12 @@ fun LibraryScreen(
                     containerColor = Portal.Paper,
                 ) {
                     Column {
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .background(Portal.HeaderSolid)
-                                .statusBarsPadding(),
+                        TopBar(
+                            ui = ui,
+                            actions = libraryActionsFrom(vm),
+                            phoneLayout = LocalConfiguration.current.screenWidthDp <
+                                PortalBreakpoints.WideSplit.value.toInt(),
+                            consumeStatusBars = false,
                         )
                         SettingsScreen(
                             container = vm.container,
@@ -127,7 +133,7 @@ fun LibraryScreen(
             }
         },
         bibleSheet = {
-            if (ui.bibleExpanded) {
+            if (FeatureFlags.SCRIPTURE_READER_ENABLED && ui.bibleExpanded) {
                 ModalBottomSheet(
                     onDismissRequest = { vm.setBibleExpanded(false) },
                     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -199,7 +205,7 @@ fun LibraryContent(
                         .weight(1f),
                 ) {
                     if (splitColumns) {
-                        SearchCard(ui, actions)
+                        SearchCard(ui, actions, showTabToggle = false)
                         Spacer(Modifier.height(12.dp))
                         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Column(Modifier.weight(0.42f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -221,7 +227,7 @@ fun LibraryContent(
                                 .verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            SearchCard(ui, actions)
+                            SearchCard(ui, actions, showTabToggle = phoneLayout)
                             if (history.isNotEmpty()) ContinueCard(history, nowPlaying.mp3Path, actions)
                             IndexCard(
                                 ui,
@@ -261,7 +267,7 @@ private fun OfflineBanner(ui: LibraryUiState) {
     ) {
         OfflinePill()
         Text(
-            "${formatLectureCount(ready)} saved on this device",
+            stringResource(R.string.offline_saved_on_device, lectureCountLabel(ready)),
             color = Color(0xFFF5EBE6),
             fontFamily = DmSansFamily,
             fontSize = 12.sp,
@@ -278,134 +284,106 @@ private fun TopBar(
     actions: LibraryActions,
     phoneLayout: Boolean,
     modifier: Modifier = Modifier,
+    consumeStatusBars: Boolean = true,
 ) {
     val showingIndex = !ui.searched && ui.openedSeries == null
-    val nav: @Composable () -> Unit = {
-        if (phoneLayout) {
-            SearchPlayerToggle(
-                selected = ui.phoneTab,
-                onSelect = actions.onSelectPhoneTab,
-            )
-        }
-        ViewToggle(
-            label = if (ui.networkOffline) "Offline" else "List",
-            pressed = showingIndex && (!phoneLayout || ui.phoneTab == PhoneTab.Search),
-            onClick = actions.onShowIndex,
-            danger = ui.networkOffline,
-            compact = true,
-            dark = true,
-            testTag = LibraryTags.HEADER_LIST,
-        )
-        if (!phoneLayout) {
-            ViewToggle(
-                label = "Split View",
-                pressed = ui.viewMode == LibraryViewMode.Split,
-                onClick = actions.onToggleViewMode,
-                compact = true,
-                dark = true,
-                testTag = LibraryTags.HEADER_SPLIT,
-            )
-        }
-        CompactCircleButton(
-            onClick = actions.onOpenSettings,
-            testTag = LibraryTags.HEADER_SETTINGS,
-            contentDescription = "Settings",
-            containerColor = Portal.HeaderNavBg,
-            borderColor = Portal.HeaderNavBorder,
-        ) {
-            Icon(
-                Icons.Outlined.Settings,
-                contentDescription = null,
-                tint = Portal.HeaderNavText,
-                modifier = Modifier.size(18.dp),
-            )
-        }
+    val configuration = LocalConfiguration.current
+    var spanish by remember { mutableStateOf(AppLanguage.isSpanish(configuration)) }
+    val configSpanish = AppLanguage.isSpanish(configuration)
+    LaunchedEffect(configSpanish) { spanish = configSpanish }
+    val listLabel = stringResource(if (ui.networkOffline) R.string.offline else R.string.list)
+    val onLanguageSelect: (AppLanguageOption) -> Unit = { option ->
+        AppLanguage.apply(option)
+        spanish = option == AppLanguageOption.Spanish ||
+            (option == AppLanguageOption.System && AppLanguage.isSpanish(configuration))
+        actions.onMediaLanguageChanged()
+    }
+    val onLanguageLongPress = {
+        AppLanguage.toggleExplicit(configuration)
+        spanish = !spanish
+        actions.onMediaLanguageChanged()
     }
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
             .background(Portal.HeaderSolid)
-            .statusBarsPadding()
+            .then(if (consumeStatusBars) Modifier.statusBarsPadding() else Modifier)
             .testTag(LibraryTags.HEADER),
     ) {
         val titleSize = if (phoneLayout) 16.sp else 18.sp
         val subtitleSize = if (phoneLayout) 10.sp else 11.5.sp
-        val logoHeight = if (phoneLayout) 36.dp else 44.dp
-        val density = LocalDensity.current
-        val measurer = rememberTextMeasurer()
-        val titleWidth = with(density) {
-            measurer.measure(
-                text = "The Bahnsen Institute",
-                style = TextStyle(
-                    fontFamily = LiterataFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = titleSize,
-                    letterSpacing = (-0.16).sp,
-                ),
-                maxLines = 1,
-                softWrap = false,
-            ).size.width.toDp()
-        }
-        val subtitleWidth = with(density) {
-            measurer.measure(
-                text = "GREG BAHNSEN COLLECTION",
-                style = TextStyle(
-                    fontFamily = DmSansFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = subtitleSize,
-                    letterSpacing = 1.1.sp,
-                ),
-                maxLines = 1,
-                softWrap = false,
-            ).size.width.toDp()
-        }
-        val measuredWrap = HeaderLayout.shouldWrap(
-            availableDp = maxWidth.value,
-            titleDp = titleWidth.value,
-            subtitleDp = subtitleWidth.value,
-        )
-        val wrap = phoneLayout && (measuredWrap || titleWidth < 4.dp)
-        Column(
+        val brand = rememberBrandSnapshot()
+        val logoHeight = brand.logoHeightDp.dp
+        val compactLanguage = HeaderLayout.shouldCompactLanguage(maxWidth.value, phoneLayout)
+        val hPad = HeaderLayout.horizontalPadDp(maxWidth.value, phoneLayout).dp
+        val controlH = HeaderLayout.ControlHeightDp.dp
+        val navGap = HeaderLayout.NavGapDp.dp
+        Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = if (phoneLayout) 6.dp else 16.dp)
-                .padding(vertical = if (wrap) 6.dp else 0.dp),
+                .padding(horizontal = hPad)
+                .padding(vertical = if (phoneLayout) 6.dp else 0.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (wrap) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    BrandLockup(
-                        showVersion = true,
-                        logoHeight = logoHeight,
-                        titleSize = titleSize,
-                        subtitleSize = subtitleSize,
-                        modifier = Modifier.weight(1f),
+            BrandLockup(
+                showVersion = !phoneLayout,
+                brand = brand,
+                logoHeight = logoHeight,
+                logoGap = brand.logoGapDp.dp,
+                titleSize = titleSize,
+                subtitleSize = subtitleSize,
+                modifier = Modifier.weight(1f),
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(navGap),
+                modifier = Modifier.padding(start = navGap),
+            ) {
+                LanguageChip(
+                    spanish = spanish,
+                    onSelect = onLanguageSelect,
+                    onLongPress = onLanguageLongPress,
+                    compact = compactLanguage,
+                    height = controlH,
+                )
+                ViewToggle(
+                    label = listLabel,
+                    pressed = showingIndex && (!phoneLayout || ui.phoneTab == PhoneTab.Search),
+                    onClick = {
+                        if (ui.settingsOpen) actions.onCloseSettings()
+                        actions.onShowIndex()
+                    },
+                    danger = ui.networkOffline,
+                    compact = true,
+                    dark = true,
+                    height = controlH,
+                    testTag = LibraryTags.HEADER_LIST,
+                )
+                if (!phoneLayout) {
+                    ViewToggle(
+                        label = stringResource(R.string.split_view),
+                        pressed = ui.viewMode == LibraryViewMode.Split,
+                        onClick = actions.onToggleViewMode,
+                        compact = true,
+                        dark = true,
+                        height = controlH,
+                        testTag = LibraryTags.HEADER_SPLIT,
                     )
                 }
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
-                ) { nav() }
-            } else {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(if (phoneLayout) 58.dp else 66.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(if (phoneLayout) 6.dp else 12.dp),
+                CompactCircleButton(
+                    onClick = if (ui.settingsOpen) actions.onCloseSettings else actions.onOpenSettings,
+                    testTag = LibraryTags.HEADER_SETTINGS,
+                    contentDescription = stringResource(R.string.settings),
+                    size = controlH,
+                    containerColor = Portal.HeaderNavBg,
+                    borderColor = Portal.HeaderNavBorder,
                 ) {
-                    BrandLockup(
-                        showVersion = !phoneLayout,
-                        logoHeight = logoHeight,
-                        titleSize = titleSize,
-                        subtitleSize = subtitleSize,
-                        modifier = Modifier.weight(1f),
+                    Icon(
+                        Icons.Outlined.Settings,
+                        contentDescription = null,
+                        tint = Portal.HeaderNavText,
+                        modifier = Modifier.size(18.dp),
                     )
-                    nav()
                 }
             }
         }
@@ -422,26 +400,25 @@ private fun TopBar(
 @Composable
 private fun BrandLockup(
     showVersion: Boolean,
+    brand: BrandSnapshot,
     logoHeight: Dp,
+    logoGap: Dp,
     titleSize: androidx.compose.ui.unit.TextUnit,
     subtitleSize: androidx.compose.ui.unit.TextUnit,
     modifier: Modifier = Modifier,
 ) {
-    val logoWidth = logoHeight * (240f / 326f)
     Row(
         modifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(logoGap),
     ) {
-        Image(
-            painterResource(R.drawable.logo_shield_gold),
-            contentDescription = "The Bahnsen Institute",
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.size(width = logoWidth, height = logoHeight),
+        BrandEmblem(
+            snapshot = brand,
+            height = logoHeight,
         )
         Column(Modifier.weight(1f, fill = false)) {
             Text(
-                "The Bahnsen Institute",
+                stringResource(R.string.brand_title),
                 fontFamily = LiterataFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = titleSize,
@@ -454,7 +431,7 @@ private fun BrandLockup(
                 modifier = Modifier.testTag(LibraryTags.HEADER_TITLE),
             )
             Text(
-                "GREG BAHNSEN COLLECTION",
+                stringResource(R.string.brand_subtitle),
                 fontFamily = DmSansFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = subtitleSize,
@@ -487,7 +464,7 @@ private fun VersionBadge() {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            "V5.3",
+            stringResource(R.string.version_badge),
             fontFamily = DmSansFamily,
             fontWeight = FontWeight.Bold,
             fontSize = 10.5.sp,
@@ -499,7 +476,11 @@ private fun VersionBadge() {
 }
 
 @Composable
-private fun SearchCard(ui: LibraryUiState, actions: LibraryActions) {
+private fun SearchCard(
+    ui: LibraryUiState,
+    actions: LibraryActions,
+    showTabToggle: Boolean = false,
+) {
     val focused = ui.query.isNotEmpty()
     PanelCard(Modifier.fillMaxWidth().testTag(LibraryTags.SEARCH_CARD), radius = 12.dp) {
         Box {
@@ -515,14 +496,37 @@ private fun SearchCard(ui: LibraryUiState, actions: LibraryActions) {
                     ),
             )
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Text(
-                "Search · Listen · Read",
-                fontFamily = LiterataFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 18.sp,
-                letterSpacing = (-0.3).sp,
-                color = Portal.Ink,
-            )
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val tight = maxWidth < 340.dp
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.search_listen_read),
+                        fontFamily = LiterataFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = when {
+                            !showTabToggle -> 18.sp
+                            tight -> 14.sp
+                            else -> 16.sp
+                        },
+                        letterSpacing = (-0.3).sp,
+                        color = Portal.Ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (showTabToggle) {
+                        SearchPlayerToggle(
+                            selected = ui.phoneTab,
+                            onSelect = actions.onSelectPhoneTab,
+                            compact = true,
+                        )
+                    }
+                }
+            }
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -540,7 +544,7 @@ private fun SearchCard(ui: LibraryUiState, actions: LibraryActions) {
             ) {
                 if (ui.query.isEmpty()) {
                     Text(
-                        "Lecture, phrase, or verse…",
+                        stringResource(R.string.search_hint),
                         color = Portal.Muted,
                         fontFamily = DmSansFamily,
                         fontSize = 15.sp,
@@ -562,7 +566,7 @@ private fun SearchCard(ui: LibraryUiState, actions: LibraryActions) {
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PortalButton(
-                    "Search",
+                    stringResource(R.string.search),
                     actions.onSearch,
                     modifier = Modifier.weight(1f),
                     background = Portal.Ink,
@@ -573,7 +577,7 @@ private fun SearchCard(ui: LibraryUiState, actions: LibraryActions) {
                     testTag = LibraryTags.SEARCH_SUBMIT,
                 )
                 PortalButton(
-                    "CLEAR",
+                    stringResource(R.string.clear),
                     actions.onClearSearch,
                     modifier = Modifier.weight(1f),
                     background = Color.White,
@@ -634,16 +638,16 @@ private fun SuggestList(results: com.bahnseninstitute.android.data.remote.Search
             )
         }
         if (results.series.isNotEmpty()) {
-            header("Series")
+            header(stringResource(R.string.section_series))
             results.series.take(8).forEach { hit ->
-                SuggestRow(hit.title, "${hit.lessonCount ?: 0} lessons") {
+                SuggestRow(hit.title, lessonCountLabel(hit.lessonCount ?: 0)) {
                     actions.onOpenSeries(hit.seriesName ?: hit.title)
                     actions.onQueryChange(hit.title)
                 }
             }
         }
         if (results.lessons.isNotEmpty()) {
-            header("Lessons")
+            header(stringResource(R.string.section_lessons))
             results.lessons.take(8).forEach { hit ->
                 SuggestRow(hit.title, hit.seriesName) {
                     actions.play(hit.mp3Path.orEmpty(), hit.title, hit.seriesName.orEmpty(), hit.bibleText, hit.sermonPage)
@@ -686,20 +690,20 @@ private fun ContinueCard(items: List<ContinueItem>, playingPath: String, actions
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Continue Listening", fontFamily = DmSansFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Portal.Ink)
+                Text(stringResource(R.string.continue_listening), fontFamily = DmSansFamily, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Portal.Ink)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "${items.size} lecture${if (items.size == 1) "" else "s"}",
+                        lectureCountLabel(items.size),
                         fontFamily = DmSansFamily,
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         color = Portal.Muted,
                     )
                     Spacer(Modifier.width(10.dp))
                     Text(
-                        "Clear",
+                        stringResource(R.string.clear_continue),
                         color = Portal.Muted,
                         fontFamily = DmSansFamily,
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         modifier = Modifier
                             .testTag(LibraryTags.CONTINUE_CLEAR)
                             .clickable(onClick = actions.onClearContinue)
@@ -821,13 +825,13 @@ private fun IndexCard(
             ) {
                 Text(
                     when {
-                        ui.searched -> "Matches"
-                        ui.showingOfflineLibrary -> "Offline Lectures"
-                        else -> "Index"
+                        ui.searched -> stringResource(R.string.matches)
+                        ui.showingOfflineLibrary -> stringResource(R.string.offline_lectures)
+                        else -> stringResource(R.string.index)
                     },
                     fontFamily = DmSansFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
+                    fontSize = 16.sp,
                     maxLines = 1,
                     color = Portal.Ink,
                 )
@@ -841,12 +845,12 @@ private fun IndexCard(
                             .clickable(onClick = actions.onBackToIndex)
                             .padding(horizontal = 10.dp, vertical = 5.dp),
                     ) {
-                        Text("← Series", fontFamily = DmSansFamily, fontSize = 12.sp, color = Portal.InkSoft)
+                        Text(stringResource(R.string.back_to_series), fontFamily = DmSansFamily, fontSize = 12.sp, color = Portal.InkSoft)
                     }
                 }
                 if (ui.openedSeries == null || ui.showingOfflineLibrary) {
                     ViewToggle(
-                        label = "Offline",
+                        label = stringResource(R.string.offline),
                         pressed = ui.showingOfflineLibrary,
                         onClick = actions.onToggleOfflineFilter,
                         compact = true,
@@ -855,7 +859,7 @@ private fun IndexCard(
                 }
                 if (ui.openedSeries != null && !ui.searched && !ui.showingOfflineLibrary && openedLessons.isNotEmpty()) {
                     ViewToggle(
-                        label = "Save series",
+                        label = stringResource(R.string.save_series),
                         pressed = false,
                         onClick = actions.onDownloadSeries,
                         compact = true,
@@ -863,21 +867,23 @@ private fun IndexCard(
                     )
                 }
                 val countLabel = when {
-                    ui.searched -> ui.results.summaryLine()
-                    ui.showingOfflineLibrary -> formatLectureCount(ui.offlineLectures.count { it.playable || it.pending })
+                    ui.searched -> ui.results.localizedSummary()
+                    ui.showingOfflineLibrary -> lectureCountLabel(ui.offlineLectures.count { it.playable || it.pending })
                     ui.openedSeries != null -> {
                         val childCount = children[ui.openedSeries].orEmpty().size
-                        if (childCount > 0) "${ui.openedSeries} · $childCount series" else {
+                        if (childCount > 0) {
+                            stringResource(R.string.opened_count, ui.openedSeries, seriesCountLabel(childCount))
+                        } else {
                             val n = series.firstOrNull { it.name == ui.openedSeries }?.lessonCount ?: openedLessons.size
-                            "${ui.openedSeries} · $n lessons"
+                            stringResource(R.string.opened_count, ui.openedSeries, lessonCountLabel(n))
                         }
                     }
-                    else -> "${parents.size} series · $lessonCount lessons"
+                    else -> stringResource(R.string.count_joiner, seriesCountLabel(parents.size), lessonCountLabel(lessonCount))
                 }
                 Text(
                     countLabel,
                     fontFamily = DmSansFamily,
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     color = Portal.Muted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -941,11 +947,11 @@ private fun SearchResultsColumn(
     }
     val results = ui.results
     if (results.series.isNotEmpty()) {
-        section("Series")
+        section(stringResource(R.string.section_series))
         results.series.forEach { hit ->
             ResultRow(
                 title = "",
-                subtitle = "${hit.lessonCount ?: 0} lessons",
+                subtitle = lessonCountLabel(hit.lessonCount ?: 0),
                 active = false,
                 onClick = { actions.onOpenSeries(hit.seriesName ?: hit.title) },
                 titleContent = {
@@ -962,13 +968,13 @@ private fun SearchResultsColumn(
         }
     }
     if (results.lessons.isNotEmpty()) {
-        section("Lessons")
+        section(stringResource(R.string.section_lessons))
         results.lessons.forEach { hit ->
             SearchLessonRow(hit, playingPath, actions)
         }
     }
     results.keywords.groupBy { it.seriesName.orEmpty() }.forEach { (seriesName, hits) ->
-        section(seriesName.ifBlank { "Keywords" })
+        section(seriesName.ifBlank { stringResource(R.string.section_keywords) })
         hits.forEach { hit ->
             KeywordRow(hit, playingPath, actions)
         }
@@ -984,7 +990,7 @@ private fun MoreToComeBadge() {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            "MORE TO COME",
+            stringResource(R.string.more_to_come),
             color = Color.White,
             fontFamily = DmSansFamily,
             fontWeight = FontWeight.Bold,
@@ -1002,7 +1008,7 @@ private fun MoreToComeBadge() {
 private fun SeriesIndexRow(item: SeriesEntity, actions: LibraryActions, active: Boolean) {
     ResultRow(
         title = item.name,
-        subtitle = "${item.lessonCount} lessons",
+        subtitle = lessonCountLabel(item.lessonCount),
         active = active,
         onClick = { actions.onOpenSeries(item.name) },
         modifier = Modifier.testTag(LibraryTags.INDEX_SERIES),
@@ -1020,14 +1026,14 @@ private fun OfflineLecturesColumn(
     if (entries.isEmpty()) {
         Column(Modifier.fillMaxWidth().padding(20.dp)) {
             Text(
-                "No lectures cached yet",
+                stringResource(R.string.no_lectures_cached),
                 fontFamily = DmSansFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 15.sp,
                 color = Portal.Ink,
             )
             Text(
-                "Listen for a few seconds to download, or tap Save on a lecture.",
+                stringResource(R.string.no_lectures_cached_hint),
                 fontFamily = DmSansFamily,
                 fontSize = 13.sp,
                 color = Portal.Muted,
@@ -1074,9 +1080,14 @@ private fun OfflineLectureRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            val status = if (entry.pinned) {
+                stringResource(R.string.saved_offline)
+            } else {
+                stringResource(R.string.available_offline)
+            }
             Text(
                 buildString {
-                    append(if (entry.pinned) "Saved offline" else "Available offline")
+                    append(status)
                     if (entry.pending) {
                         val pct = ui.downloadPercentFor(entry.mp3Path)
                         if (pct != null) append(" · $pct%")
@@ -1095,7 +1106,7 @@ private fun OfflineLectureRow(
         }
         OfflineSaveControl(entry.mp3Path, entry.title, entry.seriesName, ui, actions)
         PortalButton(
-            "Play",
+            stringResource(R.string.play),
             { actions.play(entry.mp3Path, entry.title, entry.seriesName) },
             background = Portal.Ink,
             height = 34.dp,
@@ -1167,7 +1178,7 @@ private fun LessonIndexRow(
         }
         OfflineSaveControl(lesson.mp3Path, lesson.displayTitle, lesson.seriesName, ui, actions)
         PortalButton(
-            "Play",
+            stringResource(R.string.play),
             {
                 actions.play(lesson.mp3Path, lesson.displayTitle, lesson.seriesName, lesson.bibleText, lesson.sermonPage)
             },
@@ -1201,7 +1212,7 @@ private fun SearchLessonRow(hit: SearchHit, playingPath: String, actions: Librar
         compact = true,
         trailing = {
             PortalButton(
-                "Play",
+                stringResource(R.string.play),
                 {
                     actions.play(hit.mp3Path.orEmpty(), hit.title, hit.seriesName.orEmpty(), hit.bibleText, hit.sermonPage)
                 },

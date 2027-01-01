@@ -91,6 +91,56 @@ object MediaUrlNormalizer {
     private val HEX = "0123456789ABCDEF".toCharArray()
 }
 
+object MediaLang {
+    const val EN = "en"
+    const val ES = "es"
+    const val AUDIO_ES = "es"
+
+    fun normalize(raw: String?): String {
+        val code = raw?.trim()?.lowercase().orEmpty()
+        return if (code.startsWith("es")) ES else EN
+    }
+
+    fun isSpanish(code: String?): Boolean = normalize(code) == ES
+
+    fun isSpanishUrl(url: String?): Boolean {
+        val lower = url?.substringBefore('#')?.lowercase().orEmpty()
+        return "/es/" in lower || lower.contains("lang=es")
+    }
+}
+
+/** Collection `/audio?lang=es` probe: 302 Location + SRT fallback header. */
+object SpanishMedia {
+    const val VOICE_LOCATION_MARKER = "/bahnsen-institute-media/es/"
+
+    fun isSpanishVoiceLocation(location: String?): Boolean {
+        val loc = location?.substringBefore('#')?.substringBefore('?').orEmpty()
+        return loc.contains(VOICE_LOCATION_MARKER, ignoreCase = true)
+    }
+
+    fun isTranscriptFallback(header: String?): Boolean = header?.trim() == "1"
+}
+
+data class SpanishAudioProbe(
+    val reachable: Boolean,
+    val spanishVoice: Boolean,
+    val location: String? = null,
+) {
+    companion object {
+        val UNREACHABLE = SpanishAudioProbe(reachable = false, spanishVoice = false)
+
+        fun fromLocation(location: String?): SpanishAudioProbe {
+            val normalized = MediaUrlNormalizer.normalize(location)
+            return SpanishAudioProbe(
+                reachable = true,
+                spanishVoice = SpanishMedia.isSpanishVoiceLocation(location) ||
+                    SpanishMedia.isSpanishVoiceLocation(normalized),
+                location = normalized,
+            )
+        }
+    }
+}
+
 object PlaybackFallback {
     const val DEFAULT_B2_BASE_URL = "https://f005.backblazeb2.com/file/bahnsen-institute-media/"
 
@@ -103,10 +153,12 @@ object PlaybackFallback {
     fun completeLibraryMedia(
         resolution: PlaybackResolution,
         libraryBaseUrl: String? = null,
+        lang: String = MediaLang.EN,
     ): PlaybackResolution {
         if (resolution.mode == PlaybackMode.UNAVAILABLE) return resolution
         val mp3Path = resolution.mp3Path
         if (mp3Path.isBlank()) return resolution
+        val mediaLang = MediaLang.normalize(lang)
         val mp3Segments = splitPath(mp3Path)
         if (mp3Segments.isEmpty()) return resolution
         val srtPath = resolution.srtPath?.takeIf { it.isNotBlank() } ?: srtPathFor(mp3Path)
@@ -203,6 +255,7 @@ object PlaybackFallback {
             portalSrtUrl = portalSrt,
             renderedSrtUrl = renderedSrt,
             v2AudioSrtUrl = firstUrl(resolution.v2AudioSrtUrl, renderedSrt),
+            mediaLang = mediaLang,
         )
 
         val audioFallback = filled.audioFallback.ifEmpty {
@@ -229,12 +282,75 @@ object PlaybackFallback {
         )
     }
 
+    /**
+     * `/playback` has no Spanish fields. Prefer the Collection `/audio?lang=es`
+     * route: a 302 Location containing `/bahnsen-institute-media/es/` is a
+     * Spanish voice; otherwise play English original (v1), not rendered.
+     * Direct B2 `es/` paths are only used when that route is unreachable.
+     */
+    fun applySpanishMedia(
+        resolution: PlaybackResolution,
+        probe: SpanishAudioProbe,
+    ): PlaybackResolution {
+        if (resolution.mode == PlaybackMode.UNAVAILABLE) {
+            return resolution.copy(mediaLang = MediaLang.ES, spanishVoice = false)
+        }
+        val b2Base = firstUrl(resolution.b2BaseUrl, DEFAULT_B2_BASE_URL)
+        val mp3Segments = splitPath(resolution.mp3Path)
+        val srtPath = resolution.srtPath?.takeIf { it.isNotBlank() } ?: srtPathFor(resolution.mp3Path)
+        val srtSegments = splitPath(srtPath)
+        val originalAudio = distinctNormalized(
+            listOfNotNull(resolution.v1AudioUrl, resolution.audioUrl, resolution.portalAudioUrl),
+        )
+        val englishSrt = distinctNormalized(
+            listOfNotNull(
+                resolution.v2SrtUrl,
+                resolution.srtUrl,
+                resolution.v1SrtUrl,
+                resolution.portalSrtUrl,
+            ),
+        )
+        val portalAudioEs = resolution.portalAudioUrl?.let { withLangQuery(it, MediaLang.ES) }
+        val portalSrtEs = resolution.portalSrtUrl?.let { withLangQuery(it, MediaLang.ES) }
+        val directAudio = listOfNotNull(
+            b2Base?.let { appendSegments(it, listOf("es", "v3", "audio") + mp3Segments) },
+            b2Base?.let { appendSegments(it, listOf("es", "v2", "audio") + mp3Segments) },
+            b2Base?.let { appendSegments(it, listOf("es", "v1") + mp3Segments) },
+        )
+        val directSrt = listOfNotNull(
+            b2Base?.let { appendSegments(it, listOf("es", "v2", "transcripts") + srtSegments) },
+            b2Base?.let { appendSegments(it, listOf("es", "v2") + srtSegments) },
+            b2Base?.let { appendSegments(it, listOf("es", "v1") + srtSegments) },
+        )
+        val location = probe.location?.takeIf { SpanishMedia.isSpanishVoiceLocation(it) }
+        val spanishVoice = probe.reachable && probe.spanishVoice && location != null
+        val audioFallback = when {
+            spanishVoice -> distinctNormalized(listOfNotNull(location, portalAudioEs) + originalAudio)
+            probe.reachable -> originalAudio
+            else -> distinctNormalized(listOfNotNull(portalAudioEs) + directAudio + originalAudio)
+        }
+        val transcriptFallback = if (probe.reachable) {
+            distinctNormalized(listOfNotNull(portalSrtEs) + englishSrt)
+        } else {
+            distinctNormalized(listOfNotNull(portalSrtEs) + directSrt + englishSrt)
+        }
+        return resolution.copy(
+            mediaLang = MediaLang.ES,
+            audioFallback = audioFallback,
+            transcriptFallback = transcriptFallback,
+            esV1AudioUrl = location,
+            spanishVoice = spanishVoice,
+        )
+    }
+
     fun audioChain(
         resolution: PlaybackResolution,
         preferRendered: Boolean,
         portalMediaUrl: String? = null,
     ): List<String> {
-        val useRendered = preferRendered && resolution.hasRenderedAudio
+        val useRendered = preferRendered &&
+            resolution.hasRenderedAudio &&
+            !MediaLang.isSpanish(resolution.mediaLang)
         val listed = if (useRendered) {
             resolution.renderedAudioFallback.ifEmpty {
                 listOfNotNull(
@@ -265,7 +381,11 @@ object PlaybackFallback {
         portalSrtUrl: String,
         preferRendered: Boolean = false,
     ): List<String> {
-        val renderedAligned = if (preferRendered && resolution.hasRenderedAudio) {
+        val renderedAligned = if (
+            preferRendered &&
+            resolution.hasRenderedAudio &&
+            !MediaLang.isSpanish(resolution.mediaLang)
+        ) {
             listOfNotNull(
                 resolution.renderedSrtUrl,
                 resolution.v2AudioSrtUrl,
@@ -340,7 +460,12 @@ object PlaybackFallback {
 
     fun audioVersionOf(url: String): String {
         val path = url.substringBefore('#').substringBefore('?').lowercase()
-        return if (isRenderedAudioPath(path)) AUDIO_RENDERED else AUDIO_ORIGINAL
+        val query = url.substringAfter('?', "").lowercase()
+        return when {
+            "/es/" in path || "lang=es" in query -> MediaLang.AUDIO_ES
+            isRenderedAudioPath(path) -> AUDIO_RENDERED
+            else -> AUDIO_ORIGINAL
+        }
     }
 
     /** Treats legacy `"v2"` rows from older app versions as rendered audio. */
@@ -405,7 +530,25 @@ object PlaybackFallback {
         return parts
     }
 
-    private val B2_PATH_MARKERS = listOf("/v2/audio/", "/v2/transcripts/", "/v1/")
+    private val B2_PATH_MARKERS = listOf(
+        "/es/v3/audio/",
+        "/es/v2/audio/",
+        "/es/v2/transcripts/",
+        "/es/v2/",
+        "/es/v1/",
+        "/v2/audio/",
+        "/v2/transcripts/",
+        "/v1/",
+    )
+
+    internal fun withLangQuery(url: String, lang: String): String {
+        if (!MediaLang.isSpanish(lang)) return url
+        val base = url.substringBefore('#')
+        val fragment = url.substringAfter('#', missingDelimiterValue = "")
+        if (base.contains("lang=", ignoreCase = true)) return url
+        val joined = if ('?' in base) "$base&lang=$lang" else "$base?lang=$lang"
+        return if (fragment.isEmpty()) joined else "$joined#$fragment"
+    }
 }
 
 /** Walks ordered media URLs after a source/HTTP failure, preserving caller-supplied order. */

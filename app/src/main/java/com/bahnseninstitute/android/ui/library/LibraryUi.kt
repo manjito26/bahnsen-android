@@ -1,6 +1,7 @@
 package com.bahnseninstitute.android.ui.library
 
 import androidx.compose.ui.unit.dp
+import com.bahnseninstitute.android.data.brand.BrandMedia
 import com.bahnseninstitute.android.data.remote.KjvMode
 import com.bahnseninstitute.android.data.remote.StudyPanel
 
@@ -32,6 +33,13 @@ object LibraryTags {
     const val HEADER_SEARCH_TAB = "library.header.searchTab"
     const val HEADER_PLAYER_TAB = "library.header.playerTab"
     const val HEADER_SETTINGS = "library.header.settings"
+    const val HEADER_LANGUAGE = "library.header.language"
+    const val HEADER_LANGUAGE_MENU = "library.header.languageMenu"
+    const val HEADER_LANGUAGE_EN = "library.header.language.en"
+    const val HEADER_LANGUAGE_ES = "library.header.language.es"
+    const val SETTINGS_LANGUAGE = "library.settings.language"
+    const val STAGE_TRANSCRIPT_MISSING = "library.stage.transcriptMissing"
+    const val LANGUAGE_HINT = "library.language.hint"
     const val SEARCH_CARD = "library.search"
     const val SEARCH_INPUT = "library.search.input"
     const val SEARCH_SUBMIT = "library.search.submit"
@@ -115,30 +123,62 @@ object PortalBreakpoints {
 }
 
 /**
- * Phone header wraps to two rows whenever the full brand lockup and the
- * SEARCH|PLAYER / List / Settings cluster cannot share one row. Pixel 6
- * (411dp) is above the site's 400px CSS wrap, but still too narrow for
- * untruncated titles plus nav — wrap is decided by measured widths.
+ * Phone header is a single row: gold shield + untruncated brand on the left,
+ * then [🌐 EN ▾] [List] [⚙] on the right, vertically centered with the
+ * title block. SEARCH|PLAYER lives in the search/player content, not here.
+ * Logo size/gap defaults match live /preview/brand/brand.json.
  */
 object HeaderLayout {
-    const val PhoneNavMinDp = 268f
-    const val PhonePadDp = 12f
-    const val PhoneLogoHeightDp = 36f
+    const val PhoneNavMinDp = 148f
+    /** Total horizontal padding (both sides). Per-side is half. */
+    const val PhonePadDp = 16f
+    const val PhonePadTightDp = 8f
+    const val PhoneLogoHeightDp = 46f
     const val VersionBadgeDp = 48f
-    const val BrandGapDp = 8f
-    const val LogoAspect = 240f / 326f
+    const val BrandGapDp = 11f
+    const val LogoAspect = BrandMedia.SHIELD_ASPECT
+    const val ListPillDp = 48f
+    const val SettingsDp = 36f
+    const val NavGapDp = 8f
+    const val ControlHeightDp = 36f
+    const val LanguageFullDp = 62f
+    const val LanguageCompactDp = 48f
+    const val CompactLanguageBelowDp = 400f
+    const val TightPadBelowDp = 380f
 
-    fun shouldWrap(
+    fun brandWidthDp(textDp: Float, includeVersion: Boolean): Float {
+        val logo = PhoneLogoHeightDp * LogoAspect
+        val version = if (includeVersion) BrandGapDp + VersionBadgeDp else 0f
+        return logo + BrandGapDp + textDp + version
+    }
+
+    fun navWidthDp(compactLanguage: Boolean = true): Float {
+        val lang = if (compactLanguage) LanguageCompactDp else LanguageFullDp
+        return lang + NavGapDp + ListPillDp + NavGapDp + SettingsDp
+    }
+
+    fun padDp(availableDp: Float, phoneLayout: Boolean): Float {
+        if (!phoneLayout) return 32f
+        return if (availableDp < TightPadBelowDp) PhonePadTightDp else PhonePadDp
+    }
+
+    fun horizontalPadDp(availableDp: Float, phoneLayout: Boolean): Float =
+        padDp(availableDp, phoneLayout) / 2f
+
+    fun shouldCompactLanguage(availableDp: Float, phoneLayout: Boolean): Boolean =
+        phoneLayout && availableDp < CompactLanguageBelowDp
+
+    fun fitsSingleRow(
         availableDp: Float,
         titleDp: Float,
-        subtitleDp: Float,
-        navDp: Float = PhoneNavMinDp,
-        padDp: Float = PhonePadDp,
+        subtitleDp: Float = titleDp,
+        includeVersion: Boolean = false,
+        compactLanguage: Boolean = shouldCompactLanguage(availableDp, phoneLayout = true),
+        padDp: Float = padDp(availableDp, phoneLayout = true),
+        navDp: Float = navWidthDp(compactLanguage),
     ): Boolean {
-        val logo = PhoneLogoHeightDp * LogoAspect
-        val text = maxOf(titleDp, subtitleDp)
-        val brand = logo + BrandGapDp + text + BrandGapDp + VersionBadgeDp
-        return availableDp < brand + navDp + padDp
+        val brand = brandWidthDp(titleDp, includeVersion)
+        return availableDp >= brand + navDp + padDp
     }
 }
 
@@ -190,6 +230,7 @@ data class LibraryActions(
     val onSaveOffline: (mp3Path: String, title: String, seriesName: String) -> Unit = { _, _, _ -> },
     val onRemoveOffline: (String) -> Unit = {},
     val onDownloadSeries: () -> Unit = {},
+    val onMediaLanguageChanged: () -> Unit = {},
 ) {
     fun play(
         mp3Path: String,
@@ -251,5 +292,6 @@ fun libraryActionsFrom(vm: LibraryViewModel): LibraryActions {
         onSaveOffline = { path, title, series -> vm.saveOffline(path, title, series) },
         onRemoveOffline = vm::removeOffline,
         onDownloadSeries = vm::downloadOpenedSeries,
+        onMediaLanguageChanged = vm::onMediaLanguageChanged,
     )
 }

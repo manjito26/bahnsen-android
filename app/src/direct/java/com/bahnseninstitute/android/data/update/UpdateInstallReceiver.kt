@@ -20,7 +20,7 @@ class UpdateInstallReceiver : BroadcastReceiver() {
                 if (confirm != null) context.startActivity(confirm)
             }
             PackageInstaller.STATUS_SUCCESS -> {
-                Toast.makeText(context, "Update installed", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(com.bahnseninstitute.android.R.string.update_installed), Toast.LENGTH_SHORT).show()
             }
             else -> {
                 val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)

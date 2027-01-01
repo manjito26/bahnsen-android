@@ -271,11 +271,17 @@ private class FakeOfflineMediaDao : OfflineMediaDao {
     private val items = LinkedHashMap<String, OfflineMediaEntity>()
     private val flow = MutableStateFlow<List<OfflineMediaEntity>>(emptyList())
 
+    private fun key(mp3Path: String, language: String) = "$language|$mp3Path"
+
     private fun publish() {
         flow.value = items.values.toList()
     }
 
-    override suspend fun get(mp3Path: String): OfflineMediaEntity? = items[mp3Path]
+    override suspend fun get(mp3Path: String, language: String): OfflineMediaEntity? =
+        items[key(mp3Path, language)]
+
+    override suspend fun getAllForLecture(mp3Path: String): List<OfflineMediaEntity> =
+        items.values.filter { it.mp3Path == mp3Path }
 
     override suspend fun getAll(): List<OfflineMediaEntity> = items.values.toList()
 
@@ -289,12 +295,12 @@ private class FakeOfflineMediaDao : OfflineMediaDao {
     override suspend fun readyCount(): Int = items.values.count { it.playable }
 
     override suspend fun upsert(item: OfflineMediaEntity) {
-        items[item.mp3Path] = item
+        items[key(item.mp3Path, item.language)] = item
         publish()
     }
 
-    override suspend fun delete(mp3Path: String) {
-        items.remove(mp3Path)
+    override suspend fun delete(mp3Path: String, language: String) {
+        items.remove(key(mp3Path, language))
         publish()
     }
 

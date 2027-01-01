@@ -1,6 +1,7 @@
 package com.bahnseninstitute.android.data.remote
 
 import com.bahnseninstitute.android.BuildConfig
+import com.bahnseninstitute.android.data.brand.BrandMedia
 import com.bahnseninstitute.android.util.rethrowIfCancellation
 import okhttp3.FormBody
 import okhttp3.HttpUrl
@@ -20,6 +21,13 @@ class BahnsenApi(
 ) {
     @Volatile
     private var lastPlayback: PlaybackResolution? = null
+
+    private val redirectlessClient by lazy {
+        client.newBuilder()
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .build()
+    }
 
     fun fetchCatalog(): CatalogSnapshot {
         val body = execute(request("catalog"))
@@ -46,23 +54,56 @@ class BahnsenApi(
         )
     }
 
-    fun resolvePlayback(mp3Path: String): PlaybackResolution {
+    fun resolvePlayback(mp3Path: String, lang: String = MediaLang.EN): PlaybackResolution {
+        val mediaLang = MediaLang.normalize(lang)
         val url = baseUrl.newBuilder()
             .addPathSegment("playback")
             .addQueryParameter("file", mp3Path)
             .build()
         return try {
             val body = execute(Request.Builder().url(url).get().build())
-            PlaybackFallback.completeLibraryMedia(
+            val filled = PlaybackFallback.completeLibraryMedia(
                 PlaybackParser.parse(body, mp3Path),
                 baseUrl.toString(),
-            ).also { lastPlayback = it }
+                lang = mediaLang,
+            )
+            val resolved = if (MediaLang.isSpanish(mediaLang)) {
+                PlaybackFallback.applySpanishMedia(filled, probeSpanishAudio(mp3Path))
+            } else {
+                filled
+            }
+            resolved.also { lastPlayback = it }
         } catch (notFound: HttpException) {
             if (notFound.code == 404) {
                 PlaybackParser.unavailable(mp3Path).also { lastPlayback = it }
             } else {
                 throw notFound
             }
+        }
+    }
+
+    /**
+     * GET `/collection/audio/<path>.mp3?lang=es` without following the 302.
+     * Spanish voice is present only when Location contains
+     * `/bahnsen-institute-media/es/`.
+     */
+    fun probeSpanishAudio(mp3Path: String): SpanishAudioProbe {
+        val url = audioUrl(mp3Path).newBuilder()
+            .setQueryParameter("lang", MediaLang.ES)
+            .build()
+        return try {
+            redirectlessClient.newCall(
+                Request.Builder()
+                    .url(url)
+                    .get()
+                    .header("Range", "bytes=0-0")
+                    .build(),
+            ).execute().use { response ->
+                SpanishAudioProbe.fromLocation(response.header("Location"))
+            }
+        } catch (t: Throwable) {
+            t.rethrowIfCancellation()
+            SpanishAudioProbe.UNREACHABLE
         }
     }
 
@@ -78,8 +119,14 @@ class BahnsenApi(
         mp3Path: String,
         fallbackUrls: List<String> = emptyList(),
     ): FetchedTranscript {
-        val fetched = fetchFirstSuccessfulWithSource(transcriptUrlsFor(mp3Path, fallbackUrls))
-        return FetchedTranscript(srtText = fetched.body, actualUrl = fetched.url)
+        val urls = transcriptUrlsFor(mp3Path, fallbackUrls)
+        val fetched = fetchFirstSuccessfulWithSource(urls)
+        return FetchedTranscript(
+            srtText = fetched.body,
+            actualUrl = fetched.url,
+            servedLang = fetched.servedLang,
+            isFallback = fetched.transcriptFallbackHeader == true,
+        )
     }
 
     fun fetchLectureText(mp3Path: String): String {
@@ -233,6 +280,15 @@ class BahnsenApi(
     fun ttsStatus(): TtsStatusDto =
         CatalogParser.json.decodeFromString(TtsStatusDto.serializer(), execute(request("tts", "status")))
 
+    fun fetchBrand(url: String = BrandMedia.JSON_URL): BrandDto {
+        val request = Request.Builder()
+            .url(url)
+            .header("Cache-Control", "no-cache")
+            .get()
+            .build()
+        return CatalogParser.json.decodeFromString(BrandDto.serializer(), execute(request))
+    }
+
     fun ping(): Boolean = try {
         val pingClient = client.newBuilder()
             .connectTimeout(3, TimeUnit.SECONDS)
@@ -273,9 +329,25 @@ class BahnsenApi(
         for (raw in PlaybackFallback.distinctNormalized(urls)) {
             val httpUrl = MediaUrlNormalizer.toHttpUrl(raw) ?: continue
             try {
-                val body = execute(Request.Builder().url(httpUrl).get().build())
-                if (!requireNonBlank || body.isNotBlank()) {
-                    return FetchedContent(body = body, url = httpUrl.toString())
+                client.newCall(Request.Builder().url(httpUrl).get().build()).execute().use { response ->
+                    val body = response.body?.string().orEmpty()
+                    if (!response.isSuccessful) {
+                        throw HttpException(response.code, body.take(400))
+                    }
+                    if (!requireNonBlank || body.isNotBlank()) {
+                        val fallbackHeader = response.header("X-Transcript-Fallback")
+                        return FetchedContent(
+                            body = body,
+                            url = httpUrl.toString(),
+                            servedLang = response.header("X-Transcript-Lang"),
+                            mediaKey = response.header("X-Media-Key"),
+                            transcriptFallbackHeader = when {
+                                SpanishMedia.isTranscriptFallback(fallbackHeader) -> true
+                                fallbackHeader?.trim() == "0" -> false
+                                else -> null
+                            },
+                        )
+                    }
                 }
             } catch (t: Throwable) {
                 t.rethrowIfCancellation()
@@ -403,9 +475,14 @@ data class MediaDownloadResult(
 data class FetchedContent(
     val body: String,
     val url: String,
+    val servedLang: String? = null,
+    val mediaKey: String? = null,
+    val transcriptFallbackHeader: Boolean? = null,
 )
 
 data class FetchedTranscript(
     val srtText: String,
     val actualUrl: String,
+    val servedLang: String? = null,
+    val isFallback: Boolean = false,
 )

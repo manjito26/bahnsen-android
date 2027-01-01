@@ -9,6 +9,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.bahnseninstitute.android.BuildConfig
+import com.bahnseninstitute.android.R
 import com.bahnseninstitute.android.util.rethrowIfCancellation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -71,7 +72,7 @@ class DirectAppUpdater(
                 .apply()
             applyRelease(release, silent = !force)
         } catch (t: Throwable) {
-            _state.value = t.toUpdateUiError("Unable to check for updates")
+            _state.value = t.toUpdateUiError(context.getString(R.string.update_unable_check))
         }
     }
 
@@ -88,7 +89,9 @@ class DirectAppUpdater(
             UpdateDecision.UpToDate -> if (silent) UpdateUiState.Idle else UpdateUiState.UpToDate
             UpdateDecision.Skipped -> UpdateUiState.Idle
             is UpdateDecision.Available -> UpdateUiState.Available(decision.release)
-            is UpdateDecision.Incompatible -> UpdateUiState.Error(decision.reason)
+            is UpdateDecision.Incompatible -> UpdateUiState.Error(
+                context.getString(R.string.update_requires_api, decision.release.minSdk),
+            )
         }
     }
 
@@ -104,7 +107,7 @@ class DirectAppUpdater(
                 _state.value = UpdateUiState.Verifying(release)
                 if (!UpdateVerifier.matchesSha256(apk, release.sha256)) {
                     apk.delete()
-                    throw IllegalStateException("SHA-256 mismatch; the download was discarded.")
+                    throw IllegalStateException(context.getString(R.string.update_sha_mismatch))
                 }
             }
             currentApk = apk
@@ -114,7 +117,7 @@ class DirectAppUpdater(
                 _state.value = UpdateUiState.NeedsInstallPermission(release, apk)
             }
         } catch (t: Throwable) {
-            _state.value = t.toUpdateUiError("Download failed")
+            _state.value = t.toUpdateUiError(context.getString(R.string.update_download_failed))
         }
     }
 
@@ -122,7 +125,7 @@ class DirectAppUpdater(
         val apk = currentApk ?: return
         val release = currentRelease ?: return
         if (!apk.exists()) {
-            _state.value = UpdateUiState.Error("The downloaded APK is missing.")
+            _state.value = UpdateUiState.Error(context.getString(R.string.update_apk_missing))
             return
         }
         if (!canInstall()) {
@@ -137,7 +140,7 @@ class DirectAppUpdater(
             try {
                 installWithFileProvider(apk)
             } catch (inner: Throwable) {
-                _state.value = inner.toUpdateUiError("Unable to start installer")
+                _state.value = inner.toUpdateUiError(context.getString(R.string.update_unable_installer))
             }
         }
     }
