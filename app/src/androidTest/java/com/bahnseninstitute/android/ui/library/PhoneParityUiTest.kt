@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
@@ -122,8 +123,9 @@ class PhoneParityUiTest {
         compose.onNodeWithTag(LibraryTags.HEADER_SEARCH_TAB).assertIsDisplayed()
         compose.onNode(hasText("BUSCA")).assertIsDisplayed()
         compose.onNode(hasText("OÍR")).assertIsDisplayed()
-        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE).assertIsDisplayed()
-        compose.onNode(hasText("ES", substring = true)).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE)
+            .assertIsDisplayed()
+            .assert(hasText("ES", substring = true))
         assertHeaderSingleRowBrandAndNav()
         capture("07-search-home-es")
     }
@@ -142,11 +144,12 @@ class PhoneParityUiTest {
                 )
             }
         }
-        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE).assertIsDisplayed()
-        compose.onNode(hasText("EN", substring = true)).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE)
+            .assertIsDisplayed()
+            .assert(hasText("EN", substring = true))
         compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE).performTouchInput { longClick() }
         compose.waitForIdle()
-        compose.onNode(hasText("ES", substring = true)).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE).assert(hasText("ES", substring = true))
         compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE).performClick()
         compose.waitForIdle()
         compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE_EN).assertIsDisplayed()
@@ -175,8 +178,9 @@ class PhoneParityUiTest {
         compose.onNode(hasText("← Busca")).assertIsDisplayed()
         compose.onNode(hasText("OÍR")).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.STAGE_READ).assertIsDisplayed()
-        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE).assertIsDisplayed()
-        compose.onNode(hasText("ES", substring = true)).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE)
+            .assertIsDisplayed()
+            .assert(hasText("ES", substring = true))
         compose.onNode(hasText("Lista")).assertIsDisplayed()
         assertNoBibleDock()
         capture("08-player-es")
@@ -211,8 +215,9 @@ class PhoneParityUiTest {
         compose.onNode(hasText("The Bahnsen Institute")).assertIsDisplayed()
         compose.onNode(hasText("GREG BAHNSEN COLLECTION")).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.HEADER_VERSION).assertDoesNotExist()
-        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE).assertIsDisplayed()
-        compose.onNode(hasText("EN", substring = true)).assertIsDisplayed()
+        compose.onNodeWithTag(LibraryTags.HEADER_LANGUAGE)
+            .assertIsDisplayed()
+            .assert(hasText("EN", substring = true))
         assertHeaderSingleRowBrandAndNav()
         compose.onNodeWithTag(LibraryTags.HEADER_SEARCH_TAB).assertIsDisplayed()
         compose.onNodeWithTag(LibraryTags.HEADER_PLAYER_TAB).assertIsDisplayed()
